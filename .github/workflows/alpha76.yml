@@ -1,0 +1,79 @@
+name: Shooter Mode Alpha76 pre-release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/alpha76.yml']
+  workflow_dispatch:
+
+permissions: {}
+concurrency: release-shootermode-alpha76
+env:
+  JAR_NAME: shootermode-0.2.1-survival-alpha.76.jar
+  JAR_SHA256: 'fc92457b2244a9fb608282636edbed7146fa942bb2f81143b99026fcd2632939'
+  RELEASE_TAG: v0.2.1-survival-alpha.76
+
+jobs:
+  build:
+    if: github.repository == 'bdjdkskbsb-ai/shooter-mode' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the reviewed Alpha76 source tree
+        run: git diff --exit-code --quiet 82c425ade9e3d72a331213d2854bdb954b007c77 HEAD -- . ':(exclude).github/workflows/alpha76.yml'
+      - name: Install the verified Corretto toolchain
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 -o jdk.tar.gz https://corretto.aws/downloads/resources/17.0.21.1.2/amazon-corretto-17.0.21.1.2-linux-x64.tar.gz
+          echo 'd8a350b5988f58e6186ddc1db584af170e9d56862816d4a578e9570d85307e2c  jdk.tar.gz' | sha256sum -c -
+          mkdir jdk
+          tar xzf jdk.tar.gz -C jdk --strip-components=1
+          echo "JAVA_HOME=$RUNNER_TEMP/jdk" >> "$GITHUB_ENV"
+      - name: Build the reviewed binary and check the SHA-256
+        run: |
+          set -euo pipefail
+          python3 -B build.py --expect "$JAR_SHA256"
+          (cd build/libs && sha256sum -c "$JAR_NAME.sha256")
+          cp CHANGELOG.md build/libs/notes.md
+          echo >> build/libs/notes.md
+          echo 'Известное ограничение стенда. Встроенный тест матчей с ботами прошёл 77 из 81 проверки на Alpha75 и Alpha76. Без дополнений Skyfront и AshVehicle не прошли проверки пульта дрона, его установки, комплекта оператора и наличия запрещённого предмета.' >> build/libs/notes.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-alpha76
+          path: build/libs/
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-alpha76
+      - name: Check the download before publishing the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$JAR_SHA256" "$JAR_NAME" > "$JAR_NAME.sha256"
+          sha256sum -c "$JAR_NAME.sha256"
+          test "$(stat -c %s "$JAR_NAME")" = 2890531
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo 'The release already exists. No assets were changed.'
+            exit 0
+          fi
+          gh release create "$RELEASE_TAG" --prerelease --target "$GITHUB_SHA" \
+            --title 'Shooter Mode · Alpha76 · Forge 1.20.1' --notes-file notes.md \
+            "$JAR_NAME" "$JAR_NAME.sha256"
+          gh release view "$RELEASE_TAG" --json tagName,isPrerelease,url,assets
