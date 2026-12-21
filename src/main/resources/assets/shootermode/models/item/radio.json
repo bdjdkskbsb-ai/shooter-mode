@@ -1,0 +1,615 @@
+{
+  "credit": "Original Shooter Mode Alpha 37",
+  "ambientocclusion": false,
+  "gui_light": "front",
+  "textures": {
+    "atlas": "shootermode:item/survival_radio",
+    "particle": "shootermode:item/survival_radio"
+  },
+  "elements": [
+    {
+      "name": "Straight moulded chassis",
+      "from": [
+        5,
+        1.8,
+        6.65
+      ],
+      "to": [
+        11,
+        13.8,
+        9.15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            0.0,
+            12.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            12.0,
+            0.0,
+            13.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            12.0,
+            0.0,
+            13.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            12.0,
+            14.0,
+            14.0
+          ],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [
+            14.0,
+            12.0,
+            15.0,
+            14.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Flush battery cover",
+      "from": [
+        5.3,
+        2.25,
+        9.15
+      ],
+      "to": [
+        10.7,
+        9.7,
+        9.32
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            6.375,
+            4.0,
+            11.625,
+            11.375
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Antenna collar",
+      "from": [
+        9.47,
+        13.8,
+        7.26
+      ],
+      "to": [
+        10.55,
+        14.55,
+        8.48
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            12.0,
+            14.0,
+            14.0
+          ],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Straight rubber antenna",
+      "from": [
+        9.66,
+        14.55,
+        7.47
+      ],
+      "to": [
+        10.36,
+        20.7,
+        8.27
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            12.0,
+            14.0,
+            14.0
+          ],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Volume control",
+      "from": [
+        5.6,
+        13.8,
+        7.23
+      ],
+      "to": [
+        6.76,
+        14.76,
+        8.43
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            12.0,
+            14.0,
+            14.0
+          ],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Channel control",
+      "from": [
+        7.16,
+        13.8,
+        7.38
+      ],
+      "to": [
+        8.11,
+        14.56,
+        8.36
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            13.0,
+            0.0,
+            14.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            0.0,
+            14.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            0.0,
+            14.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            13.0,
+            0.0,
+            14.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            12.0,
+            14.0,
+            14.0
+          ],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [
+            13.0,
+            0.0,
+            14.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Side push-to-talk",
+      "from": [
+        11,
+        8.45,
+        7.12
+      ],
+      "to": [
+        11.28,
+        10.45,
+        8.55
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [
+            15.0,
+            0.0,
+            16.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [
+            14.0,
+            0.0,
+            15.0,
+            12.0
+          ],
+          "texture": "#atlas"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        8,
+        170,
+        0
+      ],
+      "translation": [
+        0,
+        -2.5,
+        0
+      ],
+      "scale": [
+        0.77,
+        0.77,
+        0.77
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2.25,
+        0
+      ],
+      "scale": [
+        0.42,
+        0.42,
+        0.42
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        -2.3,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        1,
+        167,
+        0
+      ],
+      "translation": [
+        1.0,
+        1.4,
+        0.4
+      ],
+      "scale": [
+        0.67,
+        0.67,
+        0.67
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        1,
+        193,
+        0
+      ],
+      "translation": [
+        1.0,
+        1.4,
+        0.4
+      ],
+      "scale": [
+        0.67,
+        0.67,
+        0.67
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        4,
+        181,
+        0
+      ],
+      "translation": [
+        0,
+        1.4,
+        0.5
+      ],
+      "scale": [
+        0.53,
+        0.53,
+        0.53
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        4,
+        179,
+        0
+      ],
+      "translation": [
+        0,
+        1.4,
+        0.5
+      ],
+      "scale": [
+        0.53,
+        0.53,
+        0.53
+      ]
+    }
+  }
+}

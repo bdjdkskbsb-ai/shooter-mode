@@ -1,0 +1,55 @@
+{
+  "device.radio_static": {
+    "subtitle": "subtitles.shootermode.radio_static",
+    "sounds": [
+      "shootermode:device/radio_static"
+    ]
+  },
+  "device.radio_relay": {
+    "subtitle": "subtitles.shootermode.radio_relay",
+    "sounds": [
+      "shootermode:device/radio_relay"
+    ]
+  },
+  "radio_capture": {
+    "sounds": [
+      "shootermode:transmissions/radio_capture"
+    ]
+  },
+  "radio_noise": {
+    "sounds": [
+      "shootermode:transmissions/radio_noise"
+    ]
+  },
+  "npc_murmur_1": {
+    "sounds": [
+      "shootermode:transmissions/npc_murmur_1",
+      "shootermode:transmissions/npc_murmur_1_alt_1",
+      "shootermode:transmissions/npc_murmur_1_alt_2"
+    ]
+  },
+  "npc_murmur_2": {
+    "sounds": [
+      "shootermode:transmissions/npc_murmur_2",
+      "shootermode:transmissions/npc_murmur_2_alt_1",
+      "shootermode:transmissions/npc_murmur_2_alt_2"
+    ]
+  },
+  "npc_murmur_3": {
+    "sounds": [
+      "shootermode:transmissions/npc_murmur_3",
+      "shootermode:transmissions/npc_murmur_3_alt_1",
+      "shootermode:transmissions/npc_murmur_3_alt_2"
+    ]
+  },
+  "radio_cache": {
+    "sounds": [
+      "shootermode:transmissions/radio_cache"
+    ]
+  },
+  "radio_post": {
+    "sounds": [
+      "shootermode:transmissions/radio_post"
+    ]
+  }
+}
