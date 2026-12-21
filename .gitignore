@@ -1,0 +1,36 @@
+# Gradle and generated output
+.gradle/
+**/build/
+**/out/
+
+# IDE state
+.idea/
+*.iml
+.vscode/
+
+# Local Minecraft / Forge development runtime
+/run/
+/runs/
+/logs/
+/crash-reports/
+/saves/
+/screenshots/
+*.log
+
+# Binary distributions; retain Gradle wrapper
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+local.properties
+*.jks
+*.keystore
+*.pem
+*.key
+
+# OS metadata
+.DS_Store
+Thumbs.db
