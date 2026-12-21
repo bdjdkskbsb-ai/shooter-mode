@@ -15,7 +15,7 @@ final class SurvivalSetupScreen extends Screen {
     private static final long PREVIEW_WAIT_MS = 8500L;
     private static final String[] PHASES = new String[]{"Предупреждение", "В укрытие", "Волна прошла"};
     private static final String[] NOTES = new String[]{
-        "О начале события сообщит чат.", "Зомби появляются в отмеченном районе.", "Отметка в КПК покажет, что волна прошла."
+        "Предупреждение появится на экране.", "Зомби появляются в отмеченном районе.", "Отметка в КПК покажет, что волна прошла."
     };
     private final Screen back;
     private boolean breach;
@@ -192,24 +192,18 @@ final class SurvivalSetupScreen extends Screen {
 
     @Override
     public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
-        this.m_280273_(guiGraphics);
-        TerminalUi.panel(guiGraphics, this.frameX, this.frameY, this.frameW, this.frameH, -14735839, -11050922);
-        TerminalUi.panel(guiGraphics, this.frameX + 8, this.frameY + 8, this.frameW - 16, this.navW > 0 ? 27 : 17, -15196389, -11050922);
-        TerminalUi.label(
-            guiGraphics,
-            this.f_96547_,
-            "SHOOTER MODE  /  ПОЛЕВОЙ ТЕРМИНАЛ",
-            this.frameX + 14,
-            this.frameY + (this.navW > 0 ? 17 : 13),
-            this.frameW - 35,
-            -614066
-        );
+        FieldInk.dim(guiGraphics);
+        FieldInk.column(guiGraphics,this.frameX,this.frameY,this.frameW,this.frameH,true);
+        int titleY=this.frameY+(this.navW>0?17:12);
+        FieldInk.icon(guiGraphics,FieldAtlas.MARK,this.frameX+10,titleY-4,16,FieldInk.GOLD);
+        FieldInk.head(guiGraphics,"SHOOTER MODE",this.frameX+30,titleY,85,FieldInk.PAPER);
+        FieldInk.right(guiGraphics,"ПОДГОТОВКА",this.frameX+this.frameW-11,titleY,this.frameW-125,7,FieldInk.OLIVE,true);
         if (this.navW > 0) {
             TerminalUi.panel(guiGraphics, this.frameX + 10, this.bodyY, this.navW, this.bodyH, -15196389, -11050922);
             TerminalUi.label(guiGraphics, this.f_96547_, "НАВИГАЦИЯ", this.frameX + 16, this.bodyY + 10, this.navW - 12, -4274505);
         }
 
-        TerminalUi.panel(guiGraphics, this.mainX, this.bodyY, this.mainW, this.bodyH, -15196389, -11050922);
+        FieldInk.panel(guiGraphics,this.mainX,this.bodyY,this.mainW,this.bodyH,0xc1101713,FieldInk.LINE);
 
         String string = switch (this.tab) {
             case 1 -> "УПРАВЛЕНИЕ";
@@ -219,14 +213,24 @@ final class SurvivalSetupScreen extends Screen {
         TerminalUi.label(guiGraphics, this.f_96547_, string, this.mainX + 8, this.bodyY + 10, this.mainW - 16, -987416);
         if (this.tab == 0) {
             if (this.footY - this.bodyY >= 128) {
-                TerminalUi.label(guiGraphics, this.f_96547_, "Правила → комплект → высадка", this.mainX + 8, this.bodyY + 84, this.mainW - 16, -4274505);
+                int x=this.mainX+10, y=this.bodyY+85, width=this.mainW-20;
+                FieldInk.type(guiGraphics,"Свободное исследование мира",x,y,width,7,FieldInk.OLIVE,true);
+                if (this.bodyH>=151)
+                    FieldInk.text(guiGraphics,"Можно начать одному или вместе с друзьями.",x,y+14,width,FieldInk.QUIET);
+                if (this.bodyH>=166) {
+                    FieldInk.icon(guiGraphics,FieldAtlas.CHEST,x,y+28,13,FieldInk.GOLD);
+                    FieldInk.text(guiGraphics,"Покупки остаются на складе. Выберите, что взять с собой.",x+18,y+31,width-18,FieldInk.PAPER);
+                }
+                if (this.bodyH>=196) {
+                    FieldInk.hint(guiGraphics,x,y+51,width,SurvivalControls.BAG.m_90863_().getString(),"Снаряжение в игре");
+                }
             }
         } else if (this.tab == 1) {
             this.drawControls(guiGraphics);
         } else if (this.tab == 2) {
             TerminalUi.label(guiGraphics, this.f_96547_, PHASES[this.scene], this.mainX + 8, this.bodyY + 32, this.mainW - 16, -614066);
             if (this.bodyH > 78) {
-                guiGraphics.m_280554_(this.f_96547_, Component.m_237113_(NOTES[this.scene]), this.mainX + 8, this.bodyY + 50, this.mainW - 16, -4274505);
+                FieldInk.wrap(guiGraphics,NOTES[this.scene],this.mainX+8,this.bodyY+50,this.mainW-16,this.bodyH-83);
             }
         }
 
@@ -409,10 +413,24 @@ final class SurvivalSetupScreen extends Screen {
 
         @Override
         public void m_88315_(GuiGraphics guiGraphics, int j, int k, float f) {
-            int i = this.curtain.opacity(this.elapsed());
-            guiGraphics.m_280509_(0, 0, this.f_96543_, this.f_96544_, i << 24);
-            this.curtain.rendered(i);
-        }
+            long elapsed=this.elapsed();
+            int alpha=this.curtain.opacity(elapsed);
+            int mid=this.f_96543_/2, cy=this.f_96544_/2;
+            int w=Math.min(210,this.f_96543_-26);
+            FieldInk.rect(guiGraphics,0,0,this.f_96543_,this.f_96544_,alpha<<24 | 0x101711);
+            FieldInk.contours(guiGraphics,0,cy-84,this.f_96543_,168,(alpha/4)<<24 | 0x899f7c);
+            if (alpha>10 && w>110) {
+                int gold=alpha<<24 | 0xffbc60, white=alpha<<24 | 0xf1f2df;
+                FieldInk.icon(guiGraphics,FieldAtlas.MARK,mid-16,cy-47,32,gold);
+                FieldInk.center(guiGraphics,"SHOOTER MODE",mid,cy-8,w,14,white,true);
+                FieldInk.center(guiGraphics,elapsed<3000?"Подготовка снаряжения":"Вход в мир",mid,cy+19,w,7.5f,white,false);
+                FieldInk.rect(guiGraphics,mid-w/2,cy+38,w,1,alpha<<24 | 0x455240);
+                int sweep=(int)((w-38)*(.5-.5*Math.cos(elapsed*.0029)));
+                FieldInk.rect(guiGraphics,mid-w/2+sweep,cy+38,38,1,gold);
+            }
+            guiGraphics.m_280262_();
+            this.curtain.rendered(alpha);
+}
 
         @Override
         public boolean m_7043_() {

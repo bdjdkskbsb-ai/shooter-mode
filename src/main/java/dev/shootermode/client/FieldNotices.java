@@ -144,7 +144,7 @@ final class FieldNotices {
     static void draw(Minecraft minecraft, GuiGraphics guiGraphics, long l) {
         if (connection == minecraft.m_91403_() && minecraft.f_91074_ != null) {
             expire(l);
-            if (!queue.isEmpty() && minecraft.f_91080_ == null && !minecraft.f_91066_.f_92062_ && FieldUiState.prefersField()) {
+            if (!queue.isEmpty() && minecraft.f_91080_ == null && !minecraft.f_91066_.f_92062_ && FieldUiState.enabled(minecraft)) {
                 int i = guiGraphics.m_280182_();
                 int j = guiGraphics.m_280206_();
                 if (i >= 170 && j >= 110 && !QuickField.visible(minecraft)) {
@@ -155,7 +155,7 @@ final class FieldNotices {
                         && ClientState.num("team") >= 0
                         && "ALIVE".equals(ClientState.status())
                         && Settings.bool("radarEnabled");
-                    int k = Math.min("capture".equals(ClientState.str("mode")) ? 406 : 334, i - 16);
+                    int k = Math.min("capture".equals(ClientState.str("mode")) ? 340 : 244, i - 16);
                     boolean bl3 = bl2 && (i - k) / 2 >= 98;
                     boolean bl4 = bl2 && !bl3 && i >= 207;
                     int m = bl4 ? 99 : 8;

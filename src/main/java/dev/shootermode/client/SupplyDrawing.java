@@ -30,9 +30,17 @@ final class SupplyDrawing {
     }
 
     private static void button(GuiGraphics guiGraphics, Font font, int i, int j, int k, String string, boolean bl) {
-        BoardPanel.tile(guiGraphics, i, j, k, 20, bl ? -19887 : -12036541, bl ? -11978725 : -15459562);
-        BoardPanel.label(guiGraphics, font, string, i + Math.max(3, (k - font.m_92895_(string)) / 2), j + 6, k - 5, bl ? -19887 : -1447206);
-    }
+        if (j==7) {
+            int glyph=i==226?FieldAtlas.TRADE:i==296?FieldAtlas.CART:FieldAtlas.CHEST;
+            int ink=bl?FieldInk.GOLD:FieldInk.QUIET;
+            FieldInk.rect(guiGraphics,i,j,k,20,bl?0xff374135:0xb5101814);
+            FieldInk.rect(guiGraphics,i,j+19,k,1,bl?FieldInk.GOLD:FieldInk.LINE);
+            FieldInk.icon(guiGraphics,glyph,i+4,j+4,12,ink);
+            FieldInk.type(guiGraphics,string,i+19,j+6,k-20,6.9f,ink,true);
+        } else {
+            FieldInk.action(guiGraphics,i,j,k,20,string,true,false,false,bl);
+        }
+}
 
     static ItemStack draw(SurvivalShopScreen survivalShopScreen, BoardPanel boardPanel, GuiGraphics guiGraphics, Font font, int i, int j, boolean bl) {
         BoardPanel.Box box = boardPanel.hit(i, j);

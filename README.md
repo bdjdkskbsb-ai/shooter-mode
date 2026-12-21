@@ -1,12 +1,29 @@
-# Shooter Mode
+# Shooter Mode · Alpha76
 
-Experimental Minecraft Forge 1.20.1 total-conversion mod. A separate survival experience with a custom interface, exploration, dynamic encounters, and an evolving world.
+Самостоятельный режим для Minecraft 1.20.1 / Forge 47.4.28 / Java 17. Свободное выживание в обычном мире с подготовкой снаряжения, складом и кооперативом. Командные матчи запускаются отдельно.
 
-## Development
+## Установка
 
-- Java 17 / Forge 1.20.1.
-- `main` contains the integrated, tested source baseline.
-- Work on individual features in separate branches and merge via pull requests after review and testing.
-- Keep dependencies, local configuration, game files, and credentials out of the repository.
+Скачайте `shootermode-0.2.1-survival-alpha.76.jar` из [предварительных выпусков](https://github.com/bdjdkskbsb-ai/shooter-mode/releases). Начинайте с отдельного профиля и копии мира. Держите в папке `mods` только одну версию Shooter Mode. Для совместной игры используйте одинаковые версии на сервере и у игроков. Протокол 30.
 
-The repository is being initialized. Source and build instructions will be added after the current baseline has been verified.
+Откройте **K → Выживание → Закупка** в одиночном мире с разрешением команд или с правами оператора. Выйти в мир можно и без покупки. В режиме **G** открывает снаряжение. **Esc** отменяет перенос или продажу, затем закрывает экран. **T** открывает чат. **F8** переключает полевой и штатный интерфейсы. Вне режима работают обычные клавиши игры.
+
+## Сборка
+
+Исходная точка — [восстановленная Alpha75](https://github.com/bdjdkskbsb-ai/shooter-mode/commit/840464d5dc2b17a0fc5da1b317bb4d0d4c862a85). Подробности восстановления указаны в [BASELINE.md](BASELINE.md). Сборка компилирует весь код из `src/main/java` в пространстве имён SRG. Старый JAR не требуется.
+
+Проверенная среда — Linux x86-64, Python 3.10+, curl и JDK Amazon Corretto 17.0.21.1.2. Укажите `JAVA_HOME`. Первая сборка получает инструменты Forge, официальный клиент и библиотеки в локальный кэш и проверяет контрольные суммы. Superb Warfare 0.8.8-final используется для компиляции совместимости и в выпуск не входит.
+
+```bash
+python3 -B build.py
+python3 -B build.py --offline --expect fc92457b2244a9fb608282636edbed7146fa942bb2f81143b99026fcd2632939
+(cd build/libs && sha256sum -c shootermode-0.2.1-survival-alpha.76.jar.sha256)
+```
+
+Результат находится в `build/libs`. Код, текстуры, языковые файлы и звуки проекта хранятся в `src/main`. Исходник графического атласа и сведения о шрифте — в [art](art/README.md). Шрифт Roboto Condensed распространяется по SIL OFL 1.1. Сохраняется лицензия проекта из mods.toml.
+
+## Разработка
+
+Общие изменения проходят через pull request. Работайте от одного и того же коммита основного выпуска. Для окружения и звука используйте отдельные каталоги ресурсов `textures/environment/` и `sounds/ambience/` под `assets/shootermode/`. Для регрессии и тестовых сценариев используйте `qa/`. Интегратор сводит изменения общих файлов и собирает один JAR. Не включайте в коммиты локальные настройки, миры, сторонние библиотеки, игровые файлы, ключи и готовые сборки.
+
+[Изменения Alpha76](CHANGELOG.md)

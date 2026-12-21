@@ -41,7 +41,7 @@ final class FieldDeviceHud {
             && minecraft.f_91073_ != null
             && minecraft.m_91403_() != null
             && minecraft.f_91080_ == null
-            && minecraft.m_91294_()
+            && minecraft.m_91302_()
             && minecraft.m_91288_() == minecraft.f_91074_
             && minecraft.f_91074_.m_6084_()
             && !minecraft.f_91074_.m_5833_()
@@ -155,20 +155,15 @@ final class FieldDeviceHud {
             int k = FieldDeviceSlots.kind(itemStack);
             int l = j - 93;
 
-            for (int m = 1; m <= 2; m++) {
-                int n = 7 + (m - 1) * 65;
-                boolean bl = (stored & 1 << m - 1) != 0;
-                boolean bl1 = k == m;
-                int o = bl1 ? -614066 : (bl ? -11050922 : -12892612);
-                TerminalUi.panel(guiGraphics, n, l, 61, 17, -15196389, o);
-                if (bl1 || bl) {
-                    guiGraphics.m_280509_(n + 3, l + 3, n + 5, l + 14, o);
-                }
-
-                String string = Component.m_237115_("gui.shootermode.device." + (m == 1 ? "atlas_slot" : "radio_slot"))
-                    .getString()
-                    .replace("%s", Integer.toString(m));
-                TerminalUi.label(guiGraphics, font, string, n + 7, l + 5, 51, bl1 ? -614066 : (bl ? -987416 : -4274505));
+            int x=7;
+            for (int m=1;m<=2;m++) {
+                boolean equipped=k==m;
+                if (!equipped && (stored & (1<<(m-1)))==0) continue;
+                int ink=equipped?FieldInk.GOLD:FieldInk.OLIVE;
+                FieldInk.rect(guiGraphics,x,l,61,17,0xc9161e18);
+                FieldInk.icon(guiGraphics,m==1?FieldAtlas.PDA:FieldAtlas.RADIO,x+3,l+2,13,ink);
+                FieldInk.type(guiGraphics,"Alt + "+m,x+20,l+5,38,6.5f,ink,true);
+                x+=65;
             }
         }
     }

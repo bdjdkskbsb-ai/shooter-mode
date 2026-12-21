@@ -97,28 +97,19 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     }
 
     private void progress(GuiGraphics guiGraphics, BoardPanel boardPanel) {
-        int i = this.revealed();
-        if (i < this.menu.cargo()) {
-            for (BoardPanel.Box box : boardPanel.cells) {
-                if (box.target() >= i && box.target() < this.menu.cargo()) {
-                    boolean bl = this.state.rev > 0L && box.target() < i + this.menu.cols();
-                    BoardPanel.label(
-                        guiGraphics,
-                        this.f_96547_,
-                        bl ? "…" : "?",
-                        box.x() + box.size() / 2 - 2,
-                        box.y() + box.size() / 2 - 4,
-                        box.size() - 3,
-                        bl ? -19887 : -5918561
-                    );
-                    if (bl) {
-                        int j = box.x() + 2 + (box.size() - 4) * (this.searched % 5 + 1) / 5;
-                        guiGraphics.m_280509_(box.x() + 2, box.y() + box.size() - 3, j, box.y() + box.size() - 2, -19887);
-                    }
-                }
-            }
+        int first=this.revealed();
+        if (first>=this.menu.cargo()) return;
+        for (BoardPanel.Box cell:boardPanel.cells) {
+            if (!this.concealed(cell.target())) continue;
+            boolean active=this.state.rev>0 && cell.target()<first+this.menu.cols();
+            int size=Math.min(cell.size()-4,11);
+            float pad=(cell.size()-size)/2f;
+            FieldInk.icon(guiGraphics,active?FieldAtlas.SEARCH:FieldAtlas.LOCK,cell.x()+pad,cell.y()+pad,
+                          size,active?FieldInk.GOLD:0xff697869);
+            if (active) FieldInk.rect(guiGraphics,cell.x()+2,cell.y()+cell.size()-3,
+                         (cell.size()-4)*(this.searched%5+1)/5,1,FieldInk.GOLD);
         }
-    }
+}
 
     BoardScreen(Player player, AbstractContainerMenu abstractContainerMenu, BoardMenu boardMenu, Component component) {
         super(abstractContainerMenu, player.m_150109_(), component);
@@ -541,65 +532,26 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             int l = fit.y(this.my);
             BoardPanel.Box box = boardPanel.hit(k, l);
             ItemStack itemStack = this.f_97732_.m_142621_();
-            this.m_280273_(guiGraphics);
+            FieldInk.dim(guiGraphics);
             fit.start(guiGraphics);
 
             try {
                 boardPanel.left(guiGraphics, font, k, l);
-                BoardPanel.label(
-                    guiGraphics,
-                    font,
-                    this.menu.personal() ? "ЛИЧНОЕ  /  СОЗДАНИЕ" : (this.menu.vehicle() ? "ОТСЕК  /  " : "ОБЫСК  /  ") + this.title.getString(),
-                    226,
-                    6,
-                    208,
-                    -19887
-                );
-                if (this.menu.personal()) {
-                    BoardPanel.label(guiGraphics, font, "2 × 2                 →", 234, 25, 183, -5918561);
-                } else {
-                    int m = this.revealed();
-                    int n = 0;
-
-                    for (int o = 0; o < m; o++) {
-                        if (!this.f_97732_.m_38853_(o).m_7993_().m_41619_()) {
-                            n++;
-                        }
-                    }
-
-                    String string = this.menu.vehicle()
-                        ? "Занято  " + n + " / " + this.menu.cargo()
-                        : (
-                            this.state.rev == 0L
-                                ? "Не обследовано"
-                                : (
-                                    m < this.menu.cargo()
-                                        ? "Обыск  " + (m / this.menu.cols() + 1) + "/" + this.menu.rows() + "   Найдено  " + n
-                                        : (n == 0 ? "Обследовано   Пусто" : "Найдено  " + n + " / " + this.menu.cargo())
-                                )
-                        );
-                    BoardPanel.label(guiGraphics, font, string, 226, 22, 204, m < this.menu.cargo() ? -19887 : -5918561);
-                }
-
+                this.header(guiGraphics);
                 boardPanel.draw(guiGraphics, font, box, this.drag, this.can(box));
                 this.progress(guiGraphics, boardPanel);
                 if (this.menu.personal()) {
                     this.trade.draw(guiGraphics, font, this.drag, box, k, l, this.waiting);
                 }
 
-                BoardPanel.tile(guiGraphics, 225, 171, 210, 85, -12036541, -15459562);
-                BoardPanel.label(guiGraphics, font, "Удерживайте ЛКМ для переноса", 232, 178, 197, -1447206);
-                BoardPanel.label(guiGraphics, font, "Shift + ЛКМ   Быстрый перенос", 232, 192, 197, -5918561);
-                BoardPanel.label(guiGraphics, font, "ПКМ   Разделить стопку", 232, 206, 197, -5918561);
-                BoardPanel.label(guiGraphics, font, "R   Повернуть в сетке", 232, 220, 197, -5918561);
-                BoardPanel.label(guiGraphics, font, "Esc   Отмена или выход", 232, 234, 197, -5918561);
+                this.inspect(guiGraphics,this.drag==null?box:this.drag);
                 if (this.notice > 0) {
                     BoardPanel.label(guiGraphics, font, this.status, 226, 264, 208, -31629);
                 } else if (this.waiting) {
                     BoardPanel.label(guiGraphics, font, "Синхронизация…", 226, 264, 208, -5918561);
                 } else if (this.trade.pending()) {
                     BoardPanel.label(guiGraphics, font, "Проверьте количество   ·   Esc отмена", 226, 264, 208, -19887);
-                } else if (this.drag != null && this.trade.hit(k, l)) {
+                } else if (this.menu.personal() && this.drag != null && this.trade.hit(k, l)) {
                     BoardPanel.label(guiGraphics, font, "Отпустите для оценки", 226, 264, 208, -19887);
                 } else if (this.drag != null) {
                     BoardPanel.label(
@@ -629,4 +581,63 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             }
         }
     }
+
+    private void header(GuiGraphics g) {
+        boolean own=this.menu.personal();
+        int symbol=own?FieldAtlas.CRAFT:this.menu.vehicle()?FieldAtlas.CHEST:FieldAtlas.SEARCH;
+        String title=own?"ПОЛЕВАЯ СБОРКА":this.menu.vehicle()?"ОТСЕК":"ОБЫСК";
+        FieldInk.icon(g,symbol,225,4,13,FieldInk.GOLD);
+        FieldInk.head(g,title,242,7,130,FieldInk.PAPER);
+        FieldInk.rect(g,226,17,208,1,0x73536052);
+        if (own) {
+            FieldInk.right(g,"2 × 2",434,7,58,6.7f,FieldInk.OLIVE,true);
+            FieldInk.type(g,"МАТЕРИАЛЫ",234,29,59,6.3f,FieldInk.OLIVE,true);
+            FieldInk.type(g,"РЕЗУЛЬТАТ",298,29,111,6.3f,FieldInk.OLIVE,true);
+            FieldInk.icon(g,FieldAtlas.NEXT,276,55,14,FieldInk.GOLD);
+            FieldInk.text(g,"Положите материалы",328,52,100,FieldInk.QUIET);
+            FieldInk.text(g,"в сетку слева",328,65,100,FieldInk.QUIET);
+            return;
+        }
+        int opened=this.revealed(), total=this.menu.cargo(), found=0;
+        // The summary is derived only from rows whose search has already completed.
+        for (int slot=0;slot<opened;slot++) {
+            if (!this.f_97732_.m_38853_(slot).m_7993_().m_41619_()) found++;
+        }
+        boolean busy=opened<total;
+        FieldInk.right(g,this.title.getString(),434,7,128,6.8f,FieldInk.QUIET,false);
+        String status=busy?(this.state.rev==0L?"Ожидание данных":"Ряд "+(opened/this.menu.cols()+1)+" / "+this.menu.rows()):
+            this.menu.vehicle()?"Доступно":found==0?"Пусто":"Обследовано";
+        FieldInk.text(g,status,226,22,116,busy?FieldInk.GOLD:FieldInk.OLIVE);
+        FieldInk.right(g,(this.menu.vehicle()?"Занято  ":"Найдено  ")+found,434,22,90,6.8f,FieldInk.PAPER,true);
+        FieldInk.rect(g,226,33,208,2,FieldInk.LINE);
+        FieldInk.rect(g,226,33,208*opened/Math.max(total,1),2,busy?FieldInk.GOLD:FieldInk.OLIVE);
+    }
+
+    private void inspect(GuiGraphics g, BoardPanel.Box cell) {
+        FieldInk.panel(g,225,172,210,33,0xb0111813,FieldInk.LINE);
+        boolean full=cell!=null && !cell.stack().m_41619_();
+        if (full) {
+            BoardPanel.item(g,this.f_96547_,cell.stack(),231,178,20);
+            FieldInk.head(g,cell.stack().m_41786_().getString(),257,179,170,FieldInk.PAPER);
+            String line=cell.stack().m_41613_()+" шт.   ·   "+cell.width()+" × "+cell.height();
+            FieldInk.text(g,line,257,192,170,FieldInk.QUIET);
+        } else {
+            boolean hidden=cell!=null && this.concealed(cell.target());
+            FieldInk.icon(g,hidden?FieldAtlas.LOCK:FieldAtlas.SEARCH,233,179,18,FieldInk.SOFT);
+            FieldInk.text(g,hidden?"Идёт обыск ряда":"Наведите курсор на предмет",258,185,168,FieldInk.QUIET);
+        }
+        FieldInk.hint(g,226,213,97,"ЛКМ","Перенести");
+        FieldInk.hint(g,328,213,107,"ПКМ","Разделить");
+        FieldInk.hint(g,226,231,97,"R","Повернуть");
+        FieldInk.hint(g,328,231,107,"Shift + ЛКМ","Быстро");
+        FieldInk.rect(g,226,253,208,1,FieldInk.LINE);
+        FieldInk.hint(g,226,282,208,"Esc",this.trade.pending()||this.drag!=null?"Отменить действие":"Закрыть");
+    }
+
+    // This screen projects slots independently of the inherited container rectangle.
+    // Tell Forge recipe overlays that both screen columns belong to the inventory.
+    @Override public int getGuiLeft() { return 0; }
+    @Override public int getGuiTop() { return 0; }
+    @Override public int getXSize() { return this.f_96543_; }
+    @Override public int getYSize() { return this.f_96544_; }
 }

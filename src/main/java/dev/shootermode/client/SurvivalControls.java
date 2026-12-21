@@ -58,6 +58,7 @@ public final class SurvivalControls {
     }
 
     public static void register() {
+        FieldFlow.install();
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, SurvivalControls::tick);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, SurvivalControls::key);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, SurvivalControls::opening);
@@ -82,7 +83,7 @@ public final class SurvivalControls {
 
     static boolean ready(Minecraft minecraft) {
         return scheme(minecraft)
-            && minecraft.m_91294_()
+            && minecraft.m_91302_()
             && minecraft.f_91080_ == null
             && minecraft.m_91288_() == minecraft.f_91074_
             && !minecraft.f_91074_.m_5833_()

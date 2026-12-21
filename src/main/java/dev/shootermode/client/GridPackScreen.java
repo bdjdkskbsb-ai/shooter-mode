@@ -178,7 +178,7 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
             this.rotate = false;
         }
 
-        this.m_280273_(guiGraphics);
+        FieldInk.dim(guiGraphics);
         super.m_88315_(guiGraphics, i, j, f);
         if (this.src < 0) {
             int k = this.bagAt(i, j);
@@ -267,4 +267,11 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
             return super.m_7933_(i, j, k);
         }
     }
+
+    // This screen projects slots independently of the inherited container rectangle.
+    // Tell Forge recipe overlays that both screen columns belong to the inventory.
+    @Override public int getGuiLeft() { return 0; }
+    @Override public int getGuiTop() { return 0; }
+    @Override public int getXSize() { return this.f_96543_; }
+    @Override public int getYSize() { return this.f_96544_; }
 }

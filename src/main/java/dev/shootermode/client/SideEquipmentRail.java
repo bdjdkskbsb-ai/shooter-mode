@@ -134,14 +134,13 @@ final class SideEquipmentRail {
     }
 
     private static void paint(GuiGraphics guiGraphics, Font font, FieldHud.EquipmentEntry equipmentEntry, int i, int j, int k) {
-        guiGraphics.m_280480_(equipmentEntry.stack(), i + 1, j + 2);
-        if (!equipmentEntry.weapon()) {
-            guiGraphics.m_280370_(font, equipmentEntry.stack(), i + 1, j + 2);
-        }
-
-        String string = equipmentEntry.index() < 0 ? "Д" : Integer.toString(equipmentEntry.index() + 1);
-        guiGraphics.m_280056_(font, string, i + 16, j + 1, k, true);
-    }
+        FieldInk.rect(guiGraphics,i,j,21,19,0xb4111b14);
+        FieldInk.rect(guiGraphics,i,j,1,19,equipmentEntry.weapon()?FieldInk.OLIVE:FieldInk.SOFT);
+        guiGraphics.m_280480_(equipmentEntry.stack(), i+1, j+2);
+        if (!equipmentEntry.weapon()) guiGraphics.m_280370_(font,equipmentEntry.stack(),i+1,j+2);
+        String label=equipmentEntry.index()<0?"Д":Integer.toString(equipmentEntry.index()+1);
+        FieldInk.type(guiGraphics,label,i+16,j+1,5,6,FieldInk.GOLD,true);
+}
 
     private record Cell(int x, int y) {
     }

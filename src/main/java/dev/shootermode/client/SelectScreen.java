@@ -405,7 +405,7 @@ public class SelectScreen extends Screen {
     }
 
     private void renderSurvival(GuiGraphics guiGraphics, int i, int j, float f) {
-        this.m_280273_(guiGraphics);
+        FieldInk.dim(guiGraphics);
         guiGraphics.m_280509_(0, 0, this.f_96543_, this.f_96544_, -652994283);
         TerminalUi.panel(guiGraphics, this.listX, 7, this.kitX + this.kitW - this.listX, 25, -14472668, -11050922);
         TerminalUi.label(guiGraphics, this.f_96547_, "SHOOTER MODE  /  ВЫБОР КЛАССА", this.listX + 6, 15, this.kitX + this.kitW - this.listX - 12, -987416);
@@ -477,7 +477,7 @@ public class SelectScreen extends Screen {
             String string = "×" + itemStack.m_41613_();
             int p = this.f_96547_.m_92895_(string);
             TerminalUi.label(guiGraphics, this.f_96547_, itemStack.m_41786_().getString(), t + 20, v + 5, w - p - 26, -987416);
-            guiGraphics.m_280056_(this.f_96547_, string, t + w - p - 4, v + 5, -4274505, false);
+            lineText(guiGraphics, string, t + w - p - 4, v + 5, -4274505, false);
             if (bl) {
                 this.tooltip = itemStack;
             }
@@ -512,7 +512,7 @@ public class SelectScreen extends Screen {
     private void drawPosition(GuiGraphics guiGraphics, int i, int j, int k, int l, int m) {
         String string = k + 1 + "–" + Math.min(m, k + l) + "/" + m;
         if (this.f_96547_.m_92895_(string) <= j - 58) {
-            guiGraphics.m_280137_(this.f_96547_, string, i + j / 2, this.panelBottom - 16, -4274505);
+            centerText(guiGraphics, string, i + j / 2, this.panelBottom - 16, -4274505);
         }
     }
 
@@ -627,7 +627,7 @@ public class SelectScreen extends Screen {
         if (this.survival()) {
             this.renderSurvival(guiGraphics, i, j, f);
         } else {
-            this.m_280273_(guiGraphics);
+            FieldInk.dim(guiGraphics);
             MatchUi.header(guiGraphics, this.f_96547_, this.f_96543_, this.f_96544_, this.st, this.respawn(), this.teamMode());
             boolean bl = this.respawn();
             MatchUi.ignoreCentered(
@@ -639,7 +639,7 @@ public class SelectScreen extends Screen {
                 -1
             );
             if (this.survival() && !this.survivalError.isEmpty()) {
-                guiGraphics.m_280137_(this.f_96547_, this.f_96547_.m_92834_(this.survivalError, this.f_96543_ - 12), this.f_96543_ / 2, 17, -26232);
+                centerText(guiGraphics, this.f_96547_.m_92834_(this.survivalError, this.f_96543_ - 12), this.f_96543_ / 2, 17, -26232);
             }
 
             int k = this.st.get("left").getAsInt();
@@ -664,9 +664,9 @@ public class SelectScreen extends Screen {
             this.drawDescription(guiGraphics, classView1, i, j);
             super.m_88315_(guiGraphics, i, j, f);
             if (!bl && this.teamMode() && this.selTeam < 0) {
-                guiGraphics.m_280137_(this.f_96547_, "Сначала выберите команду", this.f_96543_ / 2, this.f_96544_ - 42, -34953);
+                selectionStatus(guiGraphics,"Сначала выберите команду",FieldInk.GOLD);
             } else if (!bl && this.st.get("chosen").getAsBoolean()) {
-                guiGraphics.m_280137_(this.f_96547_, "Выбор принят. Можно изменить до старта.", this.f_96543_ / 2, this.f_96544_ - 42, -8913033);
+                selectionStatus(guiGraphics,"Выбор принят. Можно изменить до старта.",FieldInk.OLIVE);
             }
 
             if (!this.tooltip.m_41619_()) {
@@ -701,7 +701,7 @@ public class SelectScreen extends Screen {
         }
 
         String string = this.f_96547_.m_92834_(classView.name, this.tileW - 8);
-        guiGraphics.m_280137_(this.f_96547_, string, i + this.tileW / 2, l + this.tilesH - 25, bl1 ? -614066 : -1);
+        centerText(guiGraphics, string, i + this.tileW / 2, l + this.tilesH - 25, bl1 ? -614066 : -1);
         String string1 = "";
         if (classView.limit > 0 && this.teamMode()) {
             string1 = (this.team() == 1 ? classView.t1 : classView.t0) + "/" + classView.limit;
@@ -712,12 +712,12 @@ public class SelectScreen extends Screen {
         }
 
         if (!string1.isEmpty()) {
-            guiGraphics.m_280137_(this.f_96547_, string1, i + this.tileW / 2, l + this.tilesH - 13, -4274505);
+            centerText(guiGraphics, string1, i + this.tileW / 2, l + this.tilesH - 13, -4274505);
         }
 
         if (bl2) {
             guiGraphics.m_280509_(i + 1, l + 1, i + this.tileW - 1, l + this.tilesH - 1, -1610612736);
-            guiGraphics.m_280137_(this.f_96547_, "ЗАНЯТ", i + this.tileW / 2, l + this.tilesH / 2 - 4, -39322);
+            centerText(guiGraphics, "ЗАНЯТ", i + this.tileW / 2, l + this.tilesH / 2 - 4, -39322);
         }
     }
 
@@ -728,11 +728,11 @@ public class SelectScreen extends Screen {
         MatchUi.panelFill(guiGraphics, k, l, k + m, l + this.descH, -15592942);
         MatchUi.ignoreBorder(guiGraphics, k, l, m, this.descH, -8947849);
         if (classView == null) {
-            guiGraphics.m_280137_(this.f_96547_, "Наведите курсор на класс, чтобы увидеть его снаряжение", k + m / 2, l + this.descH / 2 - 4, -4274505);
+            centerText(guiGraphics, "Наведите курсор на класс, чтобы увидеть его снаряжение", k + m / 2, l + this.descH / 2 - 4, -4274505);
         } else {
             int n = l + 5;
             String string = classView.name + (classView.desc.isEmpty() ? "" : " — " + classView.desc);
-            guiGraphics.m_280056_(this.f_96547_, this.f_96547_.m_92834_(string, m - 12), k + 6, n, -11649, true);
+            lineText(guiGraphics, this.f_96547_.m_92834_(string, m - 12), k + 6, n, -11649, true);
             n += 12;
             StringBuilder stringBuilder = new StringBuilder();
             stringBuilder.append("Броня: ").append(fmt(classView.armorPoints));
@@ -749,7 +749,7 @@ public class SelectScreen extends Screen {
                 stringBuilder.append("   ✚ поднимает союзников");
             }
 
-            guiGraphics.m_280056_(this.f_96547_, this.f_96547_.m_92834_(stringBuilder.toString(), m - 12), k + 6, n, -3355444, false);
+            lineText(guiGraphics, this.f_96547_.m_92834_(stringBuilder.toString(), m - 12), k + 6, n, -3355444, false);
             n += 13;
             ArrayList arrayList = new ArrayList();
 
@@ -767,7 +767,7 @@ public class SelectScreen extends Screen {
 
             for (int s = 0; s < arrayList.size() && s < r; s++) {
                 if (s == r - 1 && arrayList.size() > r) {
-                    guiGraphics.m_280056_(this.f_96547_, "… и ещё " + (arrayList.size() - s), k + 6 + s % p * b, n + s / p * 18 + 5, -4274505, false);
+                    lineText(guiGraphics, "… и ещё " + (arrayList.size() - s), k + 6 + s % p * b, n + s / p * 18 + 5, -4274505, false);
                     break;
                 }
 
@@ -777,7 +777,7 @@ public class SelectScreen extends Screen {
                 guiGraphics.m_280480_(itemStack, t, u);
                 guiGraphics.m_280370_(this.f_96547_, itemStack, t, u);
                 String string1 = this.f_96547_.m_92834_(itemStack.m_41786_().getString(), b - 22);
-                guiGraphics.m_280056_(this.f_96547_, string1, t + 19, u + 5, -1, false);
+                lineText(guiGraphics, string1, t + 19, u + 5, -1, false);
                 if (i >= t && i < t + b - 2 && j >= u && j < u + 17) {
                     this.tooltip = itemStack;
                 }
@@ -789,6 +789,21 @@ public class SelectScreen extends Screen {
         return d == Math.rint(d) ? String.valueOf((int)d) : String.format(Locale.ROOT, "%.1f", d);
     }
 
+    private void selectionStatus(GuiGraphics g,String title,int color) {
+        int y=this.f_96544_-43;
+        int w=Math.min(this.f_96543_-8,(int)FieldInk.width(title,6.6f,true)+20);
+        FieldInk.rect(g,(this.f_96543_-w)/2,y,w,12,FieldInk.INK);
+        FieldInk.center(g,title,this.f_96543_/2f,y+2.1f,w-6,6.6f,color,true);
+    }
+
+    private static void centerText(GuiGraphics g, String s, int x, int y, int c) {
+        FieldInk.center(g,s,x,y+.3f,Math.max(1,2*Math.min(x,g.m_280182_()-x)-4),7.1f,c,true);
+    }
+
+    private static void lineText(GuiGraphics g, String s, int x, int y, int c, boolean bold) {
+        FieldInk.type(g,s,x,y+.3f,g.m_280182_()-x-2,6.9f,c,bold);
+    }
+
     private static final class Arrow extends Button {
         Arrow(int i, int j, int k, int l, String string, Runnable runnable) {
             super(i, j, k, l, Component.m_237113_(string), button -> runnable.run(), f_252438_);
@@ -796,15 +811,12 @@ public class SelectScreen extends Screen {
 
         @Override
         public void m_87963_(GuiGraphics guiGraphics, int k, int l, float f) {
-            int i = !this.f_93623_ ? -15062502 : (this.m_198029_() ? -16028898 : -16433902);
-            int j = !this.f_93623_ ? -14005718 : -12603566;
-            guiGraphics.m_280509_(this.m_252754_(), this.m_252907_(), this.m_252754_() + this.f_93618_, this.m_252907_() + this.f_93619_, j);
-            guiGraphics.m_280509_(this.m_252754_() + 1, this.m_252907_() + 1, this.m_252754_() + this.f_93618_ - 1, this.m_252907_() + this.f_93619_ - 1, i);
-            Font font = Minecraft.m_91087_().f_91062_;
-            guiGraphics.m_280653_(
-                font, this.m_6035_(), this.m_252754_() + this.f_93618_ / 2, this.m_252907_() + (this.f_93619_ - 8) / 2, this.f_93623_ ? -1 : -10061978
-            );
-        }
+            int x=this.m_252754_(), y=this.m_252907_(), w=this.m_5711_(), h=this.m_93694_();
+            boolean hot=this.f_93623_ && this.m_198029_();
+            FieldInk.panel(guiGraphics,x,y,w,h,hot?FieldInk.OVER:0xe7111814,hot?FieldInk.GOLD:FieldInk.LINE);
+            FieldInk.icon(guiGraphics,"←".equals(this.m_6035_().getString())?FieldAtlas.BACK:FieldAtlas.NEXT,
+                x+(w-15)/2f,y+(h-15)/2f,15,!this.f_93623_?FieldInk.SOFT:hot?FieldInk.GOLD:FieldInk.PAPER);
+}
     }
 
     private static final class ClassView {

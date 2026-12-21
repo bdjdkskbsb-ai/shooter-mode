@@ -59,7 +59,7 @@ final class QuickField {
     private static boolean active(Minecraft minecraft) {
         return minecraft.f_91080_ == null
             && !minecraft.f_91066_.f_92062_
-            && minecraft.m_91294_()
+            && minecraft.m_91302_()
             && minecraft.f_91074_ != null
             && minecraft.m_91288_() == minecraft.f_91074_
             && minecraft.m_91268_().m_85445_() >= 218
@@ -70,12 +70,12 @@ final class QuickField {
     }
 
     private static KeyMapping trigger(Minecraft minecraft) {
-        return SurvivalControls.scheme(minecraft) ? SurvivalControls.GRENADES : KEY;
+        return FieldFlow.quickScheme(minecraft) ? SurvivalControls.GRENADES : KEY;
     }
 
     private static boolean down(Minecraft minecraft) {
         KeyMapping keyMapping = trigger(minecraft);
-        return (!SurvivalControls.scheme(minecraft) || !SurvivalControls.occupied(keyMapping)) && keyMapping.m_90857_();
+        return (!FieldFlow.quickScheme(minecraft) || !SurvivalControls.occupied(keyMapping)) && keyMapping.m_90857_();
     }
 
     static int group(ItemStack itemStack) {
@@ -114,8 +114,8 @@ final class QuickField {
             if (key.getAction() == 0) {
                 step(minecraft, false, active(minecraft));
             } else if (key.getAction() == 1 && active(minecraft) && keyMapping.isConflictContextAndModifierActive()) {
-                if (!SurvivalControls.scheme(minecraft) || !SurvivalControls.occupied(keyMapping)) {
-                    if (!SurvivalControls.scheme(minecraft) && SurvivalControls.same(keyMapping, minecraft.f_91066_.f_92092_)) {
+                if (!FieldFlow.quickScheme(minecraft) || !SurvivalControls.occupied(keyMapping)) {
+                    if (!FieldFlow.quickScheme(minecraft) && SurvivalControls.same(keyMapping, minecraft.f_91066_.f_92092_)) {
                         while (minecraft.f_91066_.f_92092_.m_90859_()) {
                         }
                     }
@@ -137,7 +137,7 @@ final class QuickField {
     private static void tick(ClientTickEvent clientTickEvent) {
         Minecraft minecraft = Minecraft.m_91087_();
         if (clientTickEvent.phase == Phase.START) {
-            if (!SurvivalControls.scheme(minecraft) && active(minecraft) && SurvivalControls.same(KEY, minecraft.f_91066_.f_92092_)) {
+            if (!FieldFlow.quickScheme(minecraft) && active(minecraft) && SurvivalControls.same(KEY, minecraft.f_91066_.f_92092_)) {
                 while (minecraft.f_91066_.f_92092_.m_90859_()) {
                 }
             }

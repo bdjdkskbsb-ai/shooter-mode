@@ -127,7 +127,7 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
     @Override
     public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
         this.atSlots(() -> {
-            this.m_280273_(guiGraphics);
+            FieldInk.dim(guiGraphics);
             super.m_88315_(guiGraphics, i, j, f);
             this.m_280072_(guiGraphics, i, j);
             if (this.projected) {
@@ -264,4 +264,11 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
         guiGraphics.m_280509_(j - 1, k - 1, j + 17, k + 17, i);
         guiGraphics.m_280509_(j, k, j + 16, k + 16, slot.m_6657_() ? -14406106 : -15327976);
     }
+
+    // This screen projects slots independently of the inherited container rectangle.
+    // Tell Forge recipe overlays that both screen columns belong to the inventory.
+    @Override public int getGuiLeft() { return 0; }
+    @Override public int getGuiTop() { return 0; }
+    @Override public int getXSize() { return this.f_96543_; }
+    @Override public int getYSize() { return this.f_96544_; }
 }

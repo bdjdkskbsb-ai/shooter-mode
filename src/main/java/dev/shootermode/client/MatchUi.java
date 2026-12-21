@@ -34,13 +34,8 @@ final class MatchUi {
     }
 
     static void chrome(GuiGraphics guiGraphics, int i, int j, int k, int l, int m, int n) {
-        if (k >= 4 && l >= 4) {
-            TerminalUi.panel(guiGraphics, i, j, k, l, m, n);
-            if (k >= 8) {
-                guiGraphics.m_280509_(i + 2, j + 2, Math.min(i + 22, i + k - 4), j + 3, n);
-            }
-        }
-    }
+        if (k>=4 && l>=4) FieldInk.panel(guiGraphics,i,j,k,l,m,n);
+}
 
     static void panelFill(GuiGraphics guiGraphics, int i, int j, int k, int l, int m) {
         int n = m == -15323110 ? -614066 : (m == -14277082 ? -4274505 : -10984878);
@@ -55,18 +50,19 @@ final class MatchUi {
     }
 
     static void header(GuiGraphics guiGraphics, Font font, int i, int j, JsonObject jsonObject, boolean bl, boolean bl1) {
-        chrome(guiGraphics, 4, 3, i - 8, 17, -283105505, -10984878);
+        FieldInk.rect(guiGraphics,4,3,i-8,17,0xeb171f19);
+        FieldInk.icon(guiGraphics,FieldAtlas.MARK,8,5,13,FieldInk.GOLD);
         int k = jsonObject.get("left").getAsInt();
         String string = k > 0 ? (bl ? "До выхода " : "До старта ") + k + " с" : "";
         int l = string.isEmpty() ? 0 : font.m_92895_(string) + 8;
         String string1 = bl ? "Смена класса" : (bl1 ? "Команда и класс" : "Выбор класса");
-        TerminalUi.label(guiGraphics, font, mode(jsonObject.get("mode").getAsString()) + "  /  " + string1, 12, 8, i - 24 - l, -987416);
+        TerminalUi.label(guiGraphics, font, mode(jsonObject.get("mode").getAsString()) + "  /  " + string1, 26, 8, i - 37 - l, -987416);
         if (!string.isEmpty()) {
             TerminalUi.label(guiGraphics, font, string, i - l - 7, 8, l, -614066);
         }
 
         if (j >= 80) {
-            chrome(guiGraphics, 4, j - 47, i - 8, 44, -317449706, -10984878);
+            FieldInk.rect(guiGraphics,4,j-46,i-8,43,0xec131d17);
         }
     }
 
@@ -105,20 +101,8 @@ final class MatchUi {
     }
 
     static void centered(GuiGraphics guiGraphics, Font font, String string, int i, int j, int k, int l) {
-        int m = Math.max(0, k);
-        if (m >= 4) {
-            if (font.m_92895_(string) > m) {
-                int n = font.m_92895_("…");
-                if (n > m) {
-                    return;
-                }
-
-                string = font.m_92834_(string, m - n) + "…";
-            }
-
-            guiGraphics.m_280137_(font, string, i, j, l);
-        }
-    }
+        FieldInk.center(guiGraphics,string,i,j+.45f,k,6.85f,l,true);
+}
 
     static String clock(int i) {
         int j = Math.max(0, i);
@@ -134,20 +118,19 @@ final class MatchUi {
     }
 
     static void team(GuiGraphics guiGraphics, Font font, int i, int j, int k, String string, int l, int m) {
-        int n = HudOverlay.teamColor(k);
-        int o = i + j;
-        chrome(guiGraphics, i, 20, j, 32, -317449706, -10984878);
-        guiGraphics.m_280509_(i + 2, 22, i + 5, 50, n);
-        TerminalUi.label(guiGraphics, font, string, i + 9, 24, j - 16, -987416);
-        String string1 = Integer.toString(l);
-        int p = font.m_92895_(string1) + 8;
-        TerminalUi.label(guiGraphics, font, string1, i + 9, 37, j - 15, -987416);
-        TerminalUi.label(guiGraphics, font, "Живы: " + m, i + 9 + p, 37, o - (i + 9 + p) - 5, -4274505);
-    }
+        int team=HudOverlay.teamColor(k);
+        FieldInk.rect(guiGraphics,i,5,j,25,0xdf101812);
+        FieldInk.rect(guiGraphics,k==0?i:i+j-2,5,2,25,team);
+        int nameX=k==0?i+6:i+29;
+        int scoreX=k==0?i+j-15:i+15;
+        FieldInk.type(guiGraphics,string,nameX,9,j-34,7.25f,FieldInk.PAPER,true);
+        FieldInk.type(guiGraphics,"В строю  "+m,nameX,19,j-34,6.1f,FieldInk.QUIET,false);
+        FieldInk.center(guiGraphics,Integer.toString(l),scoreX,12,27,10,team,true);
+}
 
     static void render(ForgeGui forgeGui, GuiGraphics guiGraphics, float bu, int i, int j) {
         Minecraft minecraft = Minecraft.m_91087_();
-        if (minecraft.f_91074_ != null && !minecraft.f_91066_.f_92062_ && ClientState.inMatch()) {
+        if (minecraft.f_91074_ != null && minecraft.f_91080_ == null && !minecraft.f_91066_.f_92062_ && ClientState.inMatch()) {
             Font font = minecraft.f_91062_;
             LocalPlayer localPlayer = minecraft.f_91074_;
             JsonObject jsonObject = ClientState.hud;
@@ -158,20 +141,16 @@ final class MatchUi {
                 boolean bl = string.equals("br");
                 boolean bl1 = string.equals("capture");
                 int k = i / 2;
-                int l = Math.min(bl1 ? 406 : 334, i - 16);
+                int l = Math.min(bl1 ? 340 : bl ? 286 : 244, i - 16);
                 int m = k - l / 2;
                 int n = m + l;
                 if (l >= 100 && j >= 90) {
                     String string3 = clock(ClientState.num("t"));
 
-                    String string4 = switch (string1) {
-                        case "JOINING" -> "ВЫБОР КЛАССА";
-                        case "COUNTDOWN" -> "ДО СТАРТА";
-                        case "ENDING" -> "ФИНАЛ";
-                        default -> "ВРЕМЯ РАУНДА";
-                    };
-                    chrome(guiGraphics, m, 4, l, 15, -283105505, -614066);
-                    centered(guiGraphics, font, mode(string), k, 8, l - 18, -614066);
+                    if (bl || l<184) {
+                        chrome(guiGraphics,m,4,l,15,0xdc101812,FieldInk.LINE);
+                        centered(guiGraphics,font,mode(string),k,8,l-18,FieldInk.GOLD);
+                    }
                     boolean bl4 = "ENDING".equals(string1);
                     boolean bl2 = "RUNNING".equals(string1);
                     int o;
@@ -182,7 +161,7 @@ final class MatchUi {
                         chrome(guiGraphics, m + q + 1, 20, p - 1, 32, -317449706, -10984878);
                         TerminalUi.label(guiGraphics, font, string3, m + 7, 24, q - 13, -987416);
                         String string5 = bl4 ? "ФИНАЛ" : ("JOINING".equals(string1) ? "ВЫБОР" : ("COUNTDOWN".equals(string1) ? "СТАРТ" : "РАУНД"));
-                        int r = font.m_92895_(string3) + 7;
+                        int r = Math.round(FieldInk.width(string3,6.75f,false)) + 7;
                         TerminalUi.label(guiGraphics, font, string5, m + 7 + r, 24, q - 13 - r, -4274505);
                         TerminalUi.label(
                             guiGraphics, font, "В живых: " + ClientState.num("alt") + "  /  Фраги: " + ClientState.num("k"), m + 7, 37, q - 13, -987416
@@ -207,19 +186,25 @@ final class MatchUi {
                         TerminalUi.label(guiGraphics, font, string7, m + q + 8, 37, p - 14, -987416);
                         o = 56;
                     } else {
-                        int y = Math.min(112, l / 3);
+                        int y = Math.min(83, l / 3);
                         int z = (l - y - 8) / 2;
                         JsonArray jsonArray = jsonObject.getAsJsonArray("names");
                         JsonArray jsonArray2 = jsonObject.getAsJsonArray("sc");
                         JsonArray jsonArray3 = jsonObject.getAsJsonArray("al");
-                        team(guiGraphics, font, m, z, 0, jsonArray.get(0).getAsString(), jsonArray2.get(0).getAsInt(), jsonArray3.get(0).getAsInt());
-                        team(guiGraphics, font, n - z, z, 1, jsonArray.get(1).getAsString(), jsonArray2.get(1).getAsInt(), jsonArray3.get(1).getAsInt());
-                        int bg = l - 2 * z - 6;
-                        chrome(guiGraphics, m + z + 3, 20, bg, 32, -283105505, -10984878);
-                        centered(guiGraphics, font, string3, k, 24, bg - 8, -987416);
-                        String string10 = "JOINING".equals(string1) ? "ВЫБОР" : ("COUNTDOWN".equals(string1) ? "СТАРТ" : (bl4 ? "ФИНАЛ" : "РАУНД"));
-                        centered(guiGraphics, font, bg >= 105 ? string4 : string10, k, 37, bg - 8, -4274505);
-                        o = 56;
+                        if (l>=184) {
+                            team(guiGraphics,font,m,z,0,jsonArray.get(0).getAsString(),jsonArray2.get(0).getAsInt(),jsonArray3.get(0).getAsInt());
+                            team(guiGraphics,font,n-z,z,1,jsonArray.get(1).getAsString(),jsonArray2.get(1).getAsInt(),jsonArray3.get(1).getAsInt());
+                            int center=l-2*z-4;
+                            FieldInk.rect(guiGraphics,m+z+2,5,center,25,0xe21e2921);
+                            String label=bl2?(bl1?"ЗАХВАТ":"КОМАНДНЫЙ"):bl4?"ФИНАЛ":"ДО СТАРТА";
+                            FieldInk.center(guiGraphics,label,k,8,center-5,5.8f,FieldInk.OLIVE,true);
+                            FieldInk.center(guiGraphics,string3,k,17,center-5,9,FieldInk.PAPER,true);
+                        } else {
+                            String scores=jsonArray2.get(0).getAsInt()+"    "+string3+"    "+jsonArray2.get(1).getAsInt();
+                            FieldInk.rect(guiGraphics,m,20,l,14,0xdf101812);
+                            FieldInk.center(guiGraphics,scores,k,23,l-5,7.4f,FieldInk.PAPER,true);
+                        }
+                        o=l>=184?32:36;
                     }
 
                     MatchNotice.Snapshot snapshot = MatchNotice.snapshot();
@@ -244,9 +229,10 @@ final class MatchUi {
                                 string9 = string9 + "Возрождений: " + ba;
                             }
 
-                            chrome(guiGraphics, m, o, l, 14, -283105505, -10984878);
-                            centered(guiGraphics, font, string9, k, o + 3, l - 16, ba == 0 ? -30590 : -4274505);
-                            o += 17;
+                            int line=Math.min(l,Math.round(FieldInk.width(string9,6.25f,false))+18);
+                            FieldInk.rect(guiGraphics,k-line/2,o,line,12,0xc0101812);
+                            FieldInk.center(guiGraphics,string9,k,o+2.5f,line-4,6.25f,ba==0?FieldInk.ALERT:FieldInk.PAPER,false);
+                            o+=14;
                         }
 
                         if (bl1 && jsonObject.has("caps") && "ALIVE".equals(string2)) {
@@ -286,7 +272,7 @@ final class MatchUi {
                             }
                         }
 
-                        if (bl2 && "ALIVE".equals(string2) && snapshot != null && !snapshot.ending() && !snapshot.title().isBlank()) {
+                        if (bl2 && "ALIVE".equals(string2) && snapshot != null && !snapshot.ending() && !snapshot.title().isBlank() && !"В БОЙ!".equalsIgnoreCase(snapshot.title().trim())) {
                             int bb = Math.min(l, 210);
                             if (o + 27 < j / 2 + 14) {
                                 chrome(guiGraphics, k - bb / 2, o, bb, 25, -317449706, -614066);

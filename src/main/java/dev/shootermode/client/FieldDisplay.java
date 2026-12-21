@@ -1,22 +1,12 @@
 package dev.shootermode.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraftforge.client.event.RenderGuiEvent.Post;
 
 final class FieldDisplay {
     private static final FieldDisplay.Box NONE = new FieldDisplay.Box(-10000, -10000, 0, 0);
-    private static final int DARK = -702996197;
-    private static final int EDGE = -11444915;
-    private static final int TRACK = -13287369;
-    private static final int TEXT = -987418;
-    private static final int HEALTH = -1149594;
-    private static final int FOOD = -4077208;
-    private static final int ARMOR = -8342068;
-    private static final int GOLD = -17317;
-
     private FieldDisplay() {
     }
 
@@ -94,17 +84,6 @@ final class FieldDisplay {
         return new FieldDisplay.Box((i - o) / 2, bl ? 2 : j - n - 2, o, n);
     }
 
-    private static void bar(GuiGraphics guiGraphics, int i, int j, int k, float f, int l) {
-        guiGraphics.m_280509_(i, j, i + k, j + 3, -13287369);
-        if (Float.isFinite(f) && f > 0.0F) {
-            guiGraphics.m_280509_(i, j, i + Math.round(Math.min(1.0F, f) * k), j + 3, l);
-        }
-    }
-
-    private static void text(GuiGraphics guiGraphics, Font font, String string, int i, int j, int k, int l) {
-        guiGraphics.m_280056_(font, font.m_92834_(string, Math.max(1, k)), i, j, l, false);
-    }
-
     static void render(Post post) {
         Minecraft minecraft = Minecraft.m_91087_();
         draw(minecraft, post.getGuiGraphics());
@@ -136,41 +115,8 @@ final class FieldDisplay {
                     QuickField.render(minecraft, guiGraphics, minecraft.f_91062_, i, j);
                 }
 
-                FieldDisplay.Box box = layout.status;
-                if (!bl1 || !box.overlaps(wheel(minecraft, i, j))) {
-                    TerminalUi.panel(guiGraphics, box.x, box.y, box.w, box.h, -702996197, -11444915);
-                    float f = localPlayer.m_21223_();
-                    float g = localPlayer.m_21233_();
-                    float h = localPlayer.m_6103_();
-                    int k = localPlayer.m_21230_();
-                    int l = localPlayer.m_36324_().m_38702_();
-                    int[] m = new int[]{-1149594, -8342068, -4077208};
-                    String string = Math.round(f) + (h > 0.0F ? "+" + Math.round(h) : "");
-                    String[] strings = new String[]{string, k + "", l + ""};
-                    String[] strings1 = new String[]{"ЗДР", "БРН", "ЕДА"};
-                    float[] n = new float[]{f / Math.max(1.0F, g), k / 20.0F, l / 20.0F};
-
-                    for (int o = 0; o < 3; o++) {
-                        int p = layout.stacked ? box.w - 8 : (box.w - 8) / 3 - 2;
-                        int q = box.x + 4 + (layout.stacked ? 0 : o * (p + 2));
-                        int r = box.y + 4 + (layout.stacked ? o * 15 : 0);
-                        if (box.h < 35) {
-                            text(guiGraphics, minecraft.f_91062_, strings[o], q, r, p, m[o]);
-                            bar(guiGraphics, q, r + 9, p, n[o], m[o]);
-                        } else if (layout.stacked) {
-                            text(guiGraphics, minecraft.f_91062_, strings1[o].substring(0, 1) + " " + strings[o], q, r, p, m[o]);
-                            bar(guiGraphics, q, r + 10, p, n[o], m[o]);
-                        } else {
-                            text(guiGraphics, minecraft.f_91062_, strings1[o], q, r, p, m[o]);
-                            text(guiGraphics, minecraft.f_91062_, strings[o], q, r + 10, p, -987418);
-                            bar(guiGraphics, q, r + 20, p, n[o], m[o]);
-                        }
-                    }
-
-                    if (box.h >= 24) {
-                        bar(guiGraphics, box.x + 4, box.bottom() - 5, box.w - 8, localPlayer.f_36080_, -17317);
-                    }
-                }
+                FieldVitals.draw(minecraft,guiGraphics,layout,bl1);
+                guiGraphics.m_280262_();
             }
         }
     }

@@ -296,7 +296,7 @@ public class AdminScreen extends Screen {
             AdminScreen.Row row5 = this.row("");
             row5.widgets.add(new AdminScreen.Placed(this.btn("Стенка на стенку", 130, () -> this.act("start", "mode", "tdm")), 12));
             row5.widgets.add(new AdminScreen.Placed(this.btn("Захват точек", 112, () -> this.act("start", "mode", "capture")), 146));
-            row5.widgets.add(new AdminScreen.Placed(this.btn("Кор. битва", 80, () -> this.act("start", "mode", "br")), 262));
+            row5.widgets.add(new AdminScreen.Placed(this.btn("Королевская битва", 80, () -> this.act("start", "mode", "br")), 262));
             row5.widgets.add(new AdminScreen.Placed(this.btn("СТОП", 44, () -> this.act("stop")), 346));
             AdminScreen.Row row6 = this.row("После матча все — наблюдатели:");
             row6.widgets.add(new AdminScreen.Placed(this.btn("Вернуть всех в игру", 130, () -> this.act("release")), i));
@@ -785,9 +785,10 @@ public class AdminScreen extends Screen {
 
     @Override
     public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
-        this.m_280273_(guiGraphics);
-        TerminalUi.panel(guiGraphics, 6, 6, this.f_96543_ - 12, this.f_96544_ - 12, -182441950, -11050922);
-        TerminalUi.label(guiGraphics, this.f_96547_, "SHOOTER MODE  /  ТЕРМИНАЛ", 14, 15, this.f_96543_ - 24 - 48, -614066);
+        FieldInk.dim(guiGraphics);
+        FieldInk.column(guiGraphics,6,6,this.f_96543_-12,this.f_96544_-12,true);
+        FieldInk.icon(guiGraphics,FieldAtlas.MARK,13,11,15,FieldInk.GOLD);
+        FieldInk.head(guiGraphics,"SHOOTER MODE   /   ТЕРМИНАЛ",31,15,this.f_96543_-69,FieldInk.PAPER);
         TerminalUi.label(guiGraphics, this.f_96547_, "K", this.f_96543_ - 25, 15, 12, -4274505);
         TerminalUi.panel(guiGraphics, 8, this.top - 5, this.f_96543_ - 24 + 8, Math.max(1, this.bottom - this.top + 7), -15196389, -11050922);
         String string = null;

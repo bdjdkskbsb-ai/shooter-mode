@@ -158,59 +158,51 @@ final class BoardPanel {
     }
 
     static void label(GuiGraphics guiGraphics, Font font, String string, int i, int j, int k, int l) {
-        if (k >= 1 && string != null) {
-            guiGraphics.m_280056_(font, font.m_92834_(string, k), i, j, l, false);
-        }
-    }
+        FieldInk.text(guiGraphics,string,i,j+0.45f,k,l);
+}
 
     static void tile(GuiGraphics guiGraphics, int i, int j, int k, int l, int m, int n) {
-        guiGraphics.m_280509_(i, j, i + k, j + l, m);
-        guiGraphics.m_280509_(i + 1, j + 1, i + k - 1, j + l - 1, n);
-    }
+        FieldInk.panel(guiGraphics,i,j,k,l,n,m);
+}
 
     void left(GuiGraphics guiGraphics, Font font, int i, int j) {
-        tile(guiGraphics, 0, 0, 210, 304, -12036541, -199482338);
-        tile(guiGraphics, 216, 0, 228, 304, -12036541, -199482338);
-        label(guiGraphics, font, "СНАРЯЖЕНИЕ", 10, 6, 180, -19887);
-        guiGraphics.m_280509_(33, 22, 98, 94, -15656941);
-        InventoryScreen.m_274545_(guiGraphics, 64, 90, 31, 64 - i, 60 - j, this.p);
-        label(guiGraphics, font, "РУКА    1     2", 10, 102, 91, -5918561);
-        label(
-            guiGraphics,
-            font,
-            this.state.active == 1 ? "КПК в руке" : (this.state.active == 2 ? "Рация в руке" : "Alt + 1 / 2"),
-            10,
-            133,
-            91,
-            this.state.active > 0 ? -19887 : -5918561
-        );
-        label(guiGraphics, font, "Рюкзак", 32, 150, 64, -1447206);
-        label(guiGraphics, font, "КАРМАНЫ", 110, 19, 90, -5918561);
-        label(guiGraphics, font, "РАЗГРУЗКА", 110, 50, 90, -5918561);
-        label(guiGraphics, font, "ГРУЗ", 110, 99, 90, -5918561);
-        label(guiGraphics, font, "1   2   3      БЫСТРЫЙ ДОСТУП", 10, 169, 192, -5918561);
-        label(guiGraphics, font, "РЮКЗАК", 10, 206, 70, -19887);
-        long l = this.state.cells.keySet().stream().filter(BoardMenu::pack).count();
-        label(
-            guiGraphics,
-            font,
-            this.state.blocked
-                ? "Ошибка сетки"
-                : (this.state.rev == 0L ? "Синхронизация" : (this.state.rows == 0 ? "Не надет" : l + " / " + this.state.rows * 9)),
-            81,
-            206,
-            122,
-            -5918561
-        );
-        if (this.state.rows == 0) {
-            tile(guiGraphics, 10, 218, 162, 72, -12036541, -15262183);
-            if (this.menu.personal()) {
-                label(guiGraphics, font, this.state.blocked ? "Нажмите на рюкзак" : "Перетащите рюкзак", 18, 247, 151, -5918561);
-            } else {
-                label(guiGraphics, font, "Нет доступных ячеек", 18, 247, 151, -5918561);
-            }
+        FieldInk.column(guiGraphics,0,0,W/2-12,H,true);
+        FieldInk.column(guiGraphics,RIGHT,0,W-RIGHT,H,false);
+        FieldInk.icon(guiGraphics, FieldAtlas.MARK,9,4,13,FieldInk.GOLD);
+        FieldInk.head(guiGraphics,"СНАРЯЖЕНИЕ",26,7,86,FieldInk.PAPER);
+        FieldInk.right(guiGraphics,this.p.m_7755_().getString(),200,7,87,6.6f,FieldInk.OLIVE,false);
+        FieldInk.rect(guiGraphics,10,17,190,1,0x73536052);
+        FieldInk.panel(guiGraphics,33,22,65,72,0x9d0c130f,0xff3b4a40);
+        FieldInk.contours(guiGraphics,34,23,63,70,0x56657c60);
+        FieldInk.rect(guiGraphics,34,23,7,1,FieldInk.OLIVE);
+        FieldInk.rect(guiGraphics,90,92,7,1,FieldInk.OLIVE);
+        guiGraphics.m_280262_();
+        InventoryScreen.m_274545_(guiGraphics,64,90,31,64-i,60-j,this.p);
+        FieldInk.type(guiGraphics,"РУКА",10,103,23,6,FieldInk.QUIET,true);
+        FieldInk.type(guiGraphics,"КПК",38,103,21,6,FieldInk.QUIET,true);
+        FieldInk.type(guiGraphics,"РАЦИЯ",63,103,36,6,FieldInk.QUIET,true);
+        String device=this.state.active==1?"КПК в руке":(this.state.active==2?"Рация в руке":"Alt + 1   /   Alt + 2");
+        FieldInk.type(guiGraphics,device,10,134,91,6.1f,this.state.active>0?FieldInk.GOLD:FieldInk.QUIET,false);
+        FieldInk.text(guiGraphics,"Рюкзак",33,150,65,FieldInk.PAPER);
+        FieldInk.type(guiGraphics,"КАРМАНЫ",110,20,90,6.4f,FieldInk.OLIVE,true);
+        FieldInk.type(guiGraphics,"РАЗГРУЗКА",110,51,90,6.4f,FieldInk.OLIVE,true);
+        FieldInk.type(guiGraphics,"ГРУЗ",110,100,90,6.4f,FieldInk.OLIVE,true);
+        for (int slot=0;slot<3;slot++)
+            FieldInk.center(guiGraphics,String.valueOf(slot+1),19+18*slot,170,14,6.5f,FieldInk.OLIVE,true);
+        FieldInk.type(guiGraphics,"БЫСТРЫЙ ДОСТУП",78,170,122,6.4f,FieldInk.OLIVE,true);
+        FieldInk.icon(guiGraphics,FieldAtlas.PACK,9,203,12,FieldInk.GOLD);
+        FieldInk.type(guiGraphics,"РЮКЗАК",24,206,55,6.75f,FieldInk.PAPER,true);
+        long occupied=this.state.cells.keySet().stream().filter(BoardMenu::pack).count();
+        String status=this.state.blocked?"Ошибка сетки":this.state.rev==0L?"Синхронизация":
+            this.state.rows==0?"Не надет":occupied+" / "+this.state.rows*9;
+        FieldInk.right(guiGraphics,status,172,206,96,6.5f,this.state.blocked?FieldInk.ALERT:FieldInk.QUIET,false);
+        if (this.state.rows==0) {
+            FieldInk.panel(guiGraphics,10,218,162,72,0x840c120e,FieldInk.LINE);
+            FieldInk.icon(guiGraphics,FieldAtlas.PACK,79,232,24,0x9eb6c99c);
+            String tip=this.menu.personal()?(this.state.blocked?"Нажмите на рюкзак":"Перетащите рюкзак в ячейку"):"Рюкзак не надет";
+            FieldInk.center(guiGraphics,tip,91,264,151,6.75f,FieldInk.QUIET,false);
         }
-    }
+}
 
     static void item(GuiGraphics guiGraphics, Font font, ItemStack itemStack, int i, int j, int k) {
         if (!itemStack.m_41619_()) {
@@ -231,9 +223,29 @@ final class BoardPanel {
 
     void draw(GuiGraphics guiGraphics, Font font, BoardPanel.Box box, BoardPanel.Box box1, boolean bl) {
         for (BoardPanel.Box box2 : this.cells) {
-            int i = box2.editable ? (box2.raw == this.p.m_150109_().f_35977_ ? -19887 : -12036541) : -13354189;
-            tile(guiGraphics, box2.x, box2.y, box2.size, box2.size, i, box2.editable ? -15459562 : -14406618);
+            boolean current=box2.raw>=0 && box2.raw==this.view.f_35977_;
+            int edge=current?FieldInk.GOLD:box2.editable?FieldInk.LINE:0xff394239;
+            int base=current?0xff3a3323:box2.editable?FieldInk.TILE:0xda1b231e;
+            tile(guiGraphics,box2.x,box2.y,box2.size,box2.size,edge,base);
+            if (current) FieldInk.rect(guiGraphics,box2.x+4,box2.y+box2.size-2,box2.size-8,2,FieldInk.GOLD);
+            if (box2.stack.m_41619_() && box2.x<RIGHT) {
+                int glyph=switch (box2.raw) {
+                    case 39 -> FieldAtlas.HELMET;
+                    case 38 -> FieldAtlas.VEST;
+                    case 37 -> FieldAtlas.PANTS;
+                    case 36 -> FieldAtlas.BOOTS;
+                    case 40 -> FieldAtlas.HAND;
+                    default -> switch (box2.target) {
+                        case 1100 -> FieldAtlas.PACK;
+                        case 1101 -> FieldAtlas.PDA;
+                        case 1102 -> FieldAtlas.RADIO;
+                        default -> -1;
+                    };
+                };
+                if (glyph>=0) FieldInk.icon(guiGraphics,glyph,box2.x+2,box2.y+2,14,0xb88b9c8a);
+            }
         }
+        guiGraphics.m_280262_();
 
         for (BoardPanel.Box box3 : this.cells) {
             if (box3.first && !box3.stack.m_41619_()) {
@@ -284,6 +296,7 @@ final class BoardPanel {
         }
 
         void end(GuiGraphics guiGraphics) {
+            guiGraphics.m_280262_();
             guiGraphics.m_280168_().m_85849_();
         }
     }

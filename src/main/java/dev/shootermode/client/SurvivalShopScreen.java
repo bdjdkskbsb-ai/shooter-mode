@@ -1182,7 +1182,7 @@ final class SurvivalShopScreen extends SelectScreen {
         this.mouseX = i;
         this.mouseY = j;
         if (Minecraft.m_91087_().f_91074_ != null) {
-            this.m_280273_(guiGraphics);
+            FieldInk.dim(guiGraphics);
             BoardPanel.Fit fit = this.fit();
             fit.start(guiGraphics);
             ItemStack itemStack = BoardPanel.EMPTY;

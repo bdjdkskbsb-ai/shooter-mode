@@ -1,0 +1,205 @@
+"""Rebuild the monochrome glyph / instrument atlas. Optional, not used during javac.
+Usage: python3 art/atlas.py path/to/RobotoCondensed.ttf
+Font pin and license are in art/README.md. Icons and contour geometry are drawn here.
+"""
+from pathlib import Path
+from hashlib import sha256
+from PIL import Image,ImageDraw,ImageFont
+from fontTools.ttLib import TTFont
+from math import sin,cos,pi
+import sys,json
+root=Path(__file__).resolve().parent.parent
+ttf=Path(sys.argv[1])
+assert sha256(ttf.read_bytes()).hexdigest()=="dace262afcee68a5276f200d8026c57221735c0118ab5fda8c2c0d3dc409a8d0"
+present=TTFont(ttf).getBestCmap()
+extra="–—‘’“”„…•−№₽€₴₸™≈≤≥°←→↑↓✓"
+chars=''.join(dict.fromkeys(c for c in [*map(chr,range(32,127)),*map(chr,range(0xa1,0x100)),
+   *map(chr,range(0x400,0x460)),*extra] if ord(c) in present or c in '←→↑↓✓'))
+assert len(chars)*2 < 32*24
+mask=Image.new("L",(2048,2048),0)
+draw=ImageDraw.Draw(mask)
+advance=[]
+for weight in (545,755):
+    font=ImageFont.truetype(str(ttf),48)
+    font.set_variation_by_axes([weight])
+    for c in chars:
+        n=len(advance)
+        x=n%32*64
+        y=n//32*64
+        tile=Image.new("L",(64,64),0)
+        d=ImageDraw.Draw(tile)
+        if c in "←→↑↓":
+            d.line((10,30,42,30),fill=255,width=4)
+            d.line((29,17,42,30,29,43),fill=255,width=4,joint="curve")
+            tile=tile.rotate({'→':0,'↑':90,'←':180,'↓':270}[c],center=(26,30))
+            advance.append(40*64)
+        elif c=="✓":
+            d.line((9,30,21,41,41,17),fill=255,width=5)
+            advance.append(39*64)
+        else:
+            d.text((6,46),c,fill=255,font=font,anchor='ls')
+            advance.append(round(font.getlength(c)*64))
+        mask.paste(tile,(x,y))
+# Stroke geometry at 4x resolution. The strokes meet in round joins.
+icons=[]
+def icon(name):
+    global im,g
+    if icons:commit()
+    icons.append(name)
+    im=Image.new("L",(256,256),0)
+    g=ImageDraw.Draw(im)
+def commit():
+    mask.paste(im.resize((64,64),Image.Resampling.LANCZOS),((len(icons)-1)*64,1536))
+def xy(p):return tuple(round(v*4) for v in p)
+def stroke(*points,w=4,c=255):
+    g.line(xy(points),fill=c,width=round(w*4),joint="curve")
+    for x,y in (points[:2],points[-2:]):g.ellipse(xy((x-w/2,y-w/2,x+w/2,y+w/2)),fill=c)
+def poly(*points,c=255):g.polygon(xy(points),fill=c)
+def rect(x,y,u,v,w=4,r=2,c=255,fill=None):g.rounded_rectangle(xy((x,y,u,v)),r*4,outline=c,width=w*4,fill=fill)
+def ellipse(x,y,u,v,w=4,c=255,fill=None):g.ellipse(xy((x,y,u,v)),outline=c,width=4*w,fill=fill)
+icon("MARK")
+poly(3,46,22,9,36,9,17,46)
+poly(24,46,43,9,57,9,38,46)
+poly(45,46,53,30,61,46)
+poly(3,51,60,51,58,56,3,56)
+icon("HEALTH")
+poly(24,8,40,8,40,24,56,24,56,40,40,40,40,56,24,56,24,40,8,40,8,24,24,24)
+icon("ARMOUR")
+stroke(32,6,53,13,53,29,48,42,40,51,32,56,24,51,16,42,11,29,11,13,32,6,w=5)
+poly(32,16,45,20,45,30,40,40,32,47)
+icon("RATION")
+stroke(18,7,18,20,24,29,24,55,w=5)
+stroke(30,7,30,20,24,29)
+stroke(24,7,24,22)
+poly(40,55,40,37,35,37,37,22,41,12,47,7,47,55)
+icon("PACK")
+stroke(24,14,24,7,40,7,40,14)
+rect(11,13,53,57,r=10)
+rect(16,33,48,52,r=5)
+stroke(21,24,43,24)
+stroke(41,24,41,28)
+stroke(6,34,6,47)
+stroke(58,34,58,47)
+icon("CHEST")
+stroke(6,21,16,11,48,11,58,21,58,52,6,52,6,21,58,21)
+stroke(6,31,25,31)
+stroke(39,31,58,31)
+rect(25,26,39,39,r=2)
+stroke(14,39,14,45)
+stroke(50,39,50,45)
+icon("SEARCH")
+ellipse(7,7,45,45,5)
+stroke(39,39,55,55,w=6)
+stroke(16,25,21,18,26,16,w=3)
+icon("RADIO")
+rect(17,20,48,58,r=4)
+stroke(22,20,22,5)
+stroke(38,16,44,16)
+rect(23,27,42,36,r=1,w=3)
+stroke(26,42,40,42,w=3)
+stroke(26,48,40,48,w=3)
+stroke(12,28,12,36)
+icon("PDA")
+rect(14,5,50,59,r=6)
+rect(19,13,45,45,w=3)
+stroke(28,51,36,51,w=3)
+stroke(27,27,30,24,30,30,38,26,w=3)
+icon("TRADE")
+stroke(7,20,54,20,42,8,w=5)
+stroke(57,44,10,44,22,56,w=5)
+icon("CART")
+stroke(5,10,13,10,21,43,48,43)
+stroke(17,18,56,18,50,35,20,35)
+ellipse(19,48,27,56,fill=255)
+ellipse(42,48,50,56,fill=255)
+icon("LOCK")
+rect(15,26,49,55,r=5)
+stroke(21,26,21,17,24,11,32,8,40,11,43,17,43,26)
+stroke(32,38,32,44,w=5)
+icon("NEXT")
+stroke(8,32,55,32,38,15,w=5)
+stroke(55,32,38,49,w=5)
+icon("BACK")
+stroke(56,32,9,32,26,15,w=5)
+stroke(9,32,26,49,w=5)
+icon("HELMET")
+stroke(9,34,12,22,19,14,29,10,41,12,50,20,55,32,49,32,45,49,32,54,25,35,9,35)
+stroke(23,40,14,40)
+icon("VEST")
+stroke(15,7,23,7,28,15,36,15,41,7,49,7,48,20,54,27,51,55,13,55,10,27,16,20,15,7)
+stroke(23,26,41,26)
+rect(19,34,45,48,w=3)
+icon("PANTS")
+stroke(17,8,47,8,52,54,37,54,32,28,27,54,12,54,17,8)
+stroke(17,16,47,16)
+stroke(15,26,22,23)
+stroke(49,26,42,23)
+icon("BOOTS")
+stroke(12,11,36,11,36,29,43,36,55,40,56,51,10,51,12,11)
+stroke(12,43,55,43)
+stroke(28,19,35,19)
+stroke(28,26,35,26)
+icon("HAND")
+stroke(10,28,22,36,22,11,28,11,28,28,30,5,36,5,36,28,39,10,45,10,45,30,48,18,54,18,52,43,46,55,24,55,8,34,10,28,w=3)
+icon("PLAY")
+poly(16,8,56,32,16,56)
+icon("PAUSE")
+poly(14,10,26,10,26,54,14,54)
+poly(38,10,50,10,50,54,38,54)
+icon("WARN")
+stroke(32,8,57,53,7,53,32,8)
+stroke(32,24,32,36,w=5)
+stroke(32,43,32,43,w=5)
+icon("AIR")
+stroke(28,13,28,32,21,48,11,50,7,41,11,26,20,17,28,25)
+stroke(36,13,36,32,43,48,53,50,57,41,53,26,44,17,36,25)
+icon("CLOCK")
+ellipse(7,7,57,57)
+stroke(32,19,32,32,43,37)
+icon("CHECK")
+stroke(8,31,25,47,55,14,w=6)
+icon("CRAFT")
+stroke(12,51,43,20,36,13,45,7,57,19,51,28,43,20)
+stroke(26,28,10,12,14,8,30,24)
+stroke(39,33,55,49,49,55,33,39)
+icon("FIELD")
+stroke(8,43,14,16,29,23,46,11,55,19,49,46,35,54,19,46,8,51,8,43)
+stroke(29,23,19,46)
+stroke(46,11,35,54)
+icon("CLOSE")
+stroke(13,13,51,51,w=5)
+stroke(13,51,51,13,w=5)
+icon("COIN")
+ellipse(7,7,57,57)
+stroke(25,41,25,20,37,20,42,23,42,28,38,32,21,32,w=3)
+stroke(21,38,32,38,w=3)
+commit()
+assert len(icons)<=32
+# Contours in a dedicated tile. No random seeds, world maps or location data.
+for i in range(-18,35):
+    path=[]
+    for x in range(0,1536,3):
+        d=sin(x/142+i*.093)*44+cos(x/68+i*.12)*14+cos(x/38-i*.083)*7
+        y=1616+round(16*i+d+47*sin(x/380+i*.22)+16*sin(x/31+i*.21)*cos(x/90))
+        if 1617<y<1998:path.append((x,y))
+        else:
+            if len(path)>1:draw.line(path,fill=204 if i%5==0 else 133,width=2 if i%5==0 else 1)
+            path=[]
+    if len(path)>1:draw.line(path,fill=204 if i%5==0 else 133,width=2 if i%5==0 else 1)
+res=root/"src/main/resources/assets/shootermode/textures/gui"
+res.mkdir(parents=True,exist_ok=True)
+img=Image.new("RGBA",(2048,2048),(255,255,255,0))
+img.putalpha(mask)
+img.save(res/"field76.png",compress_level=9)
+(res/"field76.png.mcmeta").write_text('{"texture":{"blur":true,"clamp":true}}\n')
+src=root/"src/main/java/dev/shootermode/client/FieldAtlas.java"
+with src.open("w",encoding="utf8") as out:
+    out.write("package dev.shootermode.client;\n\n// Generated by art/atlas.py. Glyphs: Roboto Condensed, SIL OFL 1.1.\n")
+    out.write("final class FieldAtlas {\n    private FieldAtlas() {}\n")
+    out.write("    static final String CHARS = "+json.dumps(chars,ensure_ascii=False)+";\n")
+    out.write("    static final short[] ADVANCE = {\n")
+    for k in range(0,len(advance),16):out.write("        "+", ".join(map(str,advance[k:k+16]))+",\n")
+    out.write("    };\n")
+    for idx,name in enumerate(icons):out.write(f"    static final int {name} = {idx};\n")
+    out.write("}\n")
+print(len(chars),"glyphs x 2,",len(icons),"icons")

@@ -236,7 +236,7 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
         this.mouseX = i;
         this.mouseY = j;
         this.withLayout(() -> {
-            this.m_280273_(guiGraphics);
+            FieldInk.dim(guiGraphics);
             super.m_88315_(guiGraphics, i, j, f);
             this.m_280072_(guiGraphics, i, j);
             this.packHint(guiGraphics, i, j);
@@ -576,7 +576,7 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
     protected void m_7286_(GuiGraphics guiGraphics, float f, int i, int j) {
         int k = this.f_97735_;
         int l = this.f_97736_;
-        TerminalUi.panel(guiGraphics, k, l, this.f_97726_, this.f_97727_, -233694955, -11511221);
+        FieldInk.column(guiGraphics,k,l,this.f_97726_,this.f_97727_,true);
         if (!this.projected) {
             TerminalUi.label(guiGraphics, this.f_96547_, "СНАРЯЖЕНИЕ", k + 29, l + 8, 60, -987416);
             TerminalUi.label(guiGraphics, this.f_96547_, "СБОРКА", k + 100, l + 6, 63, -4274505);
@@ -613,7 +613,7 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
             );
             this.drawBackpack(guiGraphics, fieldInventoryLayout, i, j);
             if (fieldInventoryLayout.wide) {
-                TerminalUi.label(guiGraphics, this.f_96547_, "ДОП. РУКА", k + 101, l + 147, 43, -4274505);
+                TerminalUi.label(guiGraphics, this.f_96547_, "ЛЕВАЯ", k + 101, l + 147, 43, -4274505);
             }
 
             if (!fieldInventoryLayout.compact) {
@@ -687,17 +687,11 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
         if (o > 0) {
             guiGraphics.m_280480_(this.icon(o), m + 2, n + 2);
         } else {
-            int p = bl ? -7825534 : -11445936;
-            guiGraphics.m_280509_(m + 6, n + 5, m + 14, n + 6, p);
-            guiGraphics.m_280509_(m + 5, n + 7, m + 15, n + 9, p);
-            guiGraphics.m_280509_(m + 5, n + 9, m + 6, n + 15, p);
-            guiGraphics.m_280509_(m + 14, n + 9, m + 15, n + 15, p);
-            guiGraphics.m_280509_(m + 5, n + 15, m + 15, n + 16, p);
-            guiGraphics.m_280509_(m + 7, n + 11, m + 13, n + 12, p);
+            FieldInk.icon(guiGraphics,FieldAtlas.PACK,m+2,n+2,16,bl?FieldInk.OLIVE:FieldInk.SOFT);
         }
-
-        if (!fieldInventoryLayout.compact) {
-            TerminalUi.label(guiGraphics, this.f_96547_, "РК", m + 2, n + 22, 16, -4274505);
+        if (!bl) {
+            if (fieldInventoryLayout.wide) FieldInk.type(guiGraphics,"В выживании",k+region.x()+5,l+region.y()+18,region.w()-10,6,FieldInk.SOFT,false);
+            return;
         }
 
         FieldInventoryLayout.Region region2 = fieldInventoryLayout.packOpen;
@@ -720,25 +714,13 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
     }
 
     private void drawHeader(GuiGraphics guiGraphics, FieldInventoryLayout fieldInventoryLayout) {
-        int i = this.f_97735_;
-        int j = this.f_97736_;
-        TerminalUi.panel(guiGraphics, i + 5, j + 4, fieldInventoryLayout.width - 10, 15, -232904929, -11511221);
-        guiGraphics.m_280509_(i + 7, j + 6, i + 9, j + 17, -614066);
-        TerminalUi.label(guiGraphics, this.f_96547_, "ПОЛЕВОЙ ИНВЕНТАРЬ", i + 13, j + 8, fieldInventoryLayout.width - 27, -987416);
-        if (this.grid != null) {
-            TerminalUi.label(
-                guiGraphics,
-                this.f_96547_,
-                fieldInventoryLayout.compact ? "R  ↻" : "R · ПОВОРОТ",
-                i + fieldInventoryLayout.width - (fieldInventoryLayout.compact ? 34 : 73),
-                j + 8,
-                fieldInventoryLayout.compact ? 27 : 66,
-                -614066
-            );
-        } else if (fieldInventoryLayout.wide) {
-            TerminalUi.label(guiGraphics, this.f_96547_, ClientState.inMatch() ? "МАТЧ" : "ВЫЖИВАНИЕ", i + fieldInventoryLayout.width - 85, j + 8, 75, -614066);
-        }
-    }
+        int x=this.f_97735_, y=this.f_97736_, w=fieldInventoryLayout.width;
+        FieldInk.icon(guiGraphics,FieldAtlas.MARK,x+6,y+4,14,FieldInk.GOLD);
+        FieldInk.head(guiGraphics,"СНАРЯЖЕНИЕ",x+23,y+7,w-106,FieldInk.PAPER);
+        String mode=this.grid!=null?(fieldInventoryLayout.compact?"R":"R   Поворот"):
+            ClientState.inMatch()?"МАТЧ":"ВЫЖИВАНИЕ";
+        FieldInk.right(guiGraphics,mode,x+w-9,y+7,77,6.8f,FieldInk.OLIVE,true);
+}
 
     private void region(GuiGraphics guiGraphics, FieldInventoryLayout.Region region, String string, int i) {
         int j = this.f_97735_ + region.x();
@@ -763,4 +745,11 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
     @Override
     protected void m_280003_(GuiGraphics guiGraphics, int i, int j) {
     }
+
+    // This screen projects slots independently of the inherited container rectangle.
+    // Tell Forge recipe overlays that both screen columns belong to the inventory.
+    @Override public int getGuiLeft() { return 0; }
+    @Override public int getGuiTop() { return 0; }
+    @Override public int getXSize() { return this.f_96543_; }
+    @Override public int getYSize() { return this.f_96544_; }
 }
