@@ -1,0 +1,520 @@
+package dev.shootermode.survival;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.shootermode.data.KitUtil;
+import dev.shootermode.survival.pack.BoardMenu;
+import dev.shootermode.survival.pack.FieldGrid;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.Map.Entry;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraftforge.registries.ForgeRegistries;
+
+final class PersonalStock {
+    static final String KEY = "shootermode_survival_stored_stacks_v1";
+    static final String ROOT = "PlayerPersisted";
+    static final String STALE = "Содержимое изменилось. Повторите.";
+    static final String LOCK = "Предмет недоступен. Склад сохранён.";
+    static final String FULL = "Недостаточно места";
+    static final ItemStack NONE = ItemStack.f_41583_;
+
+    private PersonalStock() {
+    }
+
+    static CompoundTag write(ItemStack itemStack) {
+        return itemStack.m_41619_() ? new CompoundTag() : itemStack.m_41739_(new CompoundTag());
+    }
+
+    static PersonalStock.Snapshot snapshot(ServerPlayer serverPlayer, CompoundTag compoundTag) {
+        ArrayList arrayList = new ArrayList();
+        Inventory inventory = serverPlayer.m_150109_();
+
+        for (int i = 0; i < 40 && i < inventory.m_6643_(); i++) {
+            arrayList.add(write(inventory.m_8020_(i)).m_6426_());
+        }
+
+        return new PersonalStock.Snapshot(
+            compoundTag.m_128469_("shootermode_survival_stored_stacks_v1").m_6426_(),
+            compoundTag.m_128469_("shootermode_survival_warehouse_grid_v1").m_6426_(),
+            List.copyOf(arrayList)
+        );
+    }
+
+    private static String key(ItemStack itemStack, int i) {
+        int j = FieldGrid.width(itemStack, false);
+        int k = FieldGrid.height(itemStack, false);
+        return j >= 1 && j <= 9 && k >= 1 && k <= 9 && i >= 0 && i < 54 ? "@" + j + k + "_" + (i < 10 ? "0" : "") + i : "";
+    }
+
+    private static int index(String string) {
+        if (string.length() == 6 && string.charAt(0) == '@' && string.charAt(3) == '_') {
+            int i = string.charAt(4) - '0';
+            int j = string.charAt(5) - '0';
+            return i >= 0 && i <= 5 && j >= 0 && j <= 9 ? 10 * i + j : -1;
+        } else {
+            return -1;
+        }
+    }
+
+    private static boolean valid(ItemStack itemStack) {
+        return itemStack != null && !itemStack.m_41619_() && itemStack.m_41613_() <= Math.min(itemStack.m_41741_(), 127);
+    }
+
+    static Set<String> ids(CompoundTag compoundTag) {
+        return (new PersonalStock.Shelf(compoundTag)).items.keySet();
+    }
+
+    static boolean available(CompoundTag compoundTag) {
+        return (new PersonalStock.Shelf(compoundTag)).ok;
+    }
+
+    static int count(CompoundTag compoundTag, String string, int i) {
+        PersonalStock.Shelf shelf = new PersonalStock.Shelf(compoundTag);
+        if (!shelf.ok) {
+            return 0;
+        } else {
+            ItemStack itemStack = shelf.items.get(string);
+            return itemStack == null ? i : itemStack.m_41613_();
+        }
+    }
+
+    static void describe(CompoundTag compoundTag, JsonObject jsonObject) {
+        PersonalStock.Shelf shelf = new PersonalStock.Shelf(compoundTag);
+        JsonObject jsonObject1 = new JsonObject();
+
+        for (Entry entry : shelf.items.entrySet()) {
+            ItemStack itemStack = (ItemStack)entry.getValue();
+            String string = KitUtil.entry(-1, itemStack).nbt;
+            if (string.length() > 1024) {
+                ResourceLocation resourceLocation = ForgeRegistries.ITEMS.getKey(itemStack.m_41720_());
+                if (resourceLocation == null) {
+                    shelf.ok = false;
+                    continue;
+                }
+
+                ItemStack itemStack1 = KitUtil.make(resourceLocation.toString(), itemStack.m_41613_());
+                if (itemStack1.m_41619_()) {
+                    shelf.ok = false;
+                    continue;
+                }
+
+                string = KitUtil.entry(-1, itemStack1).nbt;
+            }
+
+            if (string.length() > 2048) {
+                shelf.ok = false;
+            } else {
+                jsonObject1.addProperty((String)entry.getKey(), string);
+            }
+        }
+
+        jsonObject.add("stored", jsonObject1);
+        jsonObject.addProperty("stockLocked", !shelf.ok);
+    }
+
+    static int number(JsonObject jsonObject, String string, int i) {
+        JsonElement jsonElement = jsonObject.get(string);
+        if (jsonElement != null && jsonElement.isJsonPrimitive() && jsonElement.getAsJsonPrimitive().isNumber()) {
+            String string1 = jsonElement.getAsString();
+            if (!string1.isEmpty() && string1.length() <= 3 && string1.matches("0|[1-9][0-9]{0,2}")) {
+                int j = Integer.parseInt(string1);
+                return j > i ? -1 : j;
+            } else {
+                return -1;
+            }
+        } else {
+            return -1;
+        }
+    }
+
+    static Slot owned(ServerPlayer serverPlayer, int i) {
+        if (i >= 0 && i < 40 && i < serverPlayer.m_150109_().m_6643_() && serverPlayer.f_36096_ == serverPlayer.f_36095_) {
+            Slot slot = serverPlayer.f_36095_.m_38853_(i < 9 ? i + 36 : (i >= 36 ? 44 - i : i));
+            return slot.f_40218_ == serverPlayer.m_150109_() && slot.m_150661_() == i && slot.m_6659_() ? slot : null;
+        } else {
+            return null;
+        }
+    }
+
+    private static boolean same(ItemStack itemStack, ItemStack itemStack1) {
+        return itemStack.m_41619_() && itemStack1.m_41619_()
+            || itemStack.m_41613_() == itemStack1.m_41613_() && ItemStack.m_150942_(itemStack, itemStack1) && write(itemStack).equals(write(itemStack1));
+    }
+
+    static String exchange(ServerPlayer serverPlayer, JsonObject jsonObject, CompoundTag compoundTag, PersonalStock.Snapshot snapshot) {
+        if (serverPlayer.f_36096_ == serverPlayer.f_36095_
+            && serverPlayer.f_36095_.m_142621_().m_41619_()
+            && !serverPlayer.m_6117_()
+            && !serverPlayer.m_213877_()
+            && serverPlayer.m_6084_()
+            && (serverPlayer.f_8941_.m_9290_() == GameType.SURVIVAL || serverPlayer.f_8941_.m_9290_() == GameType.CREATIVE)
+            && snapshot.equals(snapshot(serverPlayer, compoundTag))) {
+            JsonElement jsonElement = jsonObject.get("exchange");
+            if (jsonElement != null && jsonElement.isJsonObject() && !jsonObject.has("move") && !jsonObject.has("basket")) {
+                JsonObject jsonObject1 = jsonElement.getAsJsonObject();
+                int i = number(jsonObject1, "slot", 40) - 1;
+                int j = number(jsonObject1, "at", 108);
+                int k = number(jsonObject1, "n", 127);
+                int l = number(jsonObject1, "turn", 1);
+                int m = number(jsonObject1, "op", 1);
+                JsonElement jsonElement1 = jsonObject1.get("key");
+                if (jsonObject1.size() == 6
+                    && i >= -1
+                    && k >= 1
+                    && j >= 0
+                    && l >= 0
+                    && m >= 0
+                    && jsonElement1 != null
+                    && jsonElement1.isJsonPrimitive()
+                    && jsonElement1.getAsJsonPrimitive().isString()) {
+                    String string = jsonElement1.getAsString();
+                    if (string.length() > 6) {
+                        return "Содержимое изменилось. Повторите.";
+                    } else {
+                        PersonalStock.Shelf shelf = new PersonalStock.Shelf(compoundTag);
+                        if (!shelf.ok) {
+                            return "Предмет недоступен. Склад сохранён.";
+                        } else {
+                            var linkedHashMap = new LinkedHashMap<>(StartupWarehouse.placements(compoundTag, StartupWarehouse.read(compoundTag)));
+                            if (linkedHashMap.size() == StartupWarehouse.read(compoundTag).size() + shelf.items.size() && WarehouseGrid.valid(linkedHashMap)) {
+                                StartupWarehouse.Planned planned = StartupWarehouse.plan(serverPlayer, jsonObject, compoundTag);
+                                if (planned.error() != null) {
+                                    return planned.error();
+                                } else {
+                                    LinkedHashMap<Integer, ItemStack> linkedHashMap1 = new LinkedHashMap<>();
+                                    LinkedHashMap<Integer, ItemStack> linkedHashMap2 = new LinkedHashMap<>();
+
+                                    for (StartupWarehouse.Slot slot : planned.plan().slots()) {
+                                        linkedHashMap2.put(slot.index(), slot.stack());
+                                    }
+
+                                    String string2 = m == 0
+                                        ? deposit(serverPlayer, i, k, j, string, shelf, linkedHashMap, linkedHashMap1)
+                                        : withdraw(serverPlayer, i, k, j, string, l != 0, shelf, linkedHashMap, linkedHashMap1, linkedHashMap2);
+                                    if (!string2.isEmpty()) {
+                                        return string2;
+                                    } else if (!linkedHashMap1.isEmpty()
+                                        && WarehouseGrid.valid(linkedHashMap)
+                                        && linkedHashMap.keySet().containsAll(shelf.items.keySet())) {
+                                        CompoundTag compoundTag3 = compoundTag.m_6426_();
+                                        CompoundTag compoundTag1 = compoundTag3.m_6426_();
+                                        CompoundTag compoundTag2 = new CompoundTag();
+                                        linkedHashMap.forEach((string3, pos) -> compoundTag2.m_128405_(string3, pos.encode()));
+                                        compoundTag1.m_128365_("shootermode_survival_warehouse_grid_v1", compoundTag2);
+                                        compoundTag1.m_128365_("shootermode_survival_stored_stacks_v1", shelf.encoded());
+                                        PersonalStock.Shelf shelf1 = new PersonalStock.Shelf(compoundTag1);
+                                        if (shelf1.ok && shelf.items.keySet().equals(shelf1.items.keySet())) {
+                                            for (Entry entry : shelf.items.entrySet()) {
+                                                if (!same((ItemStack)entry.getValue(), shelf1.items.get(entry.getKey()))) {
+                                                    return "Предмет недоступен. Склад сохранён.";
+                                                }
+                                            }
+
+                                            if (snapshot.equals(snapshot(serverPlayer, serverPlayer.getPersistentData().m_128469_("PlayerPersisted")))
+                                                && serverPlayer.getPersistentData().m_128469_("PlayerPersisted").equals(compoundTag)) {
+                                                Inventory inventory = serverPlayer.m_150109_();
+                                                LinkedHashMap<Integer, ItemStack> linkedHashMap3 = new LinkedHashMap<>();
+
+                                                for (Integer integer : linkedHashMap1.keySet()) {
+                                                    linkedHashMap3.put(integer, inventory.m_8020_(integer));
+                                                }
+
+                                                boolean bl = false;
+
+                                                String string1;
+                                                try {
+                                                    for (Entry entry1 : linkedHashMap1.entrySet()) {
+                                                        inventory.m_6836_((Integer)entry1.getKey(), ((ItemStack)entry1.getValue()).m_41777_());
+                                                    }
+
+                                                    if (!serverPlayer.getPersistentData().m_128469_("PlayerPersisted").equals(compoundTag3)) {
+                                                        return "Содержимое изменилось. Повторите.";
+                                                    }
+
+                                                    Iterator iterator = linkedHashMap1.entrySet().iterator();
+
+                                                    Entry entry2;
+                                                    do {
+                                                        if (!iterator.hasNext()) {
+                                                            serverPlayer.getPersistentData().m_128365_("PlayerPersisted", compoundTag1);
+                                                            bl = true;
+                                                            return "";
+                                                        }
+
+                                                        entry2 = (Entry)iterator.next();
+                                                    } while (same((ItemStack)entry2.getValue(), inventory.m_8020_((Integer)entry2.getKey())));
+
+                                                    string1 = "Содержимое изменилось. Повторите.";
+                                                } catch (RuntimeException runtimeException) {
+                                                    return "Содержимое изменилось. Повторите.";
+                                                } finally {
+                                                    if (!bl) {
+                                                        linkedHashMap3.forEach((integer1, itemStack) -> inventory.m_6836_(integer1, itemStack));
+                                                    }
+
+                                                    serverPlayer.f_36095_.m_38946_();
+                                                }
+
+                                                return string1;
+                                            } else {
+                                                return "Содержимое изменилось. Повторите.";
+                                            }
+                                        } else {
+                                            return "Предмет недоступен. Склад сохранён.";
+                                        }
+                                    } else {
+                                        return "Содержимое изменилось. Повторите.";
+                                    }
+                                }
+                            } else {
+                                return "Предмет недоступен. Склад сохранён.";
+                            }
+                        }
+                    }
+                } else {
+                    return "Содержимое изменилось. Повторите.";
+                }
+            } else {
+                return "Содержимое изменилось. Повторите.";
+            }
+        } else {
+            return "Содержимое изменилось. Повторите.";
+        }
+    }
+
+    static ItemStack left(ItemStack itemStack, int i) {
+        int j = itemStack.m_41613_() - i;
+        return j < 1 ? NONE : itemStack.m_255036_(j);
+    }
+
+    static String deposit(
+        ServerPlayer serverPlayer,
+        int i,
+        int j,
+        int k,
+        String string,
+        PersonalStock.Shelf shelf,
+        Map<String, WarehouseGrid.Pos> map,
+        Map<Integer, ItemStack> map1
+    ) {
+        Slot slot = owned(serverPlayer, i);
+        if (slot != null && slot.m_8010_(serverPlayer) && (string.isEmpty() || shelf.items.containsKey(string))) {
+            ItemStack itemStack = slot.m_7993_();
+            if (!valid(itemStack) || itemStack.m_41613_() < j) {
+                return "Содержимое изменилось. Повторите.";
+            } else if (!same(itemStack, ItemStack.m_41712_(write(itemStack).m_6426_()))) {
+                return "Предмет недоступен. Склад сохранён.";
+            } else {
+                int l = j;
+
+                for (Entry entry : shelf.items.entrySet()) {
+                    if (l == 0) {
+                        break;
+                    }
+
+                    if ((k <= 0 || !string.isEmpty()) && (string.isEmpty() || ((String)entry.getKey()).equals(string))) {
+                        ItemStack itemStack1 = (ItemStack)entry.getValue();
+                        if (ItemStack.m_150942_(itemStack, itemStack1)) {
+                            if (!string.isEmpty() && ((WarehouseGrid.Pos)map.get(string)).encode() != k) {
+                                return "Содержимое изменилось. Повторите.";
+                            }
+
+                            int m = Math.min(l, Math.min(127, itemStack1.m_41741_()) - itemStack1.m_41613_());
+                            if (m > 0) {
+                                entry.setValue(itemStack1.m_255036_(itemStack1.m_41613_() + m));
+                                l -= m;
+                            }
+                        }
+                    }
+                }
+
+                if (l > 0 && string.isEmpty()) {
+                    String string1 = shelf.free(itemStack);
+                    if (!string1.isEmpty()) {
+                        if (k != 0) {
+                            map.put(string1, WarehouseGrid.Pos.decode(k));
+                            if (!WarehouseGrid.valid(map)) {
+                                return "Недостаточно места";
+                            }
+
+                            shelf.items.put(string1, itemStack.m_255036_(l));
+                            l = 0;
+                        } else {
+                            label75:
+                            for (int n : new int[]{0, 54}) {
+                                for (int o = 1; o <= 54; o++) {
+                                    map.put(string1, WarehouseGrid.Pos.decode(n + o));
+                                    if (WarehouseGrid.valid(map)) {
+                                        shelf.items.put(string1, itemStack.m_255036_(l));
+                                        l = 0;
+                                        break label75;
+                                    }
+                                }
+                            }
+
+                            if (l > 0) {
+                                map.remove(string1);
+                            }
+                        }
+                    }
+                }
+
+                if (l == j) {
+                    return "Недостаточно места";
+                } else {
+                    map1.put(i, left(itemStack, j - l));
+                    return "";
+                }
+            }
+        } else {
+            return "Содержимое изменилось. Повторите.";
+        }
+    }
+
+    static String withdraw(
+        ServerPlayer serverPlayer,
+        int i,
+        int j,
+        int k,
+        String string,
+        boolean bl,
+        PersonalStock.Shelf shelf,
+        Map<String, WarehouseGrid.Pos> map,
+        Map<Integer, ItemStack> map1,
+        Map<Integer, ItemStack> map2
+    ) {
+        ItemStack itemStack = shelf.items.get(string);
+        if (itemStack != null && ((WarehouseGrid.Pos)map.get(string)).encode() == k && itemStack.m_41613_() >= j) {
+            int l = j;
+
+            for (int m = 0; m < 2 && l > 0; m++) {
+                for (int n = 0; n < (i < 0 ? 36 : 1) && l > 0; n++) {
+                    int o = i >= 0 ? i : (9 + n) % 36;
+                    Slot slot = owned(serverPlayer, o);
+                    if (slot != null && !map2.containsKey(o) && !map1.containsKey(o)) {
+                        ItemStack itemStack1 = slot.m_7993_();
+                        boolean bl1 = itemStack1.m_41619_();
+                        if (m == 0 != bl1 && (bl1 || ItemStack.m_150942_(itemStack1, itemStack))) {
+                            int p = Math.min(itemStack.m_41741_(), slot.m_5866_(itemStack));
+                            int q = bl1 ? 0 : itemStack1.m_41613_();
+                            int r = Math.min(l, p - q);
+                            if (r > 0) {
+                                ItemStack itemStack2 = (bl1 ? itemStack : itemStack1).m_255036_(q + r);
+                                if (bl1 && BoardMenu.grid(o)) {
+                                    itemStack2 = FieldGrid.copyTurn(itemStack2, bl);
+                                    if (!FieldGrid.stageExact(serverPlayer.m_150109_(), map2, itemStack2, o)) {
+                                        if (i >= 0) {
+                                            continue;
+                                        }
+
+                                        itemStack2 = FieldGrid.copyTurn(itemStack2, !bl);
+                                        if (!FieldGrid.stageExact(serverPlayer.m_150109_(), map2, itemStack2, o)) {
+                                            continue;
+                                        }
+                                    }
+                                }
+
+                                if (slot.m_5857_(itemStack2) && slot.m_5866_(itemStack2) >= itemStack2.m_41613_()) {
+                                    map1.put(o, itemStack2);
+                                    map2.put(o, itemStack2);
+                                    l -= r;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (l == j) {
+                return "Недостаточно места";
+            } else {
+                ItemStack itemStack3 = left(itemStack, j - l);
+                if (itemStack3.m_41619_()) {
+                    shelf.items.remove(string);
+                    map.remove(string);
+                } else {
+                    shelf.items.put(string, itemStack3);
+                }
+
+                return "";
+            }
+        } else {
+            return "Содержимое изменилось. Повторите.";
+        }
+    }
+
+    private static final class Shelf {
+        final LinkedHashMap<String, ItemStack> items = new LinkedHashMap<>();
+        boolean ok = true;
+
+        Shelf(CompoundTag compoundTag) {
+            if (compoundTag.m_128441_("shootermode_survival_stored_stacks_v1")
+                && !(compoundTag.m_128423_("shootermode_survival_stored_stacks_v1") instanceof CompoundTag)) {
+                this.ok = false;
+            } else {
+                CompoundTag compoundTag1 = compoundTag.m_128469_("shootermode_survival_stored_stacks_v1");
+
+                for (int i = 0; i < 54; i++) {
+                    String string = Integer.toString(i);
+                    if (compoundTag1.m_128441_(string)) {
+                        if (compoundTag1.m_128423_(string) instanceof CompoundTag compoundTag2) {
+                            try {
+                                ItemStack itemStack = ItemStack.m_41712_(compoundTag2.m_6426_());
+                                if (PersonalStock.valid(itemStack) && PersonalStock.write(itemStack).equals(compoundTag2)) {
+                                    String string1 = PersonalStock.key(itemStack, i);
+                                    if (string1.isEmpty()) {
+                                        this.ok = false;
+                                    } else {
+                                        this.items.put(string1, itemStack);
+                                    }
+                                } else {
+                                    this.ok = false;
+                                }
+                            } catch (RuntimeException runtimeException) {
+                                this.ok = false;
+                            }
+                        } else {
+                            this.ok = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        String free(ItemStack itemStack) {
+            boolean[] bl = new boolean[54];
+
+            for (String string : this.items.keySet()) {
+                bl[PersonalStock.index(string)] = true;
+            }
+
+            for (int i = 0; i < 54; i++) {
+                if (!bl[i]) {
+                    return PersonalStock.key(itemStack, i);
+                }
+            }
+
+            return "";
+        }
+
+        CompoundTag encoded() {
+            CompoundTag compoundTag = new CompoundTag();
+            this.items.forEach((string, itemStack) -> compoundTag.m_128365_(Integer.toString(PersonalStock.index(string)), PersonalStock.write(itemStack)));
+            return compoundTag;
+        }
+    }
+
+    record Snapshot(CompoundTag items, CompoundTag grid, List<CompoundTag> slots) {
+    }
+}

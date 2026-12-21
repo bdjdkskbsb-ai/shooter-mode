@@ -1,0 +1,1210 @@
+package dev.shootermode.client;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.shootermode.data.KitUtil;
+import dev.shootermode.net.Net;
+import dev.shootermode.survival.WarehouseGrid;
+import dev.shootermode.survival.pack.BoardMenu;
+import dev.shootermode.survival.pack.FieldGrid;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+
+final class SurvivalShopScreen extends SelectScreen {
+    static final int CATALOG_LIMIT = 80;
+    static final int LINE_H = 25;
+    private static final String[] TABS = new String[]{"ВСЁ", "СНАРЯЖ.", "ЗАЩИТА", "ПРИПАСЫ", "СВЯЗЬ"};
+    final SurvivalSetupScreen rules;
+    final boolean waves;
+    final boolean breach;
+    final LinkedHashMap<String, SurvivalShopScreen.Offer> offers = new LinkedHashMap<>();
+    final LinkedHashMap<String, Integer> basket = new LinkedHashMap<>();
+    int limit;
+    int category;
+    int catalogOffset;
+    int focus;
+    boolean claimed;
+    boolean coherent;
+    private long askedAt;
+    final LinkedHashMap<String, Integer> stock = new LinkedHashMap<>();
+    JsonObject stockGrid = new JsonObject();
+    JsonObject stockCounts = new JsonObject();
+    int packSlots;
+    JsonArray packItems = new JsonArray();
+    String status = "";
+    BoardPanel.State state = new BoardPanel.State();
+    JsonArray placed = new JsonArray();
+    Map<String, WarehouseGrid.Pos> positions = Map.of();
+    final LinkedHashMap<String, ItemStack> stored = new LinkedHashMap<>();
+    boolean locked;
+    int startX;
+    int startY;
+    ItemStack held = BoardPanel.EMPTY;
+    Map<String, SurvivalShopScreen.Pick> plan = new LinkedHashMap<>();
+    Map<String, SurvivalShopScreen.Pick> proposed;
+    String quote = "";
+    String selected = "";
+    String drag = "";
+    String operation = "";
+    boolean store;
+    boolean cart;
+    boolean armed;
+    boolean turned;
+    boolean medical;
+    boolean protectedPrep;
+    int missing = -1;
+    int units = 1;
+    int mouseX;
+    int mouseY;
+    private boolean fromPlan;
+    static final String[] PRESETS = new String[]{"Разведка", "Штурм", "Помощь", "Медик"};
+
+    SurvivalShopScreen(JsonObject jsonObject) {
+        this(jsonObject, null, false, false);
+    }
+
+    SurvivalShopScreen(JsonObject jsonObject, SurvivalSetupScreen survivalSetupScreen, boolean bl, boolean bl1) {
+        super(legacyHeader(), survivalSetupScreen);
+        this.rules = survivalSetupScreen;
+        this.waves = bl;
+        this.breach = bl1;
+        this.read(jsonObject);
+    }
+
+    static JsonObject legacyHeader() {
+        JsonObject jsonObject = new JsonObject();
+        jsonObject.addProperty("phase", "survival");
+        jsonObject.addProperty("mode", "survival");
+        jsonObject.addProperty("myTeam", -1);
+        jsonObject.addProperty("myClass", "");
+        jsonObject.add("classes", new JsonArray());
+        return jsonObject;
+    }
+
+    static String value(JsonObject jsonObject, String string, String string1, int i) {
+        JsonElement jsonElement = jsonObject.get(string);
+        if (jsonElement != null && jsonElement.isJsonPrimitive() && jsonElement.getAsJsonPrimitive().isString()) {
+            String string2 = jsonElement.getAsString();
+            return string2.length() > i ? string1 : string2;
+        } else {
+            return string1;
+        }
+    }
+
+    static int number(JsonObject jsonObject, String string, int i, int j, int k) {
+        JsonElement jsonElement = jsonObject.get(string);
+        if (jsonElement != null && jsonElement.isJsonPrimitive() && jsonElement.getAsJsonPrimitive().isNumber()) {
+            String string1 = jsonElement.getAsString();
+            if (string1.length() <= 9 && !string1.isEmpty() && string1.chars().allMatch(m -> m >= 48 && m <= 57)) {
+                int l = Integer.parseInt(string1);
+                return l >= j && l <= k ? l : i;
+            } else {
+                return i;
+            }
+        } else {
+            return i;
+        }
+    }
+
+    private static int group(String string) {
+        return switch (string) {
+            case "protection" -> 2;
+            case "supplies" -> 3;
+            case "devices" -> 4;
+            default -> 1;
+        };
+    }
+
+    void readOffers(JsonObject jsonObject) {
+        this.offers.clear();
+        this.stockGrid = new JsonObject();
+        this.stockCounts = new JsonObject();
+        JsonElement jsonElement = jsonObject.get("catalog");
+        JsonElement jsonElement1 = jsonObject.get("kitClaimed");
+        this.claimed = jsonElement1 != null && jsonElement1.isJsonPrimitive() && jsonElement1.getAsJsonPrimitive().isBoolean() && jsonElement1.getAsBoolean();
+        this.limit = number(jsonObject, "budget", -1, 0, 10000000);
+        this.coherent = this.limit >= 0 && jsonElement != null && jsonElement.isJsonArray() && jsonElement.getAsJsonArray().size() <= 80;
+        if (!this.coherent) {
+            this.limit = 0;
+            this.status = "Каталог недоступен. Вернитесь назад и откройте его снова.";
+            this.basket.clear();
+        } else {
+            Iterator iterator = jsonElement.getAsJsonArray().iterator();
+
+            while (true) {
+                JsonObject jsonObject1;
+                String string;
+                int i;
+                int j;
+                ItemStack itemStack;
+                while (true) {
+                    if (!iterator.hasNext()) {
+                        this.basket
+                            .entrySet()
+                            .removeIf(
+                                entry -> this.claimed || !this.offers.containsKey(entry.getKey()) || entry.getValue() > this.offers.get(entry.getKey()).cap()
+                            );
+                        this.stock.clear();
+                        JsonElement jsonElement5 = jsonObject.get("stock");
+                        if (jsonElement5 != null && jsonElement5.isJsonObject() && jsonElement5.getAsJsonObject().size() <= 18) {
+                            this.stockCounts = jsonElement5.getAsJsonObject();
+                        }
+
+                        JsonElement jsonElement6 = jsonObject.get("stockGrid");
+                        if (jsonElement6 != null && jsonElement6.isJsonObject() && jsonElement6.getAsJsonObject().size() <= 54) {
+                            this.stockGrid = jsonElement6.getAsJsonObject();
+                        }
+
+                        if (jsonElement5 != null && jsonElement5.isJsonObject()) {
+                            for (String string3 : this.offers.keySet()) {
+                                i = number(jsonElement5.getAsJsonObject(), string3, 0, 1, 999);
+                                if (i > 0) {
+                                    this.stock.put(string3, i);
+                                }
+                            }
+                        }
+
+                        this.packSlots = number(jsonObject, "packSlots", 0, 0, 128);
+                        JsonElement jsonElement7 = jsonObject.get("packItems");
+                        this.packItems = jsonElement7 != null && jsonElement7.isJsonArray() && jsonElement7.getAsJsonArray().size() <= 36
+                            ? jsonElement7.getAsJsonArray()
+                            : new JsonArray();
+                        return;
+                    }
+
+                    JsonElement jsonElement2 = (JsonElement)iterator.next();
+                    if (jsonElement2.isJsonObject()) {
+                        jsonObject1 = jsonElement2.getAsJsonObject();
+                        string = value(jsonObject1, "id", "", 120);
+                        if (!string.isBlank() && !this.offers.containsKey(string)) {
+                            i = number(jsonObject1, "p", -1, 1, 10000000);
+                            j = number(jsonObject1, "cap", 0, 1, 999);
+                            String string1 = value(jsonObject1, "stack", "", 8000);
+                            if (i >= 0 && j > 0 && !string1.isEmpty()) {
+                                try {
+                                    itemStack = KitUtil.decode(string1);
+                                    break;
+                                } catch (RuntimeException runtimeException) {
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (itemStack != null && !itemStack.m_41619_()) {
+                    String string2 = itemStack.m_41786_().getString();
+                    if (string2.isBlank()) {
+                        string2 = value(jsonObject1, "n", string, 90);
+                    }
+
+                    if (string2.length() > 90) {
+                        string2 = string2.substring(0, 89) + "…";
+                    }
+
+                    ArrayList arrayList = new ArrayList(4);
+                    JsonElement jsonElement3 = jsonObject1.get("requires");
+                    if (jsonElement3 != null && jsonElement3.isJsonArray() && jsonElement3.getAsJsonArray().size() <= 8) {
+                        for (JsonElement jsonElement4 : jsonElement3.getAsJsonArray()) {
+                            if (jsonElement4.isJsonPrimitive() && jsonElement4.getAsJsonPrimitive().isString() && jsonElement4.getAsString().length() <= 120) {
+                                arrayList.add(jsonElement4.getAsString());
+                            }
+                        }
+                    }
+
+                    String string4 = value(jsonObject1, "equipSlot", "", 32);
+                    int k = number(jsonObject1, "armorSlot", -1, 36, 39);
+                    if (k >= 36) {
+                        string4 = "armor:" + k;
+                    }
+
+                    this.offers
+                        .put(
+                            string,
+                            new SurvivalShopScreen.Offer(
+                                string,
+                                string2,
+                                i,
+                                j,
+                                group(value(jsonObject1, "group", "equipment", 32)),
+                                itemStack,
+                                number(jsonObject1, "units", 1, 1, 999),
+                                string4,
+                                List.copyOf(arrayList),
+                                value(jsonObject1, "group", "equipment", 32)
+                            )
+                        );
+                }
+            }
+        }
+    }
+
+    List<SurvivalShopScreen.Offer> catalog() {
+        return this.cart ? this.selected() : this.offers.values().stream().filter(offer -> this.category == 0 || offer.group() == this.category).toList();
+    }
+
+    private List<SurvivalShopScreen.Offer> selected() {
+        ArrayList arrayList = new ArrayList();
+
+        for (String string : this.basket.keySet()) {
+            SurvivalShopScreen.Offer offer = this.offers.get(string);
+            if (offer != null) {
+                arrayList.add(offer);
+            }
+        }
+
+        return arrayList;
+    }
+
+    long spent() {
+        long l = 0L;
+
+        for (Entry entry : this.basket.entrySet()) {
+            SurvivalShopScreen.Offer offer = this.offers.get(entry.getKey());
+            if (offer != null) {
+                l += (long)offer.price() * ((Integer)entry.getValue()).intValue();
+            }
+        }
+
+        return l;
+    }
+
+    private boolean slotAvailable(SurvivalShopScreen.Offer offer) {
+        return offer.slot().isEmpty() || this.selected().stream().noneMatch(offer2 -> !offer2.id().equals(offer.id()) && offer.slot().equals(offer2.slot()));
+    }
+
+    JsonObject request(String string) {
+        JsonObject jsonObject = new JsonObject();
+        jsonObject.addProperty("stage", string);
+        if (this.rules != null) {
+            jsonObject.addProperty("a", "survivalStart");
+            jsonObject.addProperty("waves", this.waves);
+            jsonObject.addProperty("breach", this.breach);
+        }
+
+        return jsonObject;
+    }
+
+    String channel() {
+        return this.rules != null ? "admin" : "survivalChoose";
+    }
+
+    static boolean receiveWarehouse(String string, String string1) {
+        if (!"survivalWarehouse".equals(string)) {
+            return false;
+        } else if (string1 != null && string1.length() <= 524288) {
+            try {
+                JsonObject jsonObject = JsonParser.parseString(string1).getAsJsonObject();
+                if (!"survival".equals(value(jsonObject, "phase", "", 32))) {
+                    return true;
+                }
+
+                Minecraft minecraft = Minecraft.m_91087_();
+                if (minecraft.f_91080_ instanceof SurvivalShopScreen survivalShopScreen) {
+                    survivalShopScreen.receive(jsonObject);
+                } else if (minecraft.f_91080_ instanceof WarehouseScreen warehouseScreen) {
+                    warehouseScreen.receive(jsonObject);
+                } else if (minecraft.f_91080_ instanceof SurvivalSetupScreen.Transition transition) {
+                    String string2 = value(jsonObject, "error", "", 400);
+                    if (!string2.isEmpty()) {
+                        JsonObject jsonObject1 = new JsonObject();
+                        jsonObject1.addProperty("stage", "class");
+                        jsonObject1.addProperty("error", string2);
+                        transition.result(jsonObject1);
+                    }
+                }
+            } catch (RuntimeException runtimeException) {
+            }
+
+            return true;
+        } else {
+            return true;
+        }
+    }
+
+    private void read(JsonObject jsonObject) {
+        this.cancelHand();
+        this.readOffers(jsonObject);
+        this.stored.clear();
+        this.locked = jsonObject.has("stockLocked") && jsonObject.get("stockLocked").getAsBoolean();
+        if (jsonObject.has("stored") && jsonObject.get("stored").isJsonObject() && jsonObject.getAsJsonObject("stored").size() <= 54) {
+            JsonObject jsonObject1 = jsonObject.getAsJsonObject("stored");
+
+            for (Entry entry : jsonObject1.entrySet()) {
+                String string = (String)entry.getKey();
+                if (!string.matches("@[1-9][1-9]_[0-5][0-9]")) {
+                    this.locked = true;
+                } else {
+                    ItemStack itemStack = KitUtil.decode(value(jsonObject1, string, "", 2048));
+                    if (itemStack != null && !itemStack.m_41619_()) {
+                        this.stored.put(string, itemStack);
+                    } else {
+                        this.locked = true;
+                    }
+                }
+            }
+        }
+
+        this.quote = value(jsonObject, "quote", "", 64);
+        if (jsonObject.has("board")) {
+            this.state = BoardPanel.State.read(jsonObject.getAsJsonObject("board"));
+        }
+
+        this.placed = jsonObject.has("placed") ? jsonObject.getAsJsonArray("placed") : new JsonArray();
+        LinkedHashMap linkedHashMap = new LinkedHashMap();
+        var linkedHashSet = new LinkedHashSet<>(this.stock.keySet());
+        linkedHashSet.addAll(this.stored.keySet());
+
+        for (String string1 : linkedHashSet) {
+            WarehouseGrid.Pos pos = WarehouseGrid.Pos.decode(number(this.stockGrid, string1, 0, 1, 108));
+            if (pos != null) {
+                linkedHashMap.put(string1, pos);
+            }
+        }
+
+        this.positions = WarehouseGrid.repair(linkedHashSet, linkedHashMap);
+        this.medical = jsonObject.has("medical") && jsonObject.get("medical").getAsBoolean();
+        this.missing = number(jsonObject, "ammoWarning", -1, 0, 36);
+        this.protectedPrep = jsonObject.has("protectedPrep") && jsonObject.get("protectedPrep").getAsBoolean();
+        if (!this.positions.containsKey(this.selected)) {
+            this.selected = this.positions.keySet().stream().findFirst().orElse("");
+        }
+
+        this.units = Math.max(1, Math.min(this.units, this.quantity(this.selected)));
+        this.coherent = this.coherent & !this.quote.isEmpty();
+    }
+
+    @Override
+    protected void m_7856_() {
+        this.cancelHand();
+        this.armed = false;
+    }
+
+    @Override
+    public void update(JsonObject jsonObject) {
+        if (!"survival".equals(value(jsonObject, "phase", "", 32))) {
+            Minecraft.m_91087_().m_91152_(new SelectScreen(jsonObject));
+        } else {
+            this.askedAt = 0L;
+            this.plan.clear();
+            this.proposed = null;
+            this.read(jsonObject);
+            this.armed = false;
+        }
+    }
+
+    @Override
+    void launchError(String string) {
+        this.status = string == null ? "" : string;
+        this.askedAt = 0L;
+        this.armed = false;
+    }
+
+    @Override
+    public void m_7379_() {
+        if (!this.drag.isEmpty()) {
+            this.cancelHand();
+        } else if (this.askedAt == 0L) {
+            if (this.protectedPrep) {
+                this.armed = false;
+                this.status = "Выход ниже  ·  Без покупок";
+            } else {
+                Minecraft.m_91087_().m_91152_(this.rules);
+            }
+        }
+    }
+
+    @Override
+    public void m_86600_() {
+        if (this.askedAt != 0L && System.nanoTime() - this.askedAt > 8500000000L) {
+            this.armed = false;
+            this.askedAt = 0L;
+            this.proposed = null;
+            if ("sync".equals(this.operation)) {
+                this.status = "Нет ответа. Обновите склад.";
+                return;
+            }
+
+            this.status = "Проверяем состояние склада…";
+            this.send("sync", this.request("warehouse"));
+        }
+    }
+
+    private void receive(JsonObject jsonObject) {
+        this.askedAt = 0L;
+        this.armed = false;
+        String string = this.operation;
+        this.operation = "";
+        String string1 = value(jsonObject, "error", "", 400);
+        if (!string1.isEmpty()) {
+            this.status = string1;
+            this.proposed = null;
+            if (jsonObject.has("arranged")) {
+                this.quote = value(jsonObject, "quote", this.quote, 64);
+            } else {
+                this.read(jsonObject);
+                this.plan.clear();
+            }
+        } else {
+            this.read(jsonObject);
+            this.status = "exchange".equals(string) ? "Перенос выполнен" : "";
+            if ("purchase".equals(string) || "sync".equals(string)) {
+                this.basket.clear();
+                this.cart = false;
+                this.store = true;
+                this.status = "Склад обновлён";
+            }
+
+            if (jsonObject.has("arranged") && jsonObject.get("arranged").getAsBoolean()) {
+                if (this.proposed != null) {
+                    this.plan = this.proposed;
+                }
+
+                this.proposed = null;
+                this.status = "Комплект проверен";
+                this.store = true;
+            } else if (!this.plan.isEmpty()) {
+                this.preview(new LinkedHashMap<>(this.plan));
+            }
+        }
+    }
+
+    private void send(String string, JsonObject jsonObject) {
+        if (this.askedAt == 0L) {
+            this.operation = string;
+            this.askedAt = System.nanoTime();
+            this.armed = false;
+            Net.toServer(this.channel(), jsonObject.toString());
+        }
+    }
+
+    void edit(SurvivalShopScreen.Offer offer, int i) {
+        if (offer != null && this.askedAt == 0L) {
+            int j = this.basket.getOrDefault(offer.id(), 0) + i;
+            this.armed = false;
+            if (j <= 0) {
+                this.basket.remove(offer.id());
+                this.status = "";
+            } else if (j + this.stock.getOrDefault(offer.id(), 0) > offer.cap()) {
+                this.status = "Достигнут лимит на складе";
+            } else if (!this.slotAvailable(offer)) {
+                this.status = "Уже выбрано основное оружие";
+            } else if (this.spent() + offer.price() > this.limit) {
+                this.status = "Не хватает денег";
+            } else {
+                this.basket.put(offer.id(), j);
+                this.status = "";
+            }
+        }
+    }
+
+    void suggest(int i) {
+        if (i >= 0 && i < 4 && this.askedAt == 0L) {
+            String[] strings = switch (i) {
+                case 0 -> new String[]{"pda", "radio", "pack", "knife", "wrap", "bread"};
+                case 1 -> new String[]{"field-r", "ammo-r", "pro-torso", "wrap", "ration"};
+                case 2 -> new String[]{"field-s", "ammo-s", "pack", "radio", "light", "med"};
+                default -> new String[]{"med", "wrap", "pack", "radio", "bread", "light"};
+            };
+            int j = 0;
+
+            for (String string : strings) {
+                SurvivalShopScreen.Offer offer = this.offers.get(string);
+                if (offer != null
+                    && !this.stock.containsKey(string)
+                    && !this.basket.containsKey(string)
+                    && (
+                        offer.requires().isEmpty()
+                            || !offer.requires().stream().noneMatch(string1 -> this.basket.containsKey(string1) || this.stock.containsKey(string1))
+                    )) {
+                    int k = this.basket.size();
+                    this.edit(offer, 1);
+                    j += this.basket.size() - k;
+                }
+            }
+
+            this.armed = false;
+            this.status = "В корзину добавлено позиций  " + j;
+        }
+    }
+
+    private void checkout() {
+        if (this.askedAt == 0L && this.coherent) {
+            if (this.basket.isEmpty()) {
+                this.tab(true, false);
+            } else if (!this.armed) {
+                this.armed = true;
+                this.status = "Подтвердите покупку на " + this.spent();
+            } else {
+                JsonObject jsonObject = this.request("purchase");
+                JsonObject jsonObject1 = new JsonObject();
+                this.basket.forEach(jsonObject1::addProperty);
+                jsonObject.add("basket", jsonObject1);
+                jsonObject.addProperty("quote", this.quote);
+                this.send("purchase", jsonObject);
+            }
+        }
+    }
+
+    static String area(int i) {
+        return i >= 1000 && i < 1036 ? "backpack" : (i >= 9 && i < 36 ? (i < 13 ? "pockets" : (i < 21 ? "rig" : "cargo")) : "equipment");
+    }
+
+    private JsonObject items(Map<String, SurvivalShopScreen.Pick> map) {
+        JsonObject jsonObject = new JsonObject();
+        map.forEach((string, pick) -> {
+            JsonObject jsonObject2 = new JsonObject();
+            jsonObject2.addProperty("n", pick.n());
+            jsonObject2.addProperty("target", area(pick.slot()));
+            jsonObject2.addProperty("slot", pick.slot());
+            jsonObject2.addProperty("turn", pick.turn());
+            jsonObject.add(string, jsonObject2);
+        });
+        return jsonObject;
+    }
+
+    private void preview(Map<String, SurvivalShopScreen.Pick> map) {
+        JsonObject jsonObject = this.request("warehouse");
+        jsonObject.add("take", this.items(map));
+        this.proposed = map;
+        this.send("arrange", jsonObject);
+    }
+
+    private void skip() {
+        if (this.protectedPrep && this.askedAt == 0L && Minecraft.m_91087_().f_91080_ == this) {
+            JsonObject jsonObject = new JsonObject();
+            jsonObject.addProperty("stage", "depart");
+            jsonObject.add("take", new JsonObject());
+            this.drag = "";
+            this.armed = false;
+            Minecraft.m_91087_().m_91152_(new SurvivalSetupScreen.Transition(this, "class", "survivalChoose", jsonObject));
+        }
+    }
+
+    private void depart() {
+        if (this.askedAt == 0L && this.coherent) {
+            if (!this.armed) {
+                this.armed = true;
+                this.status = this.plan.isEmpty() ? "Выйти без новых вещей?" : "Подтвердите выход с комплектом";
+            } else {
+                JsonObject jsonObject = this.request("depart");
+                jsonObject.add("take", this.items(this.plan));
+                this.armed = false;
+                Minecraft.m_91087_().m_91152_(new SurvivalSetupScreen.Transition(this, "class", this.channel(), jsonObject));
+            }
+        }
+    }
+
+    private void undo(String string) {
+        if (this.plan.containsKey(string)) {
+            var linkedHashMap = new LinkedHashMap<>(this.plan);
+            linkedHashMap.remove(string);
+            if (string.equals("pack")) {
+                linkedHashMap.entrySet().removeIf(entry -> BoardMenu.pack(((SurvivalShopScreen.Pick)entry.getValue()).slot()));
+            }
+
+            this.preview(linkedHashMap);
+        }
+    }
+
+    private void tab(boolean bl, boolean bl1) {
+        this.store = bl;
+        this.cart = bl1;
+        this.armed = false;
+        this.status = "";
+        this.cancelHand();
+        this.catalogOffset = 0;
+        this.focus = 0;
+        if (bl && this.quote.isEmpty()) {
+            this.send("sync", this.request("warehouse"));
+        }
+    }
+
+    BoardPanel panel() {
+        LocalPlayer localPlayer = Minecraft.m_91087_().f_91074_;
+        Inventory inventory = localPlayer.m_150109_();
+        Inventory inventory1 = new Inventory(localPlayer);
+
+        for (int i = 0; i < Math.min(inventory.m_6643_(), 41); i++) {
+            inventory1.m_6836_(i, inventory.m_8020_(i));
+        }
+
+        for (JsonElement jsonElement : this.placed) {
+            JsonObject jsonObject = jsonElement.getAsJsonObject();
+            int j = number(jsonObject, "i", -1, 0, 39);
+            if (j >= 0 && inventory1.m_8020_(j).m_41619_()) {
+                inventory1.m_6836_(j, KitUtil.decode(value(jsonObject, "stack", "", 8000)));
+            }
+        }
+
+        return new BoardPanel(localPlayer, new BoardMenu(0, 0, false), this.state, inventory1);
+    }
+
+    private BoardPanel.Fit fit() {
+        return BoardPanel.Fit.at(this.f_96543_, this.f_96544_);
+    }
+
+    private String proposal(BoardPanel.Box box) {
+        if (box == null) {
+            return "";
+        } else {
+            int i = destination(box);
+            if (BoardMenu.pack(i)) {
+                BoardPanel.Icon icon = this.state.icons.get(box.id());
+                if (icon != null) {
+                    i = icon.cell();
+                }
+            } else if (BoardMenu.grid(i) && box.id() >= 9 && box.id() < 36) {
+                i = box.id();
+            }
+
+            for (Entry entry : this.plan.entrySet()) {
+                if (i == ((SurvivalShopScreen.Pick)entry.getValue()).slot()) {
+                    return (String)entry.getKey();
+                }
+            }
+
+            return "";
+        }
+    }
+
+    static int destination(BoardPanel.Box box) {
+        return box == null ? -1 : (box.raw() >= 0 ? box.raw() : box.target());
+    }
+
+    boolean acceptable(SurvivalShopScreen.Offer offer, BoardPanel.Box box) {
+        int i = destination(box);
+        if (offer == null || box == null || !box.editable() || i < 0 || i == 1101 || i == 1102 || i == 40) {
+            return false;
+        } else if (i == 1100) {
+            return "pack".equals(offer.id()) && (box.stack().m_41619_() || this.plan.containsKey("pack"));
+        } else if (BoardMenu.pack(i)) {
+            return !"pack".equals(offer.id()) && this.state.rows > 0;
+        } else {
+            return i >= 36 && i <= 39
+                ? offer.slot().equals("armor:" + i)
+                : i >= 9 && i < 36 || i < 9 && !offer.id().equals("pack") && (offer.kind().equals("equipment") || offer.kind().equals("devices"));
+        }
+    }
+
+    private void put(String string, BoardPanel.Box box, boolean bl) {
+        SurvivalShopScreen.Offer offer = this.offers.get(string);
+        if (!this.acceptable(offer, box)) {
+            this.status = "Выберите подходящую ячейку";
+        } else {
+            var linkedHashMap = new LinkedHashMap<>(this.plan);
+            linkedHashMap.put(string, new SurvivalShopScreen.Pick(Math.min(this.units, this.stock.getOrDefault(string, 1)), destination(box), bl));
+            this.preview(linkedHashMap);
+        }
+    }
+
+    private void shift(String string) {
+        if (!nativeId(string) && !this.stored.containsKey(string)) {
+            SurvivalShopScreen.Offer offer = this.offers.get(string);
+            if (offer != null) {
+                BoardPanel boardPanel = this.panel();
+
+                for (int i : new int[]{1100, 39, 38, 37, 36, 0, 1, 2, 3, 4, 5, 6, 7, 8}) {
+                    for (BoardPanel.Box box : boardPanel.cells) {
+                        if (destination(box) == i && box.stack().m_41619_() && this.acceptable(offer, box)) {
+                            this.put(string, box, false);
+                            return;
+                        }
+                    }
+                }
+
+                for (BoardPanel.Box box1 : boardPanel.cells) {
+                    if (BoardMenu.grid(box1.raw()) && box1.stack().m_41619_() && this.acceptable(offer, box1)) {
+                        for (boolean bl : new boolean[]{false, true}) {
+                            if (FieldGrid.fits(boardPanel.view, offer.icon(), box1.raw(), bl, -1)) {
+                                this.put(string, box1, bl);
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                this.status = "Нет свободного места";
+            }
+        } else {
+            this.exchange(string, null, -1, -1, false);
+        }
+    }
+
+    private void rearrange(String string, int i, int j, boolean bl) {
+        WarehouseGrid.Pos pos = this.positions.get(string);
+        if (pos != null) {
+            if (i >= 235 && j >= 49 && i < 415 && j < 169) {
+                WarehouseGrid.Pos pos1 = new WarehouseGrid.Pos((i - 235) / 20, (j - 49) / 20, bl);
+                if (!pos.equals(pos1)) {
+                    if (!WarehouseGrid.canMove(this.positions, string, pos1)) {
+                        this.status = "Нет места на складе";
+                    } else {
+                        JsonObject jsonObject = new JsonObject();
+                        jsonObject.addProperty("id", string);
+                        jsonObject.addProperty("n", this.quantity(string));
+                        jsonObject.addProperty("from", pos.encode());
+                        jsonObject.addProperty("to", pos1.encode());
+                        JsonObject jsonObject1 = this.request("warehouse");
+                        jsonObject1.add("move", jsonObject);
+                        this.send("move", jsonObject1);
+                    }
+                }
+            }
+        }
+    }
+
+    static boolean nativeId(String string) {
+        return string.startsWith("$");
+    }
+
+    private static int raw(String string) {
+        return Integer.parseInt(string.substring(1));
+    }
+
+    ItemStack actual(String string) {
+        if (nativeId(string)) {
+            LocalPlayer localPlayer = Minecraft.m_91087_().f_91074_;
+            return localPlayer == null ? BoardPanel.EMPTY : localPlayer.m_150109_().m_8020_(raw(string));
+        } else {
+            return this.stored.getOrDefault(string, BoardPanel.EMPTY);
+        }
+    }
+
+    int quantity(String string) {
+        ItemStack itemStack = this.actual(string);
+        return itemStack.m_41619_() ? this.stock.getOrDefault(string, 0) : itemStack.m_41613_();
+    }
+
+    private void select(String string) {
+        this.selected = string;
+        this.units = this.plan.containsKey(string) ? this.plan.get(string).n() : Math.max(1, this.quantity(string));
+        this.armed = false;
+        this.status = "";
+    }
+
+    void cancelHand() {
+        this.held = BoardPanel.EMPTY;
+        this.drag = "";
+        this.fromPlan = false;
+    }
+
+    private static int owner(BoardPanel.Box box) {
+        if (box != null && box.editable() && box.raw() >= 0 && box.raw() < 40) {
+            return BoardMenu.grid(box.raw()) && BoardMenu.grid(box.id()) ? box.id() : box.raw();
+        } else {
+            return -1;
+        }
+    }
+
+    private void exchange(String string, BoardPanel.Box box, int i, int j, boolean bl) {
+        if (this.locked) {
+            this.status = "Предмет на складе недоступен";
+        } else {
+            boolean bl1 = nativeId(string);
+            boolean bl2 = i < 0 && j < 0;
+            ItemStack itemStack = this.actual(string);
+            if (!itemStack.m_41619_()
+                && this.units <= itemStack.m_41613_()
+                && (this.held.m_41619_() || this.held.m_41613_() == itemStack.m_41613_() && ItemStack.m_150942_(this.held, itemStack))) {
+                int k = bl1 ? raw(string) : (bl2 ? -1 : owner(box));
+                if (!bl2 && k < 0) {
+                    this.status = "Выберите личную ячейку";
+                } else {
+                    String string1 = string;
+                    int l;
+                    if (bl1) {
+                        string1 = bl2 ? "" : SupplyDrawing.at(this.positions, i, j);
+                        if (!string1.isEmpty() && !this.stored.containsKey(string1)) {
+                            this.status = "Эта ячейка занята заказом";
+                            return;
+                        }
+
+                        l = bl2
+                            ? 0
+                            : (string1.isEmpty() ? new WarehouseGrid.Pos((i - 235) / 20, (j - 49) / 20, bl).encode() : this.positions.get(string1).encode());
+                    } else {
+                        if (!this.stored.containsKey(string) || !this.positions.containsKey(string)) {
+                            return;
+                        }
+
+                        l = this.positions.get(string).encode();
+                    }
+
+                    JsonObject jsonObject = this.request("warehouse");
+                    jsonObject.addProperty("quote", this.quote);
+                    jsonObject.add("take", this.items(this.plan));
+                    JsonObject jsonObject1 = new JsonObject();
+                    jsonObject1.addProperty("op", bl1 ? 0 : 1);
+                    jsonObject1.addProperty("n", this.units);
+                    jsonObject1.addProperty("slot", k + 1);
+                    jsonObject1.addProperty("key", string1);
+                    jsonObject1.addProperty("at", l);
+                    jsonObject1.addProperty("turn", bl ? 1 : 0);
+                    jsonObject.add("exchange", jsonObject1);
+                    this.send("exchange", jsonObject);
+                }
+            } else {
+                this.status = "Предмет изменился";
+            }
+        }
+    }
+
+    private void finish(int i, int j) {
+        if (!this.drag.isEmpty()) {
+            try {
+                if (this.askedAt != 0L) {
+                    return;
+                }
+
+                if (i >= 216) {
+                    if (i >= 235 && i < 415 && j >= 49 && j < 169) {
+                        if (nativeId(this.drag)) {
+                            this.exchange(this.drag, null, i, j, this.turned);
+                            return;
+                        } else {
+                            if (this.fromPlan) {
+                                this.undo(this.drag);
+                            } else if (!this.drag.equals(SupplyDrawing.at(this.positions, i, j))) {
+                                this.rearrange(this.drag, i, j, this.turned);
+                                return;
+                            }
+
+                            return;
+                        }
+                    }
+
+                    return;
+                }
+
+                if (nativeId(this.drag)) {
+                    return;
+                }
+
+                BoardPanel.Box box = this.panel().hit(i, j);
+                if (box != null) {
+                    if (this.stored.containsKey(this.drag)) {
+                        this.exchange(this.drag, box, i, j, this.turned);
+                    } else {
+                        this.put(this.drag, box, this.turned);
+                    }
+
+                    return;
+                }
+            } finally {
+                this.cancelHand();
+            }
+        }
+    }
+
+    private void count(int i) {
+        this.units = Math.max(1, Math.min(Math.max(1, this.quantity(this.selected)), this.units + i));
+        this.armed = false;
+    }
+
+    @Override
+    public boolean m_6375_(double d, double e, int i) {
+        if (this.askedAt != 0L) {
+            return true;
+        } else {
+            int j = this.fit().x(d);
+            int k = this.fit().y(e);
+            if (!this.drag.isEmpty()) {
+                if (i == 0 && j >= 226 && j < 307 && k >= 194 && k < 214) {
+                    this.count(j < 252 ? -1 : 1);
+                    return true;
+                } else {
+                    if (i == 0) {
+                        this.finish(j, k);
+                    } else {
+                        this.cancelHand();
+                    }
+
+                    return true;
+                }
+            } else if (i != 0 && i != 1) {
+                return true;
+            } else {
+                if (!this.store && j < 216) {
+                    BoardPanel.Box box = this.panel().hit(j, k);
+                    if (box != null && !box.stack().m_41619_()) {
+                        this.tab(true, false);
+                    }
+                }
+
+                if (this.protectedPrep && j >= 226 && j < 434 && k >= 237 && k < 257) {
+                    if (i == 0) {
+                        this.skip();
+                    }
+
+                    return true;
+                } else if (j >= 226 && j < 434 && k >= 7 && k < 27) {
+                    this.tab(j >= 365, j >= 296 && j < 365);
+                    return true;
+                } else if (k >= 276 && k < 297 && j >= 226 && j < 434) {
+                    if (j < 297) {
+                        this.tab(!this.store, false);
+                    } else if (this.store) {
+                        this.depart();
+                    } else {
+                        this.checkout();
+                    }
+
+                    return true;
+                } else {
+                    this.armed = false;
+                    if (!this.store) {
+                        if (!this.cart && j >= 226 && j < 434 && k >= 238 && k < 254) {
+                            this.suggest((j - 226) / 52);
+                            return true;
+                        } else {
+                            var list = this.catalog();
+                            if (j >= 226 && j < 434 && k >= 50 && k < 210) {
+                                int m = this.catalogOffset + (k - 50) / 20;
+                                if (m < list.size()) {
+                                    this.focus = m;
+                                    this.edit((SurvivalShopScreen.Offer)list.get(m), i != 1 && (j < 371 || j >= 393) ? 1 : -1);
+                                }
+                            }
+
+                            return true;
+                        }
+                    } else if (j >= 226 && j < 434 && k >= 194 && k < 214) {
+                        if (j < 252) {
+                            this.count(-1);
+                        } else if (j >= 282 && j < 307) {
+                            this.count(1);
+                        } else if (j >= 309 && j < 367) {
+                            this.undo(this.selected);
+                        } else if (j >= 367) {
+                            this.shift(this.selected);
+                        }
+
+                        return true;
+                    } else {
+                        String string = SupplyDrawing.at(this.positions, j, k);
+                        this.fromPlan = false;
+                        if (string.isEmpty()) {
+                            BoardPanel.Box box1 = this.panel().hit(j, k);
+                            string = this.proposal(box1);
+                            this.fromPlan = !string.isEmpty();
+                            if (!this.fromPlan && box1 != null && !box1.stack().m_41619_()) {
+                                int l = owner(box1);
+                                if (l < 0) {
+                                    this.status = "Сначала переложите в карман";
+                                    return true;
+                                }
+
+                                string = "$" + l;
+                            }
+                        }
+
+                        if (string.isEmpty()) {
+                            return true;
+                        } else {
+                            if (!string.equals(this.selected) || nativeId(string) || this.stored.containsKey(string) || this.fromPlan) {
+                                this.select(string);
+                            }
+
+                            boolean bl = nativeId(string) || this.stored.containsKey(string);
+                            if (i == 1 && !bl) {
+                                this.undo(string);
+                                return true;
+                            } else {
+                                if (i == 1) {
+                                    this.units = (this.quantity(string) + 1) / 2;
+                                }
+
+                                if (m_96638_() && bl) {
+                                    this.units = this.quantity(string);
+                                }
+
+                                if (m_96638_()) {
+                                    if (this.fromPlan) {
+                                        this.undo(string);
+                                    } else {
+                                        this.shift(string);
+                                    }
+
+                                    return true;
+                                } else {
+                                    this.drag = string;
+                                    this.startX = j;
+                                    this.startY = k;
+                                    this.held = this.actual(string).m_41777_();
+                                    this.turned = this.fromPlan
+                                        ? this.plan.get(string).turn()
+                                        : (nativeId(string) ? FieldGrid.turned(this.held) : this.positions.get(string).rotated());
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public boolean m_6348_(double d, double e, int k) {
+        if (this.drag.isEmpty()) {
+            return true;
+        } else {
+            int i = this.fit().x(d);
+            int j = this.fit().y(e);
+            if (Math.abs(i - this.startX) > 2 || Math.abs(j - this.startY) > 2) {
+                this.finish(i, j);
+            }
+
+            return true;
+        }
+    }
+
+    @Override
+    public boolean m_7979_(double d, double e, int i, double f, double g) {
+        return true;
+    }
+
+    @Override
+    public boolean m_6050_(double e, double f, double d) {
+        if (!this.store) {
+            this.catalogOffset = Math.max(0, Math.min(this.catalog().size() - 8, this.catalogOffset + (d < 0.0 ? 1 : -1)));
+        }
+
+        return true;
+    }
+
+    @Override
+    public boolean m_7933_(int i, int l, int m) {
+        if (i == 256) {
+            this.m_7379_();
+            return true;
+        } else if (this.askedAt != 0L) {
+            return true;
+        } else if (this.protectedPrep && i == 32 && !this.store && this.drag.isEmpty()) {
+            this.skip();
+            return true;
+        } else if (i == 258) {
+            this.tab(!this.store, false);
+            return true;
+        } else if (i != 257 && i != 335) {
+            if (i == 82 && this.store) {
+                if (!this.drag.isEmpty()) {
+                    this.turned = !this.turned;
+                } else if (this.positions.containsKey(this.selected)) {
+                    WarehouseGrid.Pos pos = this.positions.get(this.selected);
+                    this.rearrange(this.selected, 235 + pos.x() * 20, 49 + pos.y() * 20, !pos.rotated());
+                }
+
+                return true;
+            } else {
+                int j = i == 264 ? 1 : (i == 265 ? -1 : 0);
+                int k = i != 262 && i != 61 && i != 334 ? (i != 263 && i != 45 && i != 333 ? 0 : -1) : 1;
+                if (!this.store) {
+                    var list = this.catalog();
+                    if (list.isEmpty()) {
+                        return true;
+                    }
+
+                    this.focus = Math.max(0, Math.min(list.size() - 1, this.focus + j));
+                    if (this.focus < this.catalogOffset) {
+                        this.catalogOffset = this.focus;
+                    }
+
+                    if (this.focus >= this.catalogOffset + 8) {
+                        this.catalogOffset = this.focus - 7;
+                    }
+
+                    if (k != 0) {
+                        this.edit((SurvivalShopScreen.Offer)list.get(this.focus), k);
+                    }
+                } else if (!this.positions.isEmpty() || !this.drag.isEmpty()) {
+                    if (!this.drag.isEmpty()) {
+                        if (k != 0) {
+                            this.count(k);
+                        }
+
+                        if (i == 32) {
+                            this.shift(this.drag);
+                            this.cancelHand();
+                        }
+
+                        return true;
+                    }
+
+                    var arrayList = new ArrayList<>(this.positions.keySet());
+                    if (j != 0) {
+                        this.select((String)arrayList.get(Math.floorMod(arrayList.indexOf(this.selected) + j, arrayList.size())));
+                    }
+
+                    if (k != 0) {
+                        this.count(k);
+                    }
+
+                    if (i == 261 || i == 259) {
+                        this.undo(this.selected);
+                    }
+
+                    if (i == 32) {
+                        this.shift(this.selected);
+                    }
+                }
+
+                return true;
+            }
+        } else if (!this.drag.isEmpty()) {
+            this.cancelHand();
+            return true;
+        } else {
+            if (this.store) {
+                this.depart();
+            } else {
+                this.checkout();
+            }
+
+            return true;
+        }
+    }
+
+    @Override
+    public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
+        this.mouseX = i;
+        this.mouseY = j;
+        if (Minecraft.m_91087_().f_91074_ != null) {
+            this.m_280273_(guiGraphics);
+            BoardPanel.Fit fit = this.fit();
+            fit.start(guiGraphics);
+            ItemStack itemStack = BoardPanel.EMPTY;
+
+            try {
+                itemStack = SupplyDrawing.draw(this, this.panel(), guiGraphics, this.f_96547_, fit.x(i), fit.y(j), this.askedAt != 0L);
+            } finally {
+                fit.end(guiGraphics);
+            }
+
+            if (!itemStack.m_41619_() && this.drag.isEmpty()) {
+                guiGraphics.m_280153_(this.f_96547_, itemStack, i, j);
+            }
+        }
+    }
+
+    record Offer(String id, String name, int price, int cap, int group, ItemStack icon, int units, String slot, List<String> requires, String kind) {
+    }
+
+    record Pick(int n, int slot, boolean turn) {
+    }
+
+    private record Shown(SurvivalShopScreen.Offer offer, int units, boolean inBasket, int x, int y, int w) {
+    }
+}
