@@ -379,23 +379,20 @@ public final class BoardTransfer {
     private static boolean swap(ServerPlayer serverPlayer, BoardTransfer.Ticket ticket, Slot slot, ItemStack itemStack, ItemStack itemStack1) {
         if (FieldPacks.startupCurrent(serverPlayer) == ticket.pack && same(ticket.pack, ticket.snapshot)) {
             ItemStack itemStack2 = slot.m_7993_().m_41777_();
-            boolean bl = false;
-
-            boolean bl1;
+            boolean committed = false;
             try {
-                return write(slot, itemStack1)
+                committed = write(slot, itemStack1)
                     && FieldPacks.startupCurrent(serverPlayer) == ticket.pack
                     && same(ticket.pack, ticket.snapshot)
                     && FieldPacks.startupSwap(serverPlayer, ticket.pack, itemStack);
+                return committed;
             } catch (RuntimeException runtimeException) {
-                bl1 = false;
+                return false;
             } finally {
-                if (!bl) {
+                if (!committed) {
                     restore(slot, itemStack2);
                 }
             }
-
-            return bl1;
         } else {
             return false;
         }
