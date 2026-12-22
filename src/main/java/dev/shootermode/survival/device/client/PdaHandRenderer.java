@@ -443,7 +443,7 @@ public final class PdaHandRenderer {
             for (byte c = 0; c < 66; c += 2) {
                 int q = (int)Math.floor(j + (c + 1.0 - 33.0) * d);
 
-                for (byte b = 0; b < 132; b += 2) {
+                for (int b = 0; b < 132; b += 2) {
                     int n = (int)Math.floor(i + (b + 1.0 - 66.0) * d);
                     int o = MapCache.color(n, q);
                     int p = o != 0 ? o : abgr((b / 4 + c / 4) % 2 == 0 ? 2371110 : 2831916);
