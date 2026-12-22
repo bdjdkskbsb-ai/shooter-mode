@@ -53,8 +53,8 @@ final class ControlGuide {
             {"Оружие 3", FieldActions.label(10)},
             {"Атака", label(options.f_92096_)},
             {"Использовать", label(options.f_92095_)},
-            {"Вторая рука", "Alt + " + label(options.f_92095_)},
-            {"Масштаб КПК", "Колесо"},
+            {"Вторая рука", "Left Alt + " + label(options.f_92095_)},
+            {"Масштаб КПК", "Wheel"},
             {"Меню мода", label(ClientBootstrap.OPEN_ADMIN)},
             {"Назначения", "Enter"},
             {"Назад", "Esc"}
