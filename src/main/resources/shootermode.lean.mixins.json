@@ -10,7 +10,8 @@
   "client": [
     "FieldCamera",
     "FieldKeyLabels",
-    "PlayerLeanModel"
+    "PlayerLeanModel",
+    "PlayerMantleModel"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -63,6 +63,7 @@ public final class LeanServer {
 
     static boolean eligible(ServerPlayer serverPlayer) {
         return LeanPhysics.posture(serverPlayer)
+            && !dev.shootermode.survival.FieldMovement.climbing(serverPlayer)
             && !serverPlayer.m_213877_()
             && serverPlayer.f_8941_.m_9290_() == GameType.SURVIVAL
             && SurvivalEvents.activeIn(serverPlayer.m_284548_())
