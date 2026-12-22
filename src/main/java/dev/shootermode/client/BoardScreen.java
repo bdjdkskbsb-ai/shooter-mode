@@ -1,5 +1,7 @@
 package dev.shootermode.client;
 
+import dev.shootermode.survival.pack.DeviceTransfers;
+
 import com.google.gson.JsonObject;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.pack.BoardMenu;
@@ -229,6 +231,9 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             int i = this.drag.id();
             int j = box.target();
             ItemStack itemStack = this.drag.stack();
+            if (DeviceTransfers.device(j)) {
+                return i != j && box.stack().m_41619_() && DeviceTransfers.accepts(j, itemStack);
+            }
             if (j == 1100) {
                 if (this.menu.personal() && i != 1100 && !BoardMenu.pack(i) && !this.state.icons.containsKey(1100)) {
                     ResourceLocation resourceLocation = ForgeRegistries.ITEMS.getKey(itemStack.m_41720_());
@@ -332,7 +337,23 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
                         return true;
                     } else {
-                        boolean bl = BoardMenu.pack(box.target()) || box.target() == 1100;
+                        boolean device = DeviceTransfers.device(box.target());
+                        boolean bl = device || BoardMenu.pack(box.target()) || box.target() == 1100;
+                        if (device && !this.waiting && this.state.rev > 0L) {
+                            ItemStack cursor = this.f_97732_.m_142621_();
+                            if (!cursor.m_41619_() && box.stack().m_41619_() && DeviceTransfers.accepts(box.target(), cursor)) {
+                                this.submit(DeviceTransfers.CURSOR, box.target(), false);
+                                return true;
+                            }
+                            if (cursor.m_41619_() && (box.stack().m_41619_() || i == 1)) {
+                                if (!box.stack().m_41619_() || this.state.active == box.target() - 1100) {
+                                    this.submit(box.target(), box.target(), false);
+                                } else {
+                                    this.warn("Перетащите устройство в ячейку");
+                                }
+                                return true;
+                            }
+                        }
                         if (!this.f_97732_.m_142621_().m_41619_()) {
                             if (!bl) {
                                 this.nativeClick(box, i, false);
@@ -438,7 +459,9 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                     return true;
                 }
 
-                if (box.id() < 1000) {
+                if (DeviceTransfers.device(box.id())) {
+                    this.submit(box.id(), box.id(), false);
+                } else if (box.id() < 1000) {
                     this.nativeClick(box, 0, false);
                 }
 

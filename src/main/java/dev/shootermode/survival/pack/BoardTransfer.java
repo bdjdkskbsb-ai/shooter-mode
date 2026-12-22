@@ -115,7 +115,7 @@ public final class BoardTransfer {
         }
 
         BoardTransfer.Ticket ticket = new BoardTransfer.Ticket(
-            NEXT.incrementAndGet(), l, new WeakReference<>(abstractContainerMenu), itemStack, itemStack.m_41777_(), itemStacks
+            NEXT.incrementAndGet(), l, new WeakReference<>(abstractContainerMenu), itemStack, itemStack.m_41777_(), itemStacks, DeviceTransfers.View.capture(serverPlayer)
         );
         JsonObject jsonObject = new JsonObject();
         jsonObject.addProperty("rev", ticket.revision);
@@ -174,7 +174,7 @@ public final class BoardTransfer {
                                     || l - ticket.tick > 600L
                                     || abstractContainerMenu != ticket.menu.get()
                                     || serverPlayer.m_6117_()
-                                    || !abstractContainerMenu.m_142621_().m_41619_()
+                                    || (!abstractContainerMenu.m_142621_().m_41619_() && (bl1 || !strings[1].equals(Integer.toString(DeviceTransfers.CURSOR))))
                                     || FieldPacks.startupCurrent(serverPlayer) != ticket.pack
                                     || !same(ticket.pack, ticket.snapshot)
                                     || (
@@ -223,6 +223,13 @@ public final class BoardTransfer {
     }
 
     private static boolean move(ServerPlayer serverPlayer, BoardMenu boardMenu, BoardTransfer.Ticket ticket, int i, int j, boolean bl) {
+        if (DeviceTransfers.device(i) || DeviceTransfers.device(j)) {
+            if (!DeviceTransfers.device(i) && i != DeviceTransfers.CURSOR && !checked(serverPlayer, boardMenu, ticket, i)) return false;
+            if (!DeviceTransfers.device(j) && !checked(serverPlayer, boardMenu, ticket, j)) return false;
+            boolean moved = DeviceTransfers.move(serverPlayer, boardMenu, ticket.devices, ticket.pack, i, j, bl);
+            FieldDeviceSlots.sync(serverPlayer);
+            return moved;
+        }
         if (checked(serverPlayer, boardMenu, ticket, i) && checked(serverPlayer, boardMenu, ticket, j)) {
             AbstractContainerMenu abstractContainerMenu = serverPlayer.f_36096_;
             Inventory inventory = serverPlayer.m_150109_();
@@ -394,6 +401,6 @@ public final class BoardTransfer {
         }
     }
 
-    private record Ticket(long revision, long tick, WeakReference<AbstractContainerMenu> menu, ItemStack pack, ItemStack snapshot, ItemStack[] slots) {
+    private record Ticket(long revision, long tick, WeakReference<AbstractContainerMenu> menu, ItemStack pack, ItemStack snapshot, ItemStack[] slots, DeviceTransfers.View devices) {
     }
 }

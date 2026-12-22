@@ -101,7 +101,7 @@ final class BoardPanel {
                     icon == null ? 1 : icon.w,
                     icon == null ? 1 : icon.h,
                     icon == null || i == icon.cell,
-                    BoardMenu.pack(i) || i == 1100 && this.menu.personal(),
+                    BoardMenu.pack(i) || (i == 1100 || i == BoardMenu.ATLAS || i == BoardMenu.RADIO) && this.menu.personal(),
                     icon != null && icon.rotated
                 )
             );
@@ -181,7 +181,7 @@ final class BoardPanel {
         FieldInk.type(guiGraphics,"РУКА",10,103,23,6,FieldInk.QUIET,true);
         FieldInk.type(guiGraphics,"КПК",38,103,21,6,FieldInk.QUIET,true);
         FieldInk.type(guiGraphics,"РАЦИЯ",63,103,36,6,FieldInk.QUIET,true);
-        String device=this.state.active==1?"КПК в руке":(this.state.active==2?"Рация в руке":"Alt + 1   /   Alt + 2");
+        String device=this.state.active==1?"КПК в руке":(this.state.active==2?"Рация в руке":FieldActions.label(0) + " КПК  " + FieldActions.label(1) + " Рация");
         FieldInk.type(guiGraphics,device,10,134,91,6.1f,this.state.active>0?FieldInk.GOLD:FieldInk.QUIET,false);
         FieldInk.text(guiGraphics,"Рюкзак",33,150,65,FieldInk.PAPER);
         FieldInk.type(guiGraphics,"КАРМАНЫ",110,20,90,6.4f,FieldInk.OLIVE,true);
