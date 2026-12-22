@@ -1,0 +1,92 @@
+name: Shooter Mode Alpha77 pre-release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/alpha77.yml']
+  workflow_dispatch:
+
+permissions: {}
+concurrency: release-shootermode-alpha77
+env:
+  JAR_NAME: shootermode-0.2.1-survival-alpha.77.jar
+  JAR_SHA256: 'a04ee7c0a09cb0baa1c51b0821ce3f615df145677d557e7005f2db9e41a31fcc'
+  RELEASE_TAG: v0.2.1-survival-alpha.77
+
+jobs:
+  build:
+    if: github.repository == 'bdjdkskbsb-ai/shooter-mode' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the reviewed Alpha77 source tree
+        run: git diff --exit-code --quiet 7d45ba1ae868d2d87e755caecb0fb184d0b7ea43 HEAD -- . ':(exclude).github/workflows/alpha77.yml'
+      - name: Install the verified Corretto toolchain
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 -o jdk.tar.gz https://corretto.aws/downloads/resources/17.0.21.1.2/amazon-corretto-17.0.21.1.2-linux-x64.tar.gz
+          echo 'd8a350b5988f58e6186ddc1db584af170e9d56862816d4a578e9570d85307e2c  jdk.tar.gz' | sha256sum -c -
+          mkdir jdk
+          tar xzf jdk.tar.gz -C jdk --strip-components=1
+          echo "JAVA_HOME=$RUNNER_TEMP/jdk" >> "$GITHUB_ENV"
+      - name: Build the reviewed binary and check the SHA-256
+        run: |
+          set -euo pipefail
+          python3 -B build.py --expect "$JAR_SHA256"
+          (cd build/libs && sha256sum -c "$JAR_NAME.sha256")
+          sed '/^# 0\.2\.1-survival-alpha\.76$/,$d' CHANGELOG.md > build/libs/notes.md
+          grep -Fq "$JAR_SHA256" build/libs/notes.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-alpha77
+          path: build/libs/
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-alpha77
+      - name: Check the download before publishing the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$JAR_SHA256" "$JAR_NAME" > "$JAR_NAME.sha256"
+          sha256sum -c "$JAR_NAME.sha256"
+          test "$(stat -c %s "$JAR_NAME")" = 2890527
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo 'The release already exists. No assets were changed.'
+            exit 0
+          fi
+          gh release create "$RELEASE_TAG" --draft --prerelease --target "$GITHUB_SHA" \
+            --title 'Shooter Mode · Alpha77 · Forge 1.20.1' --notes-file notes.md \
+            "$JAR_NAME" "$JAR_NAME.sha256"
+          # A failed check leaves an unpublished draft. Never overwrite an existing release.
+          release="$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -er \
+            --arg tag "$RELEASE_TAG" --arg head "$GITHUB_SHA" \
+            '[.[] | select(.tag_name == $tag and .draft and .prerelease and .target_commitish == $head)]
+             | select(length == 1) | .[0].id')"
+          [[ "$release" =~ ^[0-9]+$ ]]
+          endpoint="repos/$GH_REPO/releases/$release"
+          gh api "$endpoint/assets" | jq -e --arg jar "$JAR_NAME" \
+            --arg sha "sha256:$JAR_SHA256" --arg sidecar "sha256:$(sha256sum "$JAR_NAME.sha256" | cut -d' ' -f1)" \
+            'length == 2 and all(.[]; .state == "uploaded")
+             and any(.[]; .name == $jar and .size == 2890527 and .digest == $sha)
+             and any(.[]; .name == ($jar + ".sha256") and .digest == $sidecar)'
+          gh api --method PATCH "$endpoint" -F draft=false -F prerelease=true \
+            -f target_commitish="$GITHUB_SHA" --jq '.html_url'
+          gh release view "$RELEASE_TAG" --json tagName,isPrerelease,url,assets
