@@ -19,9 +19,9 @@ abstract class PlayerLeanModel {
         remap = false
     )
     private void shooterMode$model(AbstractClientPlayer abstractClientPlayer, PoseStack poseStack, float f, float g, float h, CallbackInfo callbackInfo) {
-        int i = SurvivalControls.model(abstractClientPlayer);
+        float i = SurvivalControls.amount(abstractClientPlayer);
         if (i != 0) {
-            poseStack.m_252781_(Axis.f_252403_.m_252977_(i * -12.0F));
+            poseStack.m_252781_(Axis.f_252403_.m_252977_(i * -17.0F));
         }
     }
 }

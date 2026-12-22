@@ -6,7 +6,6 @@ import dev.shootermode.survival.lean.LeanSupport;
 import java.util.HashMap;
 import java.util.UUID;
 import net.minecraft.client.Camera;
-import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -40,7 +39,7 @@ public final class SurvivalControls {
     private static long now;
     private static long nextPing;
     private static int request;
-    private static int rendered;
+    private static float rendered;
     private static boolean rawLeft;
     private static boolean rawRight;
     private static boolean pendingBag;
@@ -64,6 +63,7 @@ public final class SurvivalControls {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, SurvivalControls::opening);
         MinecraftForge.EVENT_BUS.addListener(SurvivalControls::roll);
         MinecraftForge.EVENT_BUS.addListener(SurvivalControls::logout);
+        MinecraftForge.EVENT_BUS.addListener(SurvivalControls::leave);
     }
 
     static void keys(RegisterKeyMappingsEvent registerKeyMappingsEvent) {
@@ -284,7 +284,8 @@ public final class SurvivalControls {
         track(minecraft);
         now++;
         if (!poses.isEmpty()) {
-            poses.values().removeIf(seen -> seen.expiry <= now);
+            if (!FieldUiState.activeGame(minecraft)) poses.clear();
+            else poses.values().removeIf(seen -> seen.expiry <= now);
         }
 
         boolean bl = drain(BAG) && BAG.isConflictContextAndModifierActive();
@@ -331,7 +332,7 @@ public final class SurvivalControls {
                     minecraft.f_91074_.m_108700_(Screen.m_96637_());
                 }
 
-                if (LeanPhysics.posture(minecraft.f_91074_) && minecraft.f_91066_.m_92176_() != CameraType.THIRD_PERSON_FRONT) {
+                if (LeanPhysics.posture(minecraft.f_91074_)) {
                     int i = bl4 != bl5 && !blockUntilRelease ? (bl4 ? -1 : 1) : 0;
                     if (i != 0 && (!LeanSupport.available() || !LeanCameraHook.class.isAssignableFrom(Camera.class))) {
                         if (!warning) {
@@ -353,7 +354,7 @@ public final class SurvivalControls {
     private static void send(Minecraft minecraft, int i) {
         if (i != request || i != 0 && now >= nextPing) {
             if (request != i && owner != null) {
-                poses.remove(owner.m_20148_());
+                target(owner.m_20148_(), 0);
             }
 
             request = i;
@@ -375,9 +376,9 @@ public final class SurvivalControls {
                     UUID uUID = UUID.fromString(string1.substring(0, 36));
                     int i = Integer.parseInt(string1.substring(37));
                     if (i != -1 && i != 1 || request != i && uUID.equals(owner.m_20148_())) {
-                        poses.remove(uUID);
+                        target(uUID, 0);
                     } else {
-                        poses.put(uUID, new SurvivalControls.Seen(i, now + 25L));
+                        target(uUID, i);
                     }
                 } catch (IllegalArgumentException illegalArgumentException) {
                 }
@@ -389,58 +390,79 @@ public final class SurvivalControls {
         }
     }
 
-    public static int model(Player player) {
-        if (player != null && !poses.isEmpty()) {
-            SurvivalControls.Seen seen = poses.get(player.m_20148_());
-            Minecraft minecraft = Minecraft.m_91087_();
-            if (seen != null && seen.expiry > now && scheme(minecraft) && LeanPhysics.posture(player)) {
-                return player != minecraft.f_91074_ || ready(minecraft) && request == seen.side ? seen.side : 0;
-            } else {
-                return 0;
-            }
-        } else {
-            return 0;
+    private static float clock() {
+        return now + Minecraft.m_91087_().m_91296_();
+    }
+
+    private static void target(UUID id, int side) {
+        float t = clock();
+        Seen old = poses.get(id);
+        if (old == null && side == 0) return;
+        if (old != null && old.side == side) {
+            if (side != 0) old.expiry = now + 16L;
+            return;
+        }
+        poses.put(id, new Seen(side, old == null ? 0 : old.at(t), t, now + (side == 0 ? 5 : 16)));
+    }
+
+    private static void leave(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
+        if (event.getLevel().f_46443_ && event.getEntity() instanceof Player player) {
+            poses.remove(player.m_20148_());
+            if (player == owner) clearLocal();
         }
     }
 
-    public static Vec3 camera(Entity entity, Vec3 vec3, boolean bl, boolean bl1) {
+    public static float amount(Player player) {
+        if (player == null || poses.isEmpty()) return 0;
+        Minecraft mc = Minecraft.m_91087_();
+        boolean self = player == mc.f_91074_;
+        if (player.m_9236_() != mc.f_91073_ || !LeanPhysics.posture(player) ||
+                (self ? !ready(mc) : !FieldUiState.activeGame(mc))) return 0;
+        Seen pose = poses.get(player.m_20148_());
+        return pose == null || pose.expiry <= now ? 0 : pose.at(clock());
+    }
+
+    public static Vec3 camera(Entity entity, Vec3 position, boolean third, boolean front) {
         rendered = 0;
-        Minecraft minecraft = Minecraft.m_91087_();
-        if (!bl1 && entity == minecraft.f_91074_ && request != 0 && ready(minecraft)) {
-            LocalPlayer localPlayer = minecraft.f_91074_;
-            int i = model(localPlayer);
-            if (i == 0) {
-                return vec3;
-            } else {
-                Vec3 vec31 = localPlayer.m_146892_();
-                if (LeanPhysics.shift(localPlayer, vec31, i) == vec31) {
-                    return vec3;
-                } else if (vec3.m_82557_(vec31) > (bl ? 7.0 : 1.0)) {
-                    return vec3;
-                } else {
-                    Vec3 vec32 = LeanPhysics.shift(localPlayer, vec3, i);
-                    if (vec32 != vec3 && bl && !LeanPhysics.lineClear(localPlayer, LeanPhysics.shift(localPlayer, vec31, i), vec32)) {
-                        return vec3;
-                    } else {
-                        if (vec32 != vec3 && !bl) {
-                            rendered = i;
-                        }
+        Minecraft mc = Minecraft.m_91087_();
+        if (entity != mc.f_91074_ || front || !ready(mc)) return position;
+        LocalPlayer player = mc.f_91074_;
+        float tilt = amount(player);
+        if (Math.abs(tilt) < 0.001F) return position;
+        int side = tilt < 0 ? -1 : 1;
+        Vec3 eye = player.m_146892_();
+        Vec3 leanEye = LeanPhysics.shift(player, eye, side);
+        if (leanEye == eye || position.m_82557_(eye) > (third ? 7.0 : 1.0)) return position;
+        Vec3 shifted = LeanPhysics.shift(player, position, side);
+        if (shifted == position || third && !LeanPhysics.lineClear(player, leanEye, shifted)) return position;
+        if (!third) rendered = tilt;
+        float f = Math.abs(tilt);
+        return position.m_82520_((shifted.f_82479_ - position.f_82479_) * f,
+                (shifted.f_82480_ - position.f_82480_) * f, (shifted.f_82481_ - position.f_82481_) * f);
+    }
 
-                        return vec32;
-                    }
-                }
-            }
-        } else {
-            return vec3;
+    private static void roll(ComputeCameraAngles event) {
+        if (rendered != 0 && ready(Minecraft.m_91087_())) {
+            event.setRoll(event.getRoll() + rendered * 10.0F);
         }
     }
 
-    private static void roll(ComputeCameraAngles computeCameraAngles) {
-        if (rendered != 0 && request == rendered && ready(Minecraft.m_91087_())) {
-            computeCameraAngles.setRoll(computeCameraAngles.getRoll() - rendered * 8.0F);
-        }
-    }
+    private static final class Seen {
+        final int side;
+        final float from;
+        final float start;
+        long expiry;
 
-    private record Seen(int side, long expiry) {
+        Seen(int side, float from, float start, long expiry) {
+            this.side = side;
+            this.from = from;
+            this.start = start;
+            this.expiry = expiry;
+        }
+
+        float at(float now) {
+            float t = Math.max(0, Math.min(1, (now - start) / 4.0F));
+            return from + (side - from) * t * t * (3 - 2 * t);
+        }
     }
 }

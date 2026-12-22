@@ -25,6 +25,22 @@ public final class LeanServer {
         MinecraftForge.EVENT_BUS.addListener(LeanServer::logout);
         MinecraftForge.EVENT_BUS.addListener(LeanServer::dimension);
         MinecraftForge.EVENT_BUS.addListener(LeanServer::respawn);
+        MinecraftForge.EVENT_BUS.addListener(LeanServer::death);
+        MinecraftForge.EVENT_BUS.addListener(LeanServer::tracking);
+    }
+
+    private static void death(net.minecraftforge.event.entity.living.LivingDeathEvent e) {
+        if (e.getEntity() instanceof ServerPlayer player) clear(player);
+    }
+
+    private static void tracking(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking e) {
+        if (e.getEntity() instanceof ServerPlayer viewer && e.getTarget() instanceof ServerPlayer actor) {
+            State state = states.get(actor);
+            if (state != null && state.visible != 0 && eligible(actor)
+                    && actor.m_284548_().m_46467_() < state.expires) {
+                Net.toPlayer(viewer, "fieldLean", actor.m_20148_() + "/" + state.visible);
+            }
+        }
     }
 
     private static void logout(PlayerLoggedOutEvent playerLoggedOutEvent) {
