@@ -21,7 +21,7 @@ final class ControlGuide {
     }
 
     private static String label(KeyMapping keyMapping) {
-        return keyMapping.m_90863_().getString();
+        return PhysicalKeys.label(keyMapping);
     }
 
     private static String[][] rows() {
@@ -33,14 +33,27 @@ final class ControlGuide {
             {bl ? "Наклон вправо" : "Вправо · выкл.", label(SurvivalControls.RIGHT)},
             {"Присесть", label(options.f_92090_)},
             {"Лечь / встать", label(FieldMovementKeys.PRONE)},
-            {"Паркур", label(options.f_92085_) + " + " + label(FieldMovementKeys.LEDGE)},
+            {"Подтянуться", label(options.f_92089_) + " × 2"},
             {"Гранаты", label(SurvivalControls.GRENADES)},
             {"Выбросить", label(SurvivalControls.DROP)},
             {"Интерфейс", FieldUiState.prefersField() ? "Полевой" : "Штатный"},
             {"Сменить вид UI", label(ClientBootstrap.FIELD_UI_TOGGLE)},
             {"Наклон · SBW", bl ? "Готов" : "Нет связи"},
-            {"КПК / рация", "Alt + 1 / 2"},
-            {"Открыть", "Alt + " + label(options.f_92095_)},
+            {"Взять / убрать КПК", FieldActions.label(0)},
+            {"Взять / убрать рацию", FieldActions.label(1)},
+            {"Поменять руки", label(options.f_92093_)},
+            {"Карман 1", FieldActions.label(2)},
+            {"Карман 2", FieldActions.label(3)},
+            {"Карман 3", FieldActions.label(4)},
+            {"Карман 4", FieldActions.label(5)},
+            {"Карман 5", FieldActions.label(6)},
+            {"Карман 6", FieldActions.label(7)},
+            {"Оружие 1", FieldActions.label(8)},
+            {"Оружие 2", FieldActions.label(9)},
+            {"Оружие 3", FieldActions.label(10)},
+            {"Атака", label(options.f_92096_)},
+            {"Использовать", label(options.f_92095_)},
+            {"Вторая рука", "Alt + " + label(options.f_92095_)},
             {"Масштаб КПК", "Колесо"},
             {"Меню мода", label(ClientBootstrap.OPEN_ADMIN)},
             {"Назначения", "Enter"},
@@ -129,7 +142,7 @@ final class ControlGuide {
                 TerminalUi.panel(guiGraphics, u, v, q - 2, r - 1, -14471900, -12168128);
                 int y = v + (r - 9) / 2;
                 TerminalUi.label(guiGraphics, font, strings1[0], u + 4, y, x - u - 6, -1183781);
-                TerminalUi.label(guiGraphics, font, strings1[1], x, y, w, t + s >= 11 ? -4339784 : -19887);
+                TerminalUi.label(guiGraphics, font, strings1[1], x, y, w, t + s >= strings.length - 3 ? -4339784 : -19887);
             }
         }
     }
