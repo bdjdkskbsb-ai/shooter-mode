@@ -12,7 +12,6 @@ import static dev.shootermode.client.FieldInk.*;
 
 /** The status panel only consumes live player values. Weapon optics and ammo belong to their mod. */
 final class FieldVitals {
-    private static final int WATER=0xff9ed8df, PROTECT=0xffa6c6ca, TRACK=0xff3c4942;
     private static final int[] GLYPHS={HEALTH,ARMOUR,RATION};
     private FieldVitals() {}
 
@@ -21,8 +20,7 @@ final class FieldVitals {
     }
 
     private static void gauge(GuiGraphics g, int x, int y, int w, int h, float ratio, int color) {
-        rect(g,x,y,w,h,TRACK);
-        rect(g,x,y,scaled(ratio,w),h,color);
+        HudInk.gauge(g,x,y,w,h,scaled(ratio,w),color);
     }
 
     static boolean replaces(Minecraft mc, int w, int h) {
@@ -54,13 +52,13 @@ final class FieldVitals {
         String life=String.valueOf(Math.max(0,(int)Math.ceil(hp)));
         if (shield>0) life+="+"+(int)Math.ceil(shield);
         boolean low=hp/max<=.3f;
-        rect(g,x,y,w,h,0xd60e1712);
-        rect(g,x,y,2,h,low?ALERT:OLIVE);
+        HudInk.card(g,x,y,w,h);
+        if(low) HudInk.accent(g,x+2,y+4,Math.max(0,h-8),HudInk.WARNING);
         int step=stacked?0:(w-9)/3;
         int column=stacked?w-10:step-4;
         for (int i=0;i<3;i++) {
             int lx=x+6+i*step, ly=y+(stacked?3+15*i:5);
-            int ink=i==0?(low?ALERT:OLIVE):i==1?PROTECT:food<=6?ALERT:GOLD;
+            int ink=i==0?(low?HudInk.WARNING:HudInk.PAPER):i==1?HudInk.PROTECT:food<=6?HudInk.WARNING:HudInk.RATION;
             float pct=i==0?hp/max:i==1?armour/20f:food/20f;
             String number=i==0?life:Integer.toString(i==1?armour:food);
             boolean small=stacked || column<33 || h<32;
@@ -74,15 +72,15 @@ final class FieldVitals {
             float cap=small?6.6f:9.2f;
             if (width(number,cap,true)>space) cap=Math.max(5.1f,space*cap/width(number,cap,true));
             if (small && !stacked && h>=31 && width(number,6.6f,true)>space) {
-                type(g,number,lx,ly+10,column,6.1f,PAPER,true);
+                type(g,number,lx,ly+10,column,6.1f,HudInk.PAPER,true);
             } else {
-                type(g,number,lx+symbol,ly+(symbol-cap)/2,space,cap,PAPER,true);
+                type(g,number,lx+symbol,ly+(symbol-cap)/2,space,cap,HudInk.PAPER,true);
             }
             int line=stacked?ly+11:y+Math.min(23,h-6);
             gauge(g,lx,line,column,stacked?2:3,pct,ink);
-            if (i==0 && shield>0) rect(g,lx,line-2,scaled(shield/max,column),1,GOLD);
+            if (i==0 && shield>0) rect(g,lx,line-2,scaled(shield/max,column),1,HudInk.SECONDARY);
         }
-        if (h>=24) gauge(g,x+6,y+h-4,w-11,1,p.f_36080_,0xffb8c997);
+        if (h>=24) gauge(g,x+6,y+h-4,w-11,1,p.f_36080_,HudInk.SECONDARY);
     }
 
     private static void effects(GuiGraphics g, LocalPlayer p, int w, int h, FieldDisplay.Layout layout) {
@@ -94,8 +92,8 @@ final class FieldVitals {
         if (p.m_5842_() || p.m_20146_()<p.m_6062_()) {
             int airY=Math.min(y,Math.max(1,bottom-17));
             float fraction=p.m_20146_()/(float)Math.max(1,p.m_6062_());
-            int ink=fraction<.25f?ALERT:WATER;
-            rect(g,right-82,airY,82,16,0xd60e1712);
+            int ink=fraction<.25f?HudInk.WARNING:HudInk.PROTECT;
+            HudInk.card(g,right-82,airY,82,16);
             icon(g,AIR,right-80,airY+2,12,ink);
             gauge(g,right-64,airY+6,59,4,fraction,ink);
             y=airY+18;
@@ -114,10 +112,10 @@ final class FieldVitals {
             int ticks=effect.m_19557_(), seconds=Math.max(0,(ticks+19)/20);
             String duration=ticks<0?"—":seconds>=60?seconds/60+" м":seconds+" с";
             if (i==rows-1 && shown.size()>rows) duration="+"+(shown.size()-rows);
-            int color=bad?ALERT:OLIVE;
-            rect(g,right-width,y,width,13,0xd60e1712);
-            rect(g,right-2,y,2,13,color);
-            type(g,name,right-width+4,y+3,width-33,6.4f,PAPER,false);
+            int color=bad?HudInk.WARNING:HudInk.SUCCESS;
+            HudInk.card(g,right-width,y,width,13);
+            HudInk.accent(g,right-4,y+3,7,color);
+            type(g,name,right-width+4,y+3,width-33,6.4f,HudInk.PAPER,false);
             right(g,duration,right-5,y+3,26,6.4f,color,true);
         }
     }
