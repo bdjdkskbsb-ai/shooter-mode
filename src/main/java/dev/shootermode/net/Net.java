@@ -30,8 +30,8 @@ import net.minecraftforge.network.NetworkEvent.Context;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    private static final String VERSION = "30";
-    public static final SimpleChannel CH = NetworkRegistry.newSimpleChannel(new ResourceLocation("shootermode", "main"), () -> "30", "30"::equals, "30"::equals);
+    private static final String VERSION = "31";
+    public static final SimpleChannel CH = NetworkRegistry.newSimpleChannel(new ResourceLocation("shootermode", "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Net() {
     }

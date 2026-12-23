@@ -1,7 +1,6 @@
 package dev.shootermode.client;
 
 import dev.shootermode.survival.pack.FieldLoadout;
-import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -39,7 +38,7 @@ public final class PocketActions {
                 }
             }
             if (KEYS[i] == null) {
-                KeyMapping key = new KeyMapping(name, GLFW.GLFW_KEY_KP_1 + i, "key.categories.shootermode");
+                KeyMapping key = new KeyMapping(name, i < FieldLoadout.POCKETS ? GLFW.GLFW_KEY_4 + i : GLFW.GLFW_KEY_1 + i - FieldLoadout.POCKETS, "key.categories.shootermode");
                 key.setKeyConflictContext(KeyConflictContext.IN_GAME);
                 event.register(KEYS[i] = key);
                 OWN[i] = true;
@@ -80,16 +79,13 @@ public final class PocketActions {
         if (raw < 0 || raw >= KEYS.length) return "";
         KeyMapping key = KEYS[FieldLoadout.pocket(raw) ? raw - FieldLoadout.WEAPONS : FieldLoadout.POCKETS + raw];
         if (key == null || key.m_90862_()) return "–";
-        String code = key.getKey().m_84874_();
-        if (code.startsWith("key.keyboard.keypad.")) return "N" + code.substring(code.lastIndexOf('.') + 1);
-        if (code.startsWith("key.keyboard.") && code.length() == 14) return code.substring(13).toUpperCase(Locale.ROOT);
-        return key.m_90863_().getString();
+        return PhysicalKeys.label(key);
     }
 
     private static boolean available(Minecraft mc, KeyMapping key) {
         if (key.m_90862_() || !key.isConflictContextAndModifierActive()) return false;
         for (KeyMapping other : mc.f_91066_.f_92059_) {
-            if (other != key && SurvivalControls.same(key, other) && other.isConflictContextAndModifierActive()) return false;
+            if (other != key && !FieldActions.vanillaHotbar(mc, other) && SurvivalControls.same(key, other) && other.isConflictContextAndModifierActive()) return false;
         }
         return true;
     }

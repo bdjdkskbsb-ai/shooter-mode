@@ -5,6 +5,7 @@ import dev.shootermode.net.Net;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.device.client.OffhandDeviceOpen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -12,6 +13,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered;
+import net.minecraftforge.client.event.InputEvent.Key;
+import net.minecraftforge.client.settings.KeyModifier;
+import org.lwjgl.glfw.GLFW;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent.ClientTickEvent;
 import net.minecraftforge.event.TickEvent.Phase;
@@ -21,12 +25,14 @@ final class FieldDeviceHud {
     private static LocalPlayer owner;
     private static int stored;
     private static int wait;
+    private static int pendingLegacySlots;
 
     private FieldDeviceHud() {
     }
 
     static void register() {
         MinecraftForge.EVENT_BUS.addListener(FieldDeviceHud::tick);
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, FieldDeviceHud::legacyKey);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, FieldDeviceHud::use);
     }
 
@@ -47,6 +53,7 @@ final class FieldDeviceHud {
     private static void track(Minecraft minecraft) {
         if (owner != minecraft.f_91074_) {
             owner = minecraft.f_91074_;
+            pendingLegacySlots = 0;
             wait = 0;
             stored = 0;
         }
@@ -56,12 +63,64 @@ final class FieldDeviceHud {
         if (event.phase != Phase.START) return;
         Minecraft mc = Minecraft.m_91087_();
         track(mc);
+        if (active(mc)) {
+            for (int i = 0; i < 2; i++) {
+                if ((pendingLegacySlots & (1 << i)) != 0) drainLegacySlot(mc, GLFW.GLFW_KEY_1 + i);
+            }
+        }
+        pendingLegacySlots = 0;
         FieldActions.tick(mc);
         if (!active(mc)) {
             wait = 0;
         } else if (wait-- <= 0) {
             Net.toServer("fieldDevices", "sync");
             wait = 100;
+        }
+    }
+
+    /** Preserve the original Alt+1/2 device gesture without stealing a user's Alt binding.
+     * The old alias is available only while its device keeps the new [ / ] default. */
+    private static void legacyKey(Key event) {
+        Minecraft mc = Minecraft.m_91087_();
+        track(mc);
+        int code = event.getKey();
+        int modifiers = event.getModifiers() & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER);
+        if ((code != GLFW.GLFW_KEY_1 && code != GLFW.GLFW_KEY_2) || modifiers != GLFW.GLFW_MOD_ALT
+                || (event.getAction() != GLFW.GLFW_PRESS && event.getAction() != GLFW.GLFW_REPEAT)
+                || !active(mc) || !SurvivalControls.ready(mc) || mc.f_91074_.m_6117_()
+                || !mc.f_91074_.f_36095_.m_142621_().m_41619_()) return;
+        int kind = code - GLFW.GLFW_KEY_1 + 1;
+        KeyMapping device = kind == 1 ? FieldActions.PDA : FieldActions.RADIO;
+        int defaultCode = kind == 1 ? GLFW.GLFW_KEY_LEFT_BRACKET : GLFW.GLFW_KEY_RIGHT_BRACKET;
+        if (device.getKeyModifier() != KeyModifier.NONE || device.getKey().m_84873_() != defaultCode
+                || device.getKey().m_84868_() != InputConstants.Type.KEYSYM) return;
+        for (KeyMapping mapping : mc.f_91066_.f_92059_) {
+            if (mapping.getKeyModifier() == KeyModifier.ALT && mapping.getKey().m_84868_() == InputConstants.Type.KEYSYM
+                    && mapping.getKey().m_84873_() == code) return;
+        }
+        // Forge's event arrives in the keyboard callback; drain again at START for mappings queued afterward.
+        pendingLegacySlots |= 1 << (kind - 1);
+        drainLegacySlot(mc, code);
+        if (event.getAction() == GLFW.GLFW_PRESS) {
+            Net.toServer("fieldDevices", Integer.toString(kind));
+            wait = 100;
+        }
+    }
+
+    private static boolean vanillaHotbar(Minecraft mc, KeyMapping mapping) {
+        for (KeyMapping key : mc.f_91066_.f_92056_) if (key == mapping) return true;
+        return false;
+    }
+
+    private static void drainLegacySlot(Minecraft mc, int code) {
+        for (KeyMapping mapping : mc.f_91066_.f_92059_) {
+            if (mapping.getKeyModifier() != KeyModifier.NONE || mapping.getKey().m_84868_() != InputConstants.Type.KEYSYM
+                    || mapping.getKey().m_84873_() != code) continue;
+            String name = mapping.m_90860_();
+            if (name.startsWith("key.shootermode.weapon_") || name.startsWith("key.shootermode.pocket_")
+                    || vanillaHotbar(mc, mapping)) {
+                while (mapping.m_90859_()) { }
+            }
         }
     }
 

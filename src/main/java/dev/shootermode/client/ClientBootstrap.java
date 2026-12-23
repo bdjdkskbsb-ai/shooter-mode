@@ -42,6 +42,7 @@ public final class ClientBootstrap {
         FieldMovementKeys.register();
         SurvivalControls.register();
         FieldDeviceHud.register();
+        PocketRadial.register();
         iEventBus.addListener(ClientBootstrap::onKeys);
         iEventBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent fMLClientSetupEvent) -> fMLClientSetupEvent.enqueueWork(() -> MenuScreens.m_96206_(GridPackMenu.TYPE.get(), GridPackScreen::new)));
         iEventBus.addListener(ClientBootstrap::onOverlays);
@@ -54,6 +55,7 @@ public final class ClientBootstrap {
     private static void onKeys(RegisterKeyMappingsEvent registerKeyMappingsEvent) {
         FieldMovementKeys.keys(registerKeyMappingsEvent);
         FieldActions.register(registerKeyMappingsEvent);
+        PocketRadial.keys(registerKeyMappingsEvent);
         registerKeyMappingsEvent.register(OPEN_ADMIN);
         registerKeyMappingsEvent.register(OPEN_MAP);
         registerKeyMappingsEvent.register(FIELD_UI_TOGGLE);

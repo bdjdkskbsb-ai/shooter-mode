@@ -67,7 +67,7 @@ final class MantleClient {
             first = tick;
             released = false;
             Net.toServer("fieldMotion", "jump");
-        } else if (tick - first <= 9) {
+        } else if (tick - first <= 24) {
             if (!down && !released) {
                 released = true;
                 Net.toServer("fieldMotion", "release");

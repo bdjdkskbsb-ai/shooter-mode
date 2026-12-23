@@ -42,6 +42,7 @@ final class ControlGuide {
             {"Взять / убрать КПК", FieldActions.label(0)},
             {"Взять / убрать рацию", FieldActions.label(1)},
             {"Поменять руки", label(options.f_92093_)},
+            {"Колесо карманов · удерживать", label(PocketRadial.KEY)},
             {"Карман 1", FieldActions.label(2)},
             {"Карман 2", FieldActions.label(3)},
             {"Карман 3", FieldActions.label(4)},
