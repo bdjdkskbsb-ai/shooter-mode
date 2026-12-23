@@ -3,8 +3,11 @@ package dev.shootermode.survival.npc;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.shootermode.survival.FieldIncome;
+import dev.shootermode.survival.PeacefulRewardPlan;
 import dev.shootermode.survival.SurvivalEvents;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.commands.Commands;
@@ -50,24 +53,12 @@ public final class SurvivorErrands {
         String string1 = string.isEmpty() ? variant(survivorNpc.faction(), false, false) : string;
 
         return switch (string1) {
-            case "patrol" -> {
-                Item item1 = Items.f_42406_;
-                ErrandSupply.Reward reward2 = ErrandSupply.patrol();
-                yield new SurvivorErrands.Request(item1, 3, "3 хлеба для группы", reward2.item(), reward2.count(), reward2.text());
-            }
-            case "coal" -> new SurvivorErrands.Request(Items.f_42413_, 4, "4 угля для лагеря", Items.f_42000_, 12, "12 факелов");
-            case "camp" -> {
-                Item item = Items.f_42413_;
-                ErrandSupply.Reward reward1 = ErrandSupply.camp();
-                yield new SurvivorErrands.Request(item, 3, "3 угля для стоянки группы", reward1.item(), reward1.count(), reward1.text());
-            }
-            case "leather" -> {
-                Item item2 = Items.f_42454_;
-                ErrandSupply.Reward reward = ErrandSupply.leather();
-                yield new SurvivorErrands.Request(item2, 2, "2 кожи для починки снаряжения", reward.item(), reward.count(), reward.text());
-            }
-            case "night" -> new SurvivorErrands.Request(Items.f_42620_, 5, "5 картофелин к ночному ужину", Items.f_42406_, 3, "3 хлеба");
-            default -> new SurvivorErrands.Request(Items.f_42405_, 6, "6 пшеницы для запасов", Items.f_42406_, 3, "3 хлеба");
+            case "patrol" -> new Request(Items.f_42406_, 3, "3 хлеба для группы", ErrandSupply.patrol());
+            case "coal" -> new Request(Items.f_42413_, 4, "4 угля для лагеря", ErrandSupply.coal());
+            case "camp" -> new Request(Items.f_42413_, 3, "3 угля для стоянки группы", ErrandSupply.camp());
+            case "leather" -> new Request(Items.f_42454_, 2, "2 кожи для починки снаряжения", ErrandSupply.leather());
+            case "night" -> new Request(Items.f_42620_, 5, "5 картофелин к ночному ужину", ErrandSupply.night());
+            default -> new Request(Items.f_42405_, 6, "6 пшеницы для запасов", ErrandSupply.wheat());
         };
     }
 
@@ -153,7 +144,7 @@ public final class SurvivorErrands {
                 }
 
                 SurvivorErrands.Request request = request(survivorNpc, compoundTag.m_128461_(bl ? "requestKind" : "offerKind"));
-                String string1 = request.summary() + "\nНаграда: " + FieldIncome.offer(request.rewardText(), serverPlayer) + ".";
+                String string1 = request.summary() + "\nНаграда: " + (request.reward().available() ? FieldIncome.offer(request.reward().text(), serverPlayer) : request.reward().text()) + ".";
                 if (canDeliver(compoundTag, uUID, l)) {
                     long m = (compoundTag.m_128454_("due") - l + 19L) / 20L;
                     SurvivorDialogue.show(
@@ -335,32 +326,73 @@ public final class SurvivorErrands {
                     consumer.accept("Пока не хватает припасов: " + request.summary() + ".");
                     return 0;
                 } else {
-                    int k = request.count();
-
-                    for (ItemStack itemStack1 : serverPlayer.m_150109_().f_35974_) {
-                        if (k == 0) {
-                            break;
-                        }
-
-                        if (itemStack1.m_150930_(request.item())) {
-                            int j = Math.min(k, itemStack1.m_41613_());
-                            ItemStack delivered = itemStack1.m_41620_(j);
-                            survivorNpc.agenda().pack.accept(delivered, j);
-                            k -= j;
+                    if (!request.reward().available()) {
+                        consumer.accept("Награда временно недоступна. Припасы остаются у тебя.");
+                        return 0;
+                    }
+                    if (!PeacefulRewardPlan.allowed(serverPlayer)) {
+                        consumer.accept("Сдать поручение сейчас нельзя. Припасы остаются у тебя.");
+                        return 0;
+                    }
+                    PeacefulRewardPlan plan = PeacefulRewardPlan.prepare(serverPlayer, request.item(), request.count(), request.reward().items());
+                    if (plan == null) {
+                        consumer.accept("Недостаточно места для награды или припасы изменились. Поручение можно сдать позже.");
+                        return 0;
+                    }
+                    SurvivorAgenda agenda = survivorNpc.agenda();
+                    CompoundTag satchelBefore = agenda.pack.save();
+                    SurvivorSatchel simulated = new SurvivorSatchel();
+                    simulated.read(satchelBefore);
+                    if (!simulated.save().equals(satchelBefore)) {
+                        consumer.accept("Припасы НПС изменились. Поручение можно сдать позже.");
+                        return 0;
+                    }
+                    Map<CompoundTag, Integer> expectedSatchel = satchelContents(satchelBefore);
+                    for (ItemStack delivered : plan.submitted()) {
+                        countStack(expectedSatchel, delivered);
+                        int count = delivered.m_41613_();
+                        if (simulated.accept(delivered, count) != count || !delivered.m_41619_()) {
+                            consumer.accept("У НПС нет места для всех припасов. Поручение можно сдать позже.");
+                            return 0;
                         }
                     }
-
-                    survivorNpc.agenda().deliveries++;
-                    survivorNpc.agenda().reward(2);
-                    serverPlayer.m_150109_().m_6596_();
-                    cancel(compoundTag);
-                    compoundTag.m_128356_("cooldown", l + 24000L);
-                    ItemStack itemStack2 = new ItemStack(request.reward(), request.rewardCount());
-                    if (!serverPlayer.m_150109_().m_36054_(itemStack2) && !itemStack2.m_41619_()) {
-                        serverPlayer.m_36176_(itemStack2, false);
+                    CompoundTag satchelAfter = simulated.save();
+                    if (!expectedSatchel.equals(satchelContents(satchelAfter))) {
+                        consumer.accept("Не удалось сохранить точное содержимое припасов НПС. Попробуй позже.");
+                        return 0;
                     }
-
-                    consumer.accept(FieldIncome.complete(survivorNpc.faction().label() + ": Спасибо. Вот твоя награда.", serverPlayer));
+                    CompoundTag taskBefore = compoundTag.m_6426_();
+                    int deliveriesBefore = agenda.deliveries;
+                    int experienceBefore = agenda.experience;
+                    boolean paid = plan.commit(() -> {
+                        if (!compoundTag.equals(taskBefore) || !canDeliver(compoundTag, uUID, serverPlayer.m_9236_().m_46467_())
+                            || !agenda.pack.save().equals(satchelBefore) || !eligible(serverPlayer, survivorNpc)) return false;
+                        boolean committed = false;
+                        try {
+                            agenda.pack.read(satchelAfter);
+                            if (!agenda.pack.save().equals(satchelAfter)) return false;
+                            agenda.deliveries++;
+                            agenda.reward(2);
+                            cancel(compoundTag);
+                            compoundTag.m_128356_("cooldown", l + COOLDOWN);
+                            committed = true;
+                            return true;
+                        } finally {
+                            if (!committed) {
+                                agenda.pack.read(satchelBefore);
+                                agenda.deliveries = deliveriesBefore;
+                                agenda.experience = experienceBefore;
+                                CompoundTag persisted = serverPlayer.getPersistentData().m_128469_("PlayerPersisted");
+                                persisted.m_128365_(KEY, taskBefore);
+                                serverPlayer.getPersistentData().m_128365_("PlayerPersisted", persisted);
+                            }
+                        }
+                    });
+                    if (!paid) {
+                        consumer.accept("Не удалось сдать поручение. Припасы остаются у тебя, попробуй снова.");
+                        return 0;
+                    }
+                    consumer.accept(survivorNpc.faction().label() + ": Спасибо. Вот твоя награда: " + FieldIncome.offer(request.reward().text(), serverPlayer) + ".");
                     return 1;
                 }
             }
@@ -370,10 +402,25 @@ public final class SurvivorErrands {
         }
     }
 
+    private static Map<CompoundTag, Integer> satchelContents(CompoundTag saved) {
+        Map<CompoundTag, Integer> contents = new HashMap<>();
+        for (int i = 0; i < SurvivorSatchel.SLOTS; i++) {
+            if (saved.m_128425_("s" + i, 10)) countStack(contents, ItemStack.m_41712_(saved.m_128469_("s" + i)));
+        }
+        return contents;
+    }
+
+    private static void countStack(Map<CompoundTag, Integer> contents, ItemStack stack) {
+        if (!stack.m_41619_()) {
+            CompoundTag identity = stack.m_255036_(1).m_41739_(new CompoundTag());
+            contents.merge(identity, stack.m_41613_(), Integer::sum);
+        }
+    }
+
     private static void say(ServerPlayer serverPlayer, String string) {
         serverPlayer.m_213846_(Component.m_237113_(string));
     }
 
-    private record Request(Item item, int count, String summary, Item reward, int rewardCount, String rewardText) {
+    private record Request(Item item, int count, String summary, ErrandSupply.Reward reward) {
     }
 }

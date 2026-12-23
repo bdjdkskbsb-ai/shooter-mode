@@ -210,8 +210,15 @@ public final class CampRecovery extends SavedData {
 
     boolean complete(int i, UUID uUID, long l) {
         if (i >= 0 && i < this.leads.size() && this.leads.get(i).held(uUID, l) && this.leads.get(i).inspected()) {
-            this.replace(i, this.leads.get(i).finish());
-            return true;
+            CampRecovery.Lead before = this.leads.get(i);
+            try {
+                this.replace(i, before.finish());
+                return true;
+            } catch (RuntimeException ex) {
+                this.leads.set(i, before);
+                this.m_77762_();
+                return false;
+            }
         } else {
             return false;
         }
@@ -238,7 +245,7 @@ public final class CampRecovery extends SavedData {
                             survivorNpc,
                             "recovery",
                             "Ты осмотрел наш старый лагерь?",
-                            CampReward.reminder(),
+                            CampReward.reminder(serverPlayer),
                             new SurvivorDialogue.Choice("report", "Рассказать об осмотре"),
                             choice1,
                             choice
@@ -252,7 +259,7 @@ public final class CampRecovery extends SavedData {
                         survivorNpc,
                         "recovery",
                         "Во время волны мы ушли из укрытия.",
-                        CampReward.invitation(),
+                        CampReward.invitation(serverPlayer),
                         new SurvivorDialogue.Choice("accept", "Взяться за осмотр"),
                         choice
                     );
@@ -283,18 +290,18 @@ public final class CampRecovery extends SavedData {
                         } else if (string.equals("report")
                             && lead.held(serverPlayer.m_20148_(), l)
                             && lead.inspected()
-                            && CampReward.free(serverPlayer.m_150109_()) < 0) {
+                            && !CampReward.canPay(serverPlayer)) {
                             OFFERED.put(serverPlayer, offered);
                             SurvivorDialogue.show(
                                 serverPlayer,
                                 survivorNpc,
                                 "recovery",
-                                "Освободи место для награды. Отчёт можно сдать позже.",
+                                CampReward.available() ? "Освободи место для награды. Отчёт можно сдать позже." : "Награда временно недоступна. Отчёт можно сдать позже.",
                                 "",
                                 new SurvivorDialogue.Choice("report", "Забрать награду")
                             );
                         } else if (string.equals("report") && CampReward.pay(campRecovery, i, serverPlayer.m_20148_(), l, serverPlayer)) {
-                            SurvivorDialogue.show(serverPlayer, survivorNpc, "recovery", CampReward.thanks(), "");
+                            SurvivorDialogue.show(serverPlayer, survivorNpc, "recovery", CampReward.thanks(serverPlayer), "");
                         } else {
                             SurvivorDialogue.show(serverPlayer, survivorNpc, "recovery", "Это поручение сейчас недоступно.", "");
                         }
