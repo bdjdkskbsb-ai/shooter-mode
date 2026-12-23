@@ -28,6 +28,12 @@ public final class FieldCraftPolicy {
 
     public static boolean rejectClick(AbstractContainerMenu menu, int slot, ClickType type, Player player) {
         if (!active(player) || !crafting(menu)) return false;
+        // A native workbench may still be open when another player starts Survival.
+        // Its shift-click from player storage tries to fill inputs 1..9 before moving
+        // between storage sections, so blocking only direct input clicks is insufficient.
+        if (menu.getClass() == CraftingMenu.class && type == ClickType.QUICK_MOVE
+            && slot >= 10 && slot < menu.f_38839_.size()
+            && menu.m_38853_(slot).f_40218_ == player.m_150109_()) return true;
         int last = menu instanceof InventoryMenu ? 4 : 9;
         if (slot < 0 || slot > last) return false;
         // A pre-existing input can still be recovered without creating a result or putting more in.
