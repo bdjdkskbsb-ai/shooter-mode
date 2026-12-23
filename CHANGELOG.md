@@ -1,3 +1,15 @@
+# 0.2.1-survival-alpha.80
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.80) · [PR №6](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/6).
+
+- Добавлены сохраняемые потребности и мирные занятия NPC: исследование, ресурсы, отдых, взаимодействие с группой.
+- Аирдроп с самолётом, парашютом и одним контейнером; первое открытие завершает событие, снимает сигнал и доступ NPC, не меняя лут. Пока пять стопок базовых игровых предметов.
+- Сохранены исправления Alpha79. 248/248 проверок точной сборки на Forge, включая 171 регрессионную, два клиента, переподключение, сохранения и миграцию NPC. Полный пользовательский модпак не проверен.
+
+`shootermode-0.2.1-survival-alpha.80.jar` · 3 114 353 байта
+
+SHA-256 `80d643797780ea253c66a57565660a244d55dfc0142082e4a332ad83c25588ea`
+
 # 0.2.1-survival-alpha.79
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.79) · [PR №5](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/5).
