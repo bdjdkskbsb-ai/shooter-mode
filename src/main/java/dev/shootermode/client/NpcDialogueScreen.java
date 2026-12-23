@@ -102,13 +102,13 @@ final class NpcDialogueScreen extends Screen {
         for (int m = 0; m < this.choices.size(); m++) {
             NpcDialogueScreen.Choice choice = this.choices.get(m);
             String string = m + 1 + "  " + choice.label();
-            Button button = this.m_142416_(TerminalUi.button(this.boxX + 8, l + m * 19, this.speechW - 16, 17, string, false, false, () -> this.choose(choice)));
+            Button button = this.m_142416_(MenuInk.button(this.boxX + 8, l + m * 19, this.speechW - 16, 17, string, false, false, () -> this.choose(choice)));
             button.m_257544_(Tooltip.m_257550_(Component.m_237113_(choice.label())));
             button.f_93623_ = !this.waiting;
             this.actions.add(button);
         }
 
-        this.m_142416_(TerminalUi.button(this.boxX + 8, l + this.choices.size() * 19, this.speechW - 16, 17, "Esc   До встречи", false, false, this::m_7379_));
+        this.m_142416_(MenuInk.button(this.boxX + 8, l + this.choices.size() * 19, this.speechW - 16, 17, "Esc   До встречи", false, false, this::m_7379_));
     }
 
     private List<FormattedCharSequence> wrapped(String string, int i) {
@@ -176,23 +176,23 @@ final class NpcDialogueScreen extends Screen {
 
     @Override
     public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
-        TerminalUi.panel(guiGraphics, this.boxX, this.boxY, this.speechW, this.boxH, -15196389, -11050922);
-        guiGraphics.m_280509_(this.boxX + 1, this.boxY + 1, this.boxX + 3, this.boxY + this.boxH - 1, -614066);
-        TerminalUi.label(guiGraphics, this.f_96547_, this.speaker + "  /  " + this.faction, this.boxX + 12, this.boxY + 8, this.speechW - 22, -614066);
-        guiGraphics.m_280656_(this.boxX + 12, this.boxX + this.speechW - 13, this.boxY + 22, -11050922);
+        MenuInk.panel(guiGraphics, this.boxX, this.boxY, this.speechW, this.boxH, MenuInk.PANEL, MenuInk.LINE);
+        MenuInk.rect(guiGraphics,this.boxX+2,this.boxY+5,1,this.boxH-10,MenuInk.PAPER);
+        MenuInk.label(guiGraphics, this.f_96547_, this.speaker + "  /  " + this.faction, this.boxX + 12, this.boxY + 8, this.speechW - 22, MenuInk.PAPER);
+        guiGraphics.m_280656_(this.boxX + 12, this.boxX + this.speechW - 13, this.boxY + 22, MenuInk.LINE);
         int k = this.boxY + 28;
         int l = this.boxY + this.boxH - (this.choices.size() + 1) * 19 - 9;
         List list = this.wrapped(this.line, this.speechW - 26);
 
         for (int m = this.lineOffset; m < list.size() && m < this.lineOffset + 4 && k + 8 <= l; k += 10) {
-            guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(m), this.boxX + 12, k, -987416, false);
+            guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(m), this.boxX + 12, k, MenuInk.PAPER, false);
             m++;
         }
 
         if (this.noteW > 0) {
-            TerminalUi.panel(guiGraphics, this.noteX, this.boxY, this.noteW, this.boxH, -15196389, -11050922);
-            TerminalUi.label(guiGraphics, this.f_96547_, "ПОРУЧЕНИЕ", this.noteX + 10, this.boxY + 8, this.noteW - 20, -614066);
-            guiGraphics.m_280656_(this.noteX + 9, this.noteX + this.noteW - 9, this.boxY + 22, -11050922);
+            MenuInk.panel(guiGraphics, this.noteX, this.boxY, this.noteW, this.boxH, MenuInk.PANEL, MenuInk.LINE);
+            MenuInk.label(guiGraphics, this.f_96547_, "ПОРУЧЕНИЕ", this.noteX + 10, this.boxY + 8, this.noteW - 20, MenuInk.PAPER);
+            guiGraphics.m_280656_(this.noteX + 9, this.noteX + this.noteW - 9, this.boxY + 22, MenuInk.LINE);
             int n = this.boxY + 29;
 
             for (FormattedCharSequence formattedCharSequence : this.wrapped(this.detail, this.noteW - 20)) {
@@ -200,7 +200,7 @@ final class NpcDialogueScreen extends Screen {
                     break;
                 }
 
-                guiGraphics.m_280649_(this.f_96547_, formattedCharSequence, this.noteX + 10, n, -987416, false);
+                guiGraphics.m_280649_(this.f_96547_, formattedCharSequence, this.noteX + 10, n, MenuInk.PAPER, false);
                 n += 10;
             }
         } else if (!this.detail.isBlank()) {
@@ -209,7 +209,7 @@ final class NpcDialogueScreen extends Screen {
                     break;
                 }
 
-                guiGraphics.m_280649_(this.f_96547_, formattedCharSequence1, this.boxX + 12, k, -4274505, false);
+                guiGraphics.m_280649_(this.f_96547_, formattedCharSequence1, this.boxX + 12, k, MenuInk.QUIET, false);
                 k += 10;
             }
         }
