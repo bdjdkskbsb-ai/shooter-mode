@@ -68,8 +68,8 @@ final class PdaChatPanel {
         EditBox editBox = new EditBox(this.screen.pdaFont(), this.screen.viewX, i, l, 18, tr("chat_message"));
         editBox.m_94199_(160);
         editBox.m_257771_(tr("chat_message"));
-        editBox.m_94202_(-987418);
-        editBox.m_94205_(-3421503);
+        editBox.m_94202_(DeviceSkin.INK);
+        editBox.m_94205_(DeviceSkin.MUTED);
         editBox.m_94144_(this.draft);
         editBox.m_94186_(this.pending < 0);
         editBox.m_94151_(string -> {
@@ -300,7 +300,7 @@ final class PdaChatPanel {
         }
 
         DeviceSkin.topRail(guiGraphics, i + 3, j + 3, k - 6, false);
-        guiGraphics.m_280056_(font, font.m_92834_(tr("chat_title").getString(), k - 18), i + 8, j + 7, -799875, false);
+        guiGraphics.m_280056_(font, font.m_92834_(tr("chat_title").getString(), k - 18), i + 8, j + 7, DeviceSkin.AMBER, false);
         String string = !bl
             ? "disabled"
             : (this.pending >= 0 ? "sending" : (!this.problem.isEmpty() ? this.problem : (!this.ready ? "loading" : (this.drawn.isEmpty() ? "empty" : ""))));
@@ -311,7 +311,7 @@ final class PdaChatPanel {
 
             try {
                 if (!string.isEmpty()) {
-                    guiGraphics.m_280554_(font, tr("chat_" + string), i + 7, m, Math.max(1, k - 14), -3421503);
+                    guiGraphics.m_280554_(font, tr("chat_" + string), i + 7, m, Math.max(1, k - 14), DeviceSkin.MUTED);
                     m += 20;
                 }
 
@@ -331,7 +331,7 @@ final class PdaChatPanel {
 
                     if (this.lastScrollMax > 0) {
                         int t = m + (n - m - 4) * (this.lastScrollMax - this.offset) / this.lastScrollMax;
-                        guiGraphics.m_280509_(i + k - 4, t, i + k - 2, t + 4, -799875);
+                        guiGraphics.m_280509_(i + k - 4, t, i + k - 2, t + 4, DeviceSkin.AMBER);
                     }
 
                     return;
@@ -348,7 +348,7 @@ final class PdaChatPanel {
         for (PdaChatPanel.Line line : this.lines) {
             if (!Minecraft.m_91087_().m_91266_().m_100684_(line.sender())) {
                 for (FormattedCharSequence formattedCharSequence : font.m_92923_(Component.m_237113_(line.name() + ": " + line.text()), Math.max(1, i - 16))) {
-                    arrayList.add(new PdaChatPanel.Draw(formattedCharSequence, -987418));
+                    arrayList.add(new PdaChatPanel.Draw(formattedCharSequence, DeviceSkin.INK));
                 }
             }
         }
