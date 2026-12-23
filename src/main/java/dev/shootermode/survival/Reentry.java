@@ -189,6 +189,42 @@ public final class Reentry {
         }
     }
 
+    /** Internal completion only: the caller has spent the full voluntary-return
+     * wait and checked the same live server player/level. Preserve all inventory
+     * and economy keys; write only the standard persisted protected-prep record. */
+    static boolean beginVoluntaryPreparation(ServerPlayer player,ServerLevel level,long session) {
+        if(player==null || player.m_284548_()!=level || VoluntaryReturn.eligible(player)!=null
+                || SurvivalWorldData.get(level).session!=session) return false;
+        CompoundTag data=player.getPersistentData();
+        CompoundTag before=saved(player).m_6426_();
+        net.minecraft.nbt.Tag oldPending=data.m_128423_(PENDING);
+        if(oldPending!=null) oldPending=oldPending.m_6426_();
+        CompoundTag next=before.m_6426_();
+        CompoundTag entry=new CompoundTag();
+        double x=player.m_20185_(),z=player.m_20189_();
+        if(!Double.isFinite(x+z)) return false;
+        entry.m_128356_("Session",session);
+        entry.m_128347_("X",x);entry.m_128347_("Z",z);
+        next.m_128365_(STORE,entry);
+        boolean committed=false;
+        try {
+            data.m_128365_(ROOT,next);
+            data.m_128356_(PENDING,session);
+            if(!guarded(player) || !SurvivalLaunch.pending(player)|| !saved(player).equals(next)) return false;
+            anchors.remove(player);
+            committed=true;
+            return true;
+        } catch(RuntimeException failure) {
+            return false;
+        } finally {
+            if(!committed) {
+                data.m_128365_(ROOT,before);
+                if(oldPending==null) data.m_128473_(PENDING);
+                else data.m_128365_(PENDING,oldPending);
+            }
+        }
+    }
+
     static void resume(ServerPlayer serverPlayer) {
         if (guarded(serverPlayer) && serverPlayer.m_6084_()) {
             serverPlayer.getPersistentData().m_128356_("shootermode_survival_class_pending", state(serverPlayer).m_128454_("Session"));

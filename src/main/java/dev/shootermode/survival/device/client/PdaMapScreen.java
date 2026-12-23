@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.shootermode.client.MapCache;
+import dev.shootermode.client.FieldUiState;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.device.SurvivalDevices;
 import java.util.ArrayList;
@@ -46,6 +47,9 @@ final class PdaMapScreen extends Screen {
     private Button rename;
     private Button center;
     private Button newMarker;
+    private Button returnAction;
+    private Component returnNotice;
+    private int returnNoticeUntil;
     Button commPrev;
     Button commNext;
     Button commReplay;
@@ -185,6 +189,14 @@ final class PdaMapScreen extends Screen {
             )
         );
         this.playerChat.m_257544_(Tooltip.m_257550_(tr("chat_intercepts_hint")));
+        int returnWidth=Math.min(94,this.w/3);
+        this.returnAction=this.m_142416_(DeviceSkin.key(
+            PdaReturnScreen.tr(returnWidth<74?"action_short":"action"),
+            button -> {
+                if(this.f_96541_!=null && this.f_96541_.f_91080_==this && FieldUiState.voluntaryReturnAvailable(this.f_96541_))
+                    this.f_96541_.m_91152_(new PdaReturnScreen(this));
+            },this.x+this.w-returnWidth-12,this.y+9,returnWidth,13));
+        this.returnAction.m_257544_(Tooltip.m_257550_(PdaReturnScreen.tr("action")));
         this.label.m_94151_(string -> this.refreshControls());
         this.pdaChat.setup();
         this.refreshControls();
@@ -257,7 +269,20 @@ final class PdaMapScreen extends Screen {
         this.commReplay.f_93623_ = bl2 && radiogram != null && !radiogram.clip().isEmpty();
         this.newMarker.f_93624_ = this.tab == PdaMapScreen.Tab.MAP;
         this.newMarker.f_93623_ = this.targetX != null;
+        if(this.returnAction!=null){
+            boolean eligible=this.f_96541_!=null && FieldUiState.voluntaryReturnAvailable(this.f_96541_);
+            this.returnAction.f_93624_=eligible;
+            this.returnAction.f_93623_=eligible;
+            if(this.returnNotice!=null && this.ticks<returnNoticeUntil)
+                this.returnAction.m_257544_(Tooltip.m_257550_(this.returnNotice));
+            else this.returnAction.m_257544_(Tooltip.m_257550_(PdaReturnScreen.tr("action")));
+        }
         this.pdaChat.refresh();
+    }
+
+    void returnNotice(Component message) {
+        this.returnNotice=message;
+        this.returnNoticeUntil=this.ticks+120;
     }
 
     private boolean targetInRange() {
@@ -462,12 +487,19 @@ final class PdaMapScreen extends Screen {
         DeviceSkin.topRail(guiGraphics, this.x + 10, this.y + 8, this.w - 20, false);
         DeviceSkin.well(guiGraphics, this.x + 8, this.viewY - 1, this.side - 10, this.notesBottom() - this.viewY + 1, false);
         DeviceSkin.well(guiGraphics, this.viewX, this.viewY, this.viewW, this.viewH, false);
-        guiGraphics.m_280614_(this.f_96547_, this.f_96539_, this.x + 16, this.y + 12, -987418, false);
-        String string = tr(this.tab.name().toLowerCase(Locale.ROOT)).getString();
         int k = Math.min(94, this.w / 3);
-        guiGraphics.m_280509_(this.x + this.w - k - 12, this.y + 10, this.x + this.w - 12, this.y + 21, -12960714);
-        guiGraphics.m_280056_(this.f_96547_, this.f_96547_.m_92834_(string, k - 10), this.x + this.w - k - 7, this.y + 12, -799875, false);
-        if (!this.notice.isBlank()) {
+        boolean returningNotice=this.returnNotice!=null && this.ticks<this.returnNoticeUntil;
+        if(returningNotice){
+            this.line(guiGraphics,this.returnNotice.getString(),this.x+16,this.y+12,Math.max(1,this.w-k-34),ACCENT);
+        }else{
+            guiGraphics.m_280614_(this.f_96547_, this.f_96539_, this.x + 16, this.y + 12, -987418, false);
+        }
+        if(this.returnAction==null || !this.returnAction.f_93624_){
+            String string = tr(this.tab.name().toLowerCase(Locale.ROOT)).getString();
+            guiGraphics.m_280509_(this.x + this.w - k - 12, this.y + 10, this.x + this.w - 12, this.y + 21, -12960714);
+            guiGraphics.m_280056_(this.f_96547_, this.f_96547_.m_92834_(string, k - 10), this.x + this.w - k - 7, this.y + 12, -799875, false);
+        }
+        if (!returningNotice && !this.notice.isBlank()) {
             int l = this.x + 21 + this.f_96547_.m_92852_(this.f_96539_);
             this.line(guiGraphics, this.notice, l, this.y + 12, this.x + this.w - k - 18 - l, -799875);
         }
