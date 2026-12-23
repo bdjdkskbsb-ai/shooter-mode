@@ -18,12 +18,6 @@ import net.minecraftforge.common.MinecraftForge;
 final class FieldNotices {
     private static final long VIEW_NS = 4000000000L;
     private static final long WAIT_NS = 45000000000L;
-    private static final int PANEL = -350806760;
-    private static final int EDGE = -10984363;
-    private static final int PAPER = -987416;
-    private static final int AMBER = -614066;
-    private static final int GREEN = -5649260;
-    private static final int YELLOW = -12447;
     private static final ArrayDeque<FieldNotices.Notice> queue = new ArrayDeque<>(4);
     private static Object connection;
 
@@ -190,15 +184,11 @@ final class FieldNotices {
 
                             String string = notice.tone;
 
-                            int q = switch (string) {
-                                case "success" -> -5649260;
-                                case "warning" -> -12447;
-                                default -> -614066;
-                            };
+                            int q = HudInk.noticeTone(string);
                             int r = Math.max(100, Math.min(p, font.m_92895_(notice.text) + 20));
-                            TerminalUi.panel(guiGraphics, m, n, r, 22, -350806760, -10984363);
-                            guiGraphics.m_280509_(m + 3, n + 3, m + 5, n + 19, q);
-                            TerminalUi.label(guiGraphics, font, notice.text, m + 9, n + 7, r - 16, -987416);
+                            HudInk.card(guiGraphics,m,n,r,22);
+                            HudInk.accent(guiGraphics,m+3,n+4,14,q);
+                            TerminalUi.label(guiGraphics,font,notice.text,m+9,n+7,r-16,HudInk.PAPER);
                             n += 26;
                         }
                     }
