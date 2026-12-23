@@ -127,7 +127,7 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
     @Override
     public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
         this.atSlots(() -> {
-            FieldInk.dim(guiGraphics);
+            InventoryInk.dim(guiGraphics);
             super.m_88315_(guiGraphics, i, j, f);
             this.m_280072_(guiGraphics, i, j);
             if (this.projected) {
@@ -166,7 +166,7 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
     protected void m_7286_(GuiGraphics guiGraphics, float f, int r, int s) {
         int i = this.f_97735_;
         int j = this.f_97736_;
-        TerminalUi.panel(guiGraphics, i, j, this.f_97726_, this.f_97727_, -233497833, -10984878);
+        InventoryInk.panel(guiGraphics, i, j, this.f_97726_, this.f_97727_, -233497833, -10984878);
         if (!this.projected) {
             this.label(guiGraphics, this.title.getString(), 8, 6, 158, -987416);
             this.label(guiGraphics, "ИНВЕНТАРЬ ИГРОКА", 8, this.vanillaHeight() - 94, 158, -4274505);
@@ -178,13 +178,13 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
             }
         } else {
             LootLayout lootLayout = this.layout;
-            TerminalUi.panel(guiGraphics, i + 5, j + 4, lootLayout.width - 10, 15, -232773857, -10984878);
-            guiGraphics.m_280509_(i + 7, j + 6, i + 9, j + 17, -614066);
+            InventoryInk.panel(guiGraphics, i + 5, j + 4, lootLayout.width - 10, 15, -232773857, -10984878);
+            InventoryInk.fill(guiGraphics,i + 7, j + 6, i + 9, j + 17, -614066);
             this.label(guiGraphics, "ПОЛЕВОЙ ТЕРМИНАЛ / ОБЫСК", 13, 7, lootLayout.width - 20, -987416);
             byte b = 23;
             int k = lootLayout.height - 23 - (lootLayout.compact ? 3 : 12);
-            TerminalUi.panel(guiGraphics, i + 6, j + b, lootLayout.leftWidth, k, -232773857, -10984878);
-            TerminalUi.panel(guiGraphics, i + lootLayout.rightX, j + b, lootLayout.rightWidth, k, -232773857, -10984878);
+            InventoryInk.panel(guiGraphics, i + 6, j + b, lootLayout.leftWidth, k, -232773857, -10984878);
+            InventoryInk.panel(guiGraphics, i + lootLayout.rightX, j + b, lootLayout.rightWidth, k, -232773857, -10984878);
             this.label(guiGraphics, "ЭКИПИРОВКА / ОБЗОР", 12, 25, lootLayout.leftWidth - 12, -614066);
             this.label(guiGraphics, this.title.getString(), lootLayout.rightX + 6, 25, lootLayout.rightWidth - 12, -614066);
             this.drawWorn(guiGraphics, lootLayout);
@@ -198,7 +198,7 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
             } else {
                 for (int o = 0; o < lootLayout.zones.length; o++) {
                     LootLayout.Zone zone = lootLayout.zones[o];
-                    TerminalUi.panel(guiGraphics, i + zone.x(), j + zone.y(), zone.w(), zone.h(), -233497833, GROUP_EDGE[o]);
+                    InventoryInk.panel(guiGraphics, i + zone.x(), j + zone.y(), zone.w(), zone.h(), -233497833, GROUP_EDGE[o]);
                     this.label(guiGraphics, GROUP_LABEL[o], zone.x() + 4, zone.y() + 2, zone.w() - 8, -4274505);
                 }
 
@@ -227,8 +227,7 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
 
             for (int k = 0; k < WORN.length; k++) {
                 int l = i + k * 18;
-                guiGraphics.m_280509_(l - 1, j - 1, l + 17, j + 17, -10128797);
-                guiGraphics.m_280509_(l, j, l + 16, j + 16, -233497833);
+                InventoryInk.cell(guiGraphics,l-1,j-1,18,18,InventoryInk.LINE,InventoryInk.TILE);
                 ItemStack itemStack = localPlayer.m_6844_(WORN[k]);
                 if (!itemStack.m_41619_()) {
                     guiGraphics.m_280480_(itemStack, l, j);
@@ -255,14 +254,13 @@ final class FieldLootScreen extends AbstractContainerScreen<AbstractContainerMen
     }
 
     private void label(GuiGraphics guiGraphics, String string, int i, int j, int k, int l) {
-        TerminalUi.label(guiGraphics, this.f_96547_, string, this.f_97735_ + i, this.f_97736_ + j, k, l);
+        InventoryInk.label(guiGraphics, this.f_96547_, string, this.f_97735_ + i, this.f_97736_ + j, k, l);
     }
 
     private void cell(GuiGraphics guiGraphics, Slot slot, int i) {
         int j = this.f_97735_ + slot.f_40220_;
         int k = this.f_97736_ + slot.f_40221_;
-        guiGraphics.m_280509_(j - 1, k - 1, j + 17, k + 17, i);
-        guiGraphics.m_280509_(j, k, j + 16, k + 16, slot.m_6657_() ? -14406106 : -15327976);
+        InventoryInk.cell(guiGraphics,j-1,k-1,18,18,i,slot.m_6657_()?InventoryInk.FILLED:InventoryInk.TILE);
     }
 
     // This screen projects slots independently of the inherited container rectangle.

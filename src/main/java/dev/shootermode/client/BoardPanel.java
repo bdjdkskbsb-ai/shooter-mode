@@ -167,83 +167,83 @@ final class BoardPanel {
     }
 
     static void label(GuiGraphics guiGraphics, Font font, String string, int i, int j, int k, int l) {
-        FieldInk.text(guiGraphics,string,i,j+0.45f,k,l);
+        InventoryInk.text(guiGraphics,string,i,j+0.45f,k,l);
 }
 
     static void tile(GuiGraphics guiGraphics, int i, int j, int k, int l, int m, int n) {
-        FieldInk.panel(guiGraphics,i,j,k,l,n,m);
+        InventoryInk.cell(guiGraphics,i,j,k,l,m,n);
 }
 
     void left(GuiGraphics guiGraphics, Font font, int i, int j) {
-        FieldInk.column(guiGraphics,0,0,W/2-12,H,true);
-        FieldInk.column(guiGraphics,RIGHT,0,W-RIGHT,H,false);
-        FieldInk.icon(guiGraphics, FieldAtlas.MARK,9,4,13,FieldInk.GOLD);
-        FieldInk.head(guiGraphics,"СНАРЯЖЕНИЕ",26,7,86,FieldInk.PAPER);
-        FieldInk.right(guiGraphics,this.p.m_7755_().getString(),200,7,87,6.6f,FieldInk.OLIVE,false);
-        FieldInk.rect(guiGraphics,10,17,190,1,0x73536052);
-        FieldInk.panel(guiGraphics,33,22,65,72,0x9d0c130f,0xff3b4a40);
-        FieldInk.contours(guiGraphics,34,23,63,70,0x56657c60);
-        FieldInk.rect(guiGraphics,34,23,7,1,FieldInk.OLIVE);
-        FieldInk.rect(guiGraphics,90,92,7,1,FieldInk.OLIVE);
+        InventoryInk.column(guiGraphics,0,0,W/2-12,H,true);
+        InventoryInk.column(guiGraphics,RIGHT,0,W-RIGHT,H,false);
+        InventoryInk.icon(guiGraphics, FieldAtlas.MARK,9,4,13,InventoryInk.GOLD);
+        InventoryInk.head(guiGraphics,"СНАРЯЖЕНИЕ",26,7,86,InventoryInk.PAPER);
+        InventoryInk.right(guiGraphics,this.p.m_7755_().getString(),200,7,87,6.6f,InventoryInk.OLIVE,false);
+        InventoryInk.rect(guiGraphics,10,17,190,1,InventoryInk.LINE);
+        InventoryInk.panel(guiGraphics,33,22,65,72,InventoryInk.TILE,InventoryInk.LINE);
+        InventoryInk.contours(guiGraphics,34,23,63,70,0x56657c60);
+        InventoryInk.rect(guiGraphics,34,23,7,1,InventoryInk.OLIVE);
+        InventoryInk.rect(guiGraphics,90,92,7,1,InventoryInk.OLIVE);
         guiGraphics.m_280262_();
         InventoryScreen.m_274545_(guiGraphics,64,90,31,64-i,60-j,this.p);
-        FieldInk.type(guiGraphics,"РУКА",10,103,23,6,FieldInk.QUIET,true);
+        InventoryInk.type(guiGraphics,"РУКА",10,103,23,6,InventoryInk.QUIET,true);
         if (!ClientState.inMatch() && !packView) {
-            FieldInk.type(guiGraphics,"КПК",38,103,21,6,FieldInk.QUIET,true);
-            FieldInk.type(guiGraphics,"РАЦИЯ",63,103,36,6,FieldInk.QUIET,true);
+            InventoryInk.type(guiGraphics,"КПК",38,103,21,6,InventoryInk.QUIET,true);
+            InventoryInk.type(guiGraphics,"РАЦИЯ",63,103,36,6,InventoryInk.QUIET,true);
             for(int index=0;index<2;index++){
                 int x=35+index*27;
-                int color=this.state.active==index+1?FieldInk.GOLD:FieldInk.QUIET;
+                int color=this.state.active==index+1?InventoryInk.GOLD:InventoryInk.QUIET;
                 String primary=FieldActions.devicePrimary(index), secondary=FieldActions.deviceSecondary(index);
-                float cap=Math.min(5.3f,5.3f*25f/Math.max(1f,FieldInk.width(primary,5.3f,true)));
-                FieldInk.center(guiGraphics,primary,x+11,131.8f,26,cap,color,true);
+                float cap=Math.min(5.3f,5.3f*25f/Math.max(1f,InventoryInk.width(primary,5.3f,true)));
+                InventoryInk.center(guiGraphics,primary,x+11,131.8f,26,cap,color,true);
                 if(!secondary.isEmpty()){
-                    float secondaryCap=Math.min(4.5f,4.5f*25f/Math.max(1f,FieldInk.width(secondary,4.5f,false)));
-                    FieldInk.center(guiGraphics,secondary,x+11,137.2f,26,secondaryCap,color,false);
+                    float secondaryCap=Math.min(4.5f,4.5f*25f/Math.max(1f,InventoryInk.width(secondary,4.5f,false)));
+                    InventoryInk.center(guiGraphics,secondary,x+11,137.2f,26,secondaryCap,color,false);
                 }
             }
         } else if (packView) {
-            FieldInk.icon(guiGraphics,FieldAtlas.PACK,11,145,16,FieldInk.GOLD);
-            FieldInk.text(guiGraphics,"Рюкзак открыт",34,115,66,FieldInk.PAPER);
-            FieldInk.text(guiGraphics,"Обзор брони",34,126,66,FieldInk.QUIET);
+            InventoryInk.icon(guiGraphics,FieldAtlas.PACK,11,145,16,InventoryInk.GOLD);
+            InventoryInk.text(guiGraphics,"Рюкзак открыт",34,115,66,InventoryInk.PAPER);
+            InventoryInk.text(guiGraphics,"Обзор брони",34,126,66,InventoryInk.QUIET);
         } else {
-            FieldInk.text(guiGraphics,"Снаряжение",34,115,66,FieldInk.PAPER);
-            FieldInk.text(guiGraphics,"матча",34,126,66,FieldInk.QUIET);
+            InventoryInk.text(guiGraphics,"Снаряжение",34,115,66,InventoryInk.PAPER);
+            InventoryInk.text(guiGraphics,"матча",34,126,66,InventoryInk.QUIET);
         }
-        FieldInk.type(guiGraphics,"ПОДСУМОК",110,20,90,6.4f,FieldInk.OLIVE,true);
-        FieldInk.type(guiGraphics,"РАЗГРУЗКА",110,51,90,6.4f,FieldInk.OLIVE,true);
-        FieldInk.type(guiGraphics,"ГРУЗ",110,100,90,6.4f,FieldInk.OLIVE,true);
-        FieldInk.type(guiGraphics,"ОСНОВНОЕ",10,166,68,6.2f,FieldInk.OLIVE,true);
-        FieldInk.type(guiGraphics,"ВТОРОЕ",108,166,68,6.2f,FieldInk.OLIVE,true);
-        FieldInk.right(guiGraphics,PocketActions.label(0),100,166,30,6.2f,FieldInk.GOLD,true);
-        FieldInk.right(guiGraphics,PocketActions.label(1),198,166,30,6.2f,FieldInk.GOLD,true);
-        FieldInk.type(guiGraphics,"КАРМАНЫ",174,206,35,5.1f,FieldInk.OLIVE,true);
+        InventoryInk.type(guiGraphics,"ПОДСУМОК",110,20,90,6.4f,InventoryInk.OLIVE,true);
+        InventoryInk.type(guiGraphics,"РАЗГРУЗКА",110,51,90,6.4f,InventoryInk.OLIVE,true);
+        InventoryInk.type(guiGraphics,"ГРУЗ",110,100,90,6.4f,InventoryInk.OLIVE,true);
+        InventoryInk.type(guiGraphics,"ОСНОВНОЕ",10,166,68,6.2f,InventoryInk.OLIVE,true);
+        InventoryInk.type(guiGraphics,"ВТОРОЕ",108,166,68,6.2f,InventoryInk.OLIVE,true);
+        InventoryInk.right(guiGraphics,PocketActions.label(0),100,166,30,6.2f,InventoryInk.GOLD,true);
+        InventoryInk.right(guiGraphics,PocketActions.label(1),198,166,30,6.2f,InventoryInk.GOLD,true);
+        InventoryInk.type(guiGraphics,"КАРМАНЫ",174,206,35,5.1f,InventoryInk.OLIVE,true);
         if (ClientState.inMatch()) {
-            FieldInk.type(guiGraphics,"В РУКЕ",10,206,150,6.75f,FieldInk.PAPER,true);
-            FieldInk.panel(guiGraphics,10,218,162,72,0x840c120e,FieldInk.LINE);
+            InventoryInk.type(guiGraphics,"В РУКЕ",10,206,150,6.75f,InventoryInk.PAPER,true);
+            InventoryInk.panel(guiGraphics,10,218,162,72,0x840c120e,InventoryInk.LINE);
             ItemStack held = view.m_8020_(view.f_35977_);
             if (!held.m_41619_()) {
-                FieldItemPreview.draw(guiGraphics,font,held,14,221,154,51,false);
-                FieldInk.center(guiGraphics,held.m_41786_().getString(),91,277,151,6.75f,FieldInk.PAPER,false);
+                InventoryInk.draw(guiGraphics,font,held,14,221,154,51,false);
+                InventoryInk.center(guiGraphics,held.m_41786_().getString(),91,277,151,6.75f,InventoryInk.PAPER,false);
             }
             return;
         }
-        FieldInk.icon(guiGraphics,FieldAtlas.PACK,9,203,12,FieldInk.GOLD);
-        FieldInk.type(guiGraphics,"РЮКЗАК",24,206,55,6.75f,FieldInk.PAPER,true);
+        InventoryInk.icon(guiGraphics,FieldAtlas.PACK,9,203,12,InventoryInk.GOLD);
+        InventoryInk.type(guiGraphics,"РЮКЗАК",24,206,55,6.75f,InventoryInk.PAPER,true);
         long occupied=this.state.cells.keySet().stream().filter(BoardMenu::pack).count();
         String status=this.state.recovery?"Только извлечение":this.state.blocked?"Ошибка сетки":this.state.rev==0L?"Синхронизация":
             this.state.rows==0?"Не надет":occupied+" / "+this.state.rows*9;
-        FieldInk.right(guiGraphics,status,166,206,89,6.5f,this.state.blocked?FieldInk.ALERT:FieldInk.QUIET,false);
+        InventoryInk.right(guiGraphics,status,166,206,89,6.5f,this.state.blocked?InventoryInk.ALERT:InventoryInk.QUIET,false);
         if (this.state.rows==0) {
-            FieldInk.panel(guiGraphics,10,218,162,72,0x840c120e,FieldInk.LINE);
-            FieldInk.icon(guiGraphics,FieldAtlas.PACK,79,232,24,0x9eb6c99c);
+            InventoryInk.panel(guiGraphics,10,218,162,72,0x840c120e,InventoryInk.LINE);
+            InventoryInk.icon(guiGraphics,FieldAtlas.PACK,79,232,24,0x9eb6c99c);
             String tip=this.menu.personal()?(this.state.blocked?"Нажмите на рюкзак":"Перетащите рюкзак в ячейку"):"Рюкзак не надет";
-            FieldInk.center(guiGraphics,tip,91,264,151,6.75f,FieldInk.QUIET,false);
+            InventoryInk.center(guiGraphics,tip,91,264,151,6.75f,InventoryInk.QUIET,false);
         }
 }
 
     static void item(GuiGraphics guiGraphics, Font font, ItemStack itemStack, int i, int j, int k) {
-        FieldItemPreview.draw(guiGraphics, font, itemStack, i, j, k, k, false);
+        InventoryInk.draw(guiGraphics, font, itemStack, i, j, k, k, false);
     }
 
     static void highlight(GuiGraphics g, Box cell, ItemStack stack, boolean turn, boolean allowed) {
@@ -252,8 +252,8 @@ final class BoardPanel {
             w = cell.size * FieldGrid.width(stack, turn);
             h = cell.size * FieldGrid.height(stack, turn);
         }
-        FieldInk.rect(g,cell.x,cell.y,w,h,allowed ? 0x614d9948 : 0x709a3e34);
-        FieldInk.frame(g,cell.x,cell.y,w,h,allowed ? FieldInk.OLIVE : FieldInk.ALERT);
+        InventoryInk.rect(g,cell.x,cell.y,w,h,allowed ? InventoryInk.VALID_FILL : InventoryInk.ALERT_FILL);
+        InventoryInk.frame(g,cell.x,cell.y,w,h,allowed ? InventoryInk.VALID : InventoryInk.ALERT);
     }
 
     void draw(GuiGraphics guiGraphics, Font font, Box box, Box box1, boolean bl) {
@@ -263,16 +263,17 @@ final class BoardPanel {
     void draw(GuiGraphics guiGraphics, Font font, Box box, Box box1, boolean bl, boolean turn) {
         for (BoardPanel.Box box2 : this.cells) {
             boolean current=box2.raw>=0 && box2.raw==this.view.f_35977_;
-            int edge=current?FieldInk.GOLD:box2.editable?FieldInk.LINE:0xff394239;
-            int base=current?0xff3a3323:box2.editable?FieldInk.TILE:0xda1b231e;
+            int edge=current?InventoryInk.PAPER:box2.editable?InventoryInk.LINE:0xff303236;
+            int base=current?InventoryInk.SELECTED:!box2.editable?InventoryInk.LOCKED:
+                box2.stack.m_41619_()?InventoryInk.TILE:InventoryInk.FILLED;
             boolean mismatch=!FieldLoadout.accepts(box2.raw, box2.stack);
-            tile(guiGraphics,box2.x,box2.y,box2.tileW(),box2.tileH(),mismatch?FieldInk.ALERT:edge,base);
+            tile(guiGraphics,box2.x,box2.y,box2.tileW(),box2.tileH(),mismatch?InventoryInk.ALERT:edge,base);
             if (FieldLoadout.pocket(box2.raw)) {
-                FieldInk.center(guiGraphics,PocketActions.label(box2.raw),box2.x+8,box2.y+17,16,5.4f,FieldInk.GOLD,true);
+                InventoryInk.center(guiGraphics,PocketActions.label(box2.raw),box2.x+8,box2.y+17,16,5.4f,InventoryInk.GOLD,true);
             } else if (box2.raw==2) {
-                FieldInk.type(guiGraphics,PocketActions.label(2),box2.x+2,box2.y+3,12,5.4f,FieldInk.GOLD,true);
+                InventoryInk.type(guiGraphics,PocketActions.label(2),box2.x+2,box2.y+3,12,5.4f,InventoryInk.GOLD,true);
             }
-            if (current) FieldInk.rect(guiGraphics,box2.x+4,box2.y+box2.tileH()-2,box2.tileW()-8,2,FieldInk.GOLD);
+            if (current) InventoryInk.rect(guiGraphics,box2.x+4,box2.y+box2.tileH()-2,box2.tileW()-8,2,InventoryInk.GOLD);
             if (box2.stack.m_41619_() && box2.x<RIGHT) {
                 int glyph=switch (box2.raw) {
                     case 39 -> FieldAtlas.HELMET;
@@ -287,7 +288,7 @@ final class BoardPanel {
                         default -> -1;
                     };
                 };
-                if (glyph>=0) FieldInk.icon(guiGraphics,glyph,box2.x+2,box2.y+2,14,0xb88b9c8a);
+                if (glyph>=0) InventoryInk.icon(guiGraphics,glyph,box2.x+2,box2.y+2,14,0xb88b9c8a);
             }
         }
         guiGraphics.m_280262_();
@@ -297,17 +298,17 @@ final class BoardPanel {
                 int l = box3.tileW() * box3.width;
                 int j = box3.tileH() * box3.height;
                 if (box3.width > 1 || box3.height > 1) {
-                    tile(guiGraphics, box3.x, box3.y, l, j, -10194344, -14274013);
+                    tile(guiGraphics,box3.x,box3.y,l,j,AdminInk.STRONG,InventoryInk.FILLED);
                 }
 
                 int inset = box3.raw == 2 ? 13 : 0;
-                FieldItemPreview.draw(guiGraphics, font, box3.stack, box3.x + inset, box3.y, l - inset, j, box3.rotated);
+                InventoryInk.draw(guiGraphics, font, box3.stack, box3.x + inset, box3.y, l - inset, j, box3.rotated);
                 if (box3.compressed(this.menu)) {
                     // A packed Alpha77 save or an external pickup can already occupy the next cell.
-                    FieldInk.rect(guiGraphics, box3.x + l - 5, box3.y + 1, 4, 4, FieldInk.ALERT);
+                    InventoryInk.rect(guiGraphics, box3.x + l - 5, box3.y + 1, 4, 4, InventoryInk.ALERT);
                 }
                 if (box1 != null && box3.id == box1.id) {
-                    guiGraphics.m_280509_(box3.x, box3.y, box3.x + l, box3.y + j, -1725160424);
+                    InventoryInk.fill(guiGraphics,box3.x, box3.y, box3.x + l, box3.y + j, InventoryInk.SELECT_FILL);
                 }
             }
         }
@@ -319,8 +320,8 @@ final class BoardPanel {
                 if (!box.first) {
                     for (Box other : cells) if (other.first && other.id == box.id && box.id >= 0) { focus = other; break; }
                 }
-                FieldInk.frame(guiGraphics,focus.x,focus.y,focus.tileW()*focus.width,focus.tileH()*focus.height,
-                    focus.editable ? FieldInk.GOLD : FieldInk.SOFT);
+                InventoryInk.frame(guiGraphics,focus.x,focus.y,focus.tileW()*focus.width,focus.tileH()*focus.height,
+                    focus.editable ? InventoryInk.GOLD : InventoryInk.SOFT);
             }
         }
     }
@@ -352,6 +353,7 @@ final class BoardPanel {
         }
 
         void start(GuiGraphics guiGraphics) {
+            guiGraphics.m_280262_();
             PoseStack poseStack = guiGraphics.m_280168_();
             poseStack.m_85836_();
             poseStack.m_85837_(this.left, this.top, 0.0);
