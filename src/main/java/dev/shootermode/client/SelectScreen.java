@@ -249,10 +249,12 @@ public class SelectScreen extends Screen {
                     String string = jsonArray.get(j).getAsJsonObject().get("n").getAsString();
                     int l = jsonArray.get(j).getAsJsonObject().get("c").getAsInt();
                     String string1 = (this.selTeam == j ? "▶ " : "") + string + "  (" + l + ")";
-                    this.m_142416_(MatchUi.button(Component.m_237113_(string1), button -> {
-                        this.selTeam = k;
-                        this.m_232761_();
-                    }).bounds(i - 150 + j * 152, b, 148, 20).build());
+                    boolean selected=string1.startsWith("▶ ");
+                    this.m_142416_(MenuInk.button(i-150+j*152,b,148,20,selected?string1.substring(2):string1,
+                        selected,false,()->{
+                            this.selTeam=k;
+                            this.m_232761_();
+                        }));
                 }
 
                 b += 26;
@@ -284,11 +286,10 @@ public class SelectScreen extends Screen {
 
             if (!bl) {
                 this.m_142416_(
-                    MatchUi.button(Component.m_237113_(this.st.get("chosen").getAsBoolean() ? "Изменить выбор" : "Готов"), button -> this.sendChoose(false))
-                        .bounds(i - 50, m, 100, 22)
-                        .build()
+                    MenuInk.button(i-50,m,100,22,this.st.get("chosen").getAsBoolean()?"Изменить выбор":"Готов",
+                        false,true,()->this.sendChoose(false))
                 );
-                this.m_142416_(MatchUi.button(Component.m_237113_("Наблюдать"), button -> this.sendChoose(true)).bounds(i - 160, m, 100, 22).build());
+                this.m_142416_(MenuInk.button(i-160,m,100,22,"Наблюдать",false,false,()->this.sendChoose(true)));
             }
         }
     }
@@ -631,8 +632,8 @@ public class SelectScreen extends Screen {
         if (this.survival()) {
             this.renderSurvival(guiGraphics, i, j, f);
         } else {
-            FieldInk.dim(guiGraphics);
-            MatchUi.header(guiGraphics, this.f_96547_, this.f_96543_, this.f_96544_, this.st, this.respawn(), this.teamMode());
+            MenuInk.dim(guiGraphics);
+            this.lobbyHeader(guiGraphics);
             boolean bl = this.respawn();
             MatchUi.ignoreCentered(
                 guiGraphics,
@@ -653,7 +654,7 @@ public class SelectScreen extends Screen {
 
             this.tooltip = ItemStack.f_41583_;
             SelectScreen.ClassView classView = this.tileAt(i, j);
-            MatchUi.classFrame(guiGraphics, this.areaX - 4, this.tilesY - 3, this.areaW + 8, this.tilesH + 6, 1442840575);
+            MenuInk.panel(guiGraphics,this.areaX-4,this.tilesY-3,this.areaW+8,this.tilesH+6,MenuInk.PANEL,MenuInk.LINE);
 
             for (int l = 0; l < this.visible; l++) {
                 int m = this.offset + l;
@@ -668,15 +669,29 @@ public class SelectScreen extends Screen {
             this.drawDescription(guiGraphics, classView1, i, j);
             super.m_88315_(guiGraphics, i, j, f);
             if (!bl && this.teamMode() && this.selTeam < 0) {
-                selectionStatus(guiGraphics,"Сначала выберите команду",FieldInk.GOLD);
+                selectionStatus(guiGraphics,"Сначала выберите команду",MenuInk.PAPER);
             } else if (!bl && this.st.get("chosen").getAsBoolean()) {
-                selectionStatus(guiGraphics,"Выбор принят. Можно изменить до старта.",FieldInk.OLIVE);
+                selectionStatus(guiGraphics,"Выбор принят. Можно изменить до старта.",MenuInk.QUIET);
             }
 
             if (!this.tooltip.m_41619_()) {
                 guiGraphics.m_280153_(this.f_96547_, this.tooltip, i, j);
             }
         }
+    }
+
+    private void lobbyHeader(GuiGraphics g) {
+        int w=this.f_96543_, h=this.f_96544_;
+        MenuInk.panel(g,4,3,w-8,17,MenuInk.PANEL,MenuInk.LINE);
+        FieldInk.icon(g,FieldAtlas.MARK,8,5,13,MenuInk.PAPER);
+        int left=this.st.get("left").getAsInt();
+        String timer=left>0?(this.respawn()?"До выхода ":"До старта ")+left+" с":"";
+        int tw=timer.isEmpty()?0:this.f_96547_.m_92895_(timer)+8;
+        String title=this.respawn()?"Смена класса":this.teamMode()?"Команда и класс":"Выбор класса";
+        MenuInk.label(g,this.f_96547_,MatchUi.mode(this.st.get("mode").getAsString())+"  /  "+title,
+            26,8,w-37-tw,MenuInk.PAPER);
+        if(!timer.isEmpty())MenuInk.label(g,this.f_96547_,timer,w-tw-7,8,tw,MenuInk.PAPER);
+        if(h>=80)MenuInk.panel(g,4,h-46,w-8,43,MenuInk.PANEL,MenuInk.LINE);
     }
 
     private SelectScreen.ClassView find(String string) {
@@ -693,8 +708,8 @@ public class SelectScreen extends Screen {
         boolean bl1 = classView.id.equals(this.selClass);
         boolean bl2 = this.isFull(classView);
         int l = this.tilesY;
-        MatchUi.panelFill(guiGraphics, i, l, i + this.tileW, l + this.tilesH, bl1 ? -15323110 : (bl ? -14277082 : -15461356));
-        MatchUi.ignoreBorder(guiGraphics, i, l, this.tileW, this.tilesH, bl1 ? -11141291 : (bl ? -1 : -8947849));
+        MenuInk.panel(guiGraphics,i,l,this.tileW,this.tilesH,bl1?MenuInk.SELECTED:bl?AdminInk.HOVER:MenuInk.CONTROL,
+            bl1?MenuInk.PAPER:bl?MenuInk.STRONG:MenuInk.LINE);
         RemotePlayer remotePlayer = this.dummy(classView);
         if (remotePlayer != null) {
             int m = Math.max(18, Math.min(75, (int)((this.tilesH - 44) / 1.95)));
@@ -705,7 +720,7 @@ public class SelectScreen extends Screen {
         }
 
         String string = this.f_96547_.m_92834_(classView.name, this.tileW - 8);
-        centerText(guiGraphics, string, i + this.tileW / 2, l + this.tilesH - 25, bl1 ? -614066 : -1);
+        centerText(guiGraphics,string,i+this.tileW/2,l+this.tilesH-25,MenuInk.PAPER);
         String string1 = "";
         if (classView.limit > 0 && this.teamMode()) {
             string1 = (this.team() == 1 ? classView.t1 : classView.t0) + "/" + classView.limit;
@@ -716,7 +731,7 @@ public class SelectScreen extends Screen {
         }
 
         if (!string1.isEmpty()) {
-            centerText(guiGraphics, string1, i + this.tileW / 2, l + this.tilesH - 13, -4274505);
+            centerText(guiGraphics,string1,i+this.tileW/2,l+this.tilesH-13,MenuInk.QUIET);
         }
 
         if (bl2) {
@@ -729,10 +744,9 @@ public class SelectScreen extends Screen {
         int k = this.areaX;
         int l = this.descY;
         int m = this.areaW;
-        MatchUi.panelFill(guiGraphics, k, l, k + m, l + this.descH, -15592942);
-        MatchUi.ignoreBorder(guiGraphics, k, l, m, this.descH, -8947849);
+        MenuInk.panel(guiGraphics,k,l,m,this.descH,MenuInk.PANEL,MenuInk.LINE);
         if (classView == null) {
-            centerText(guiGraphics, "Наведите курсор на класс, чтобы увидеть его снаряжение", k + m / 2, l + this.descH / 2 - 4, -4274505);
+            centerText(guiGraphics, "Наведите курсор на класс, чтобы увидеть его снаряжение", k + m / 2, l + this.descH / 2 - 4, MenuInk.QUIET);
         } else {
             int n = l + 5;
             String string = classView.name + (classView.desc.isEmpty() ? "" : " — " + classView.desc);
@@ -796,7 +810,7 @@ public class SelectScreen extends Screen {
     private void selectionStatus(GuiGraphics g,String title,int color) {
         int y=this.f_96544_-43;
         int w=Math.min(this.f_96543_-8,(int)FieldInk.width(title,6.6f,true)+20);
-        FieldInk.rect(g,(this.f_96543_-w)/2,y,w,12,FieldInk.INK);
+        MenuInk.panel(g,(this.f_96543_-w)/2,y,w,12,MenuInk.PANEL,MenuInk.LINE);
         FieldInk.center(g,title,this.f_96543_/2f,y+2.1f,w-6,6.6f,color,true);
     }
 
@@ -817,9 +831,9 @@ public class SelectScreen extends Screen {
         public void m_87963_(GuiGraphics guiGraphics, int k, int l, float f) {
             int x=this.m_252754_(), y=this.m_252907_(), w=this.m_5711_(), h=this.m_93694_();
             boolean hot=this.f_93623_ && this.m_198029_();
-            FieldInk.panel(guiGraphics,x,y,w,h,hot?FieldInk.OVER:0xe7111814,hot?FieldInk.GOLD:FieldInk.LINE);
+            MenuInk.panel(guiGraphics,x,y,w,h,hot?AdminInk.HOVER:MenuInk.CONTROL,hot?MenuInk.STRONG:MenuInk.LINE);
             FieldInk.icon(guiGraphics,"←".equals(this.m_6035_().getString())?FieldAtlas.BACK:FieldAtlas.NEXT,
-                x+(w-15)/2f,y+(h-15)/2f,15,!this.f_93623_?FieldInk.SOFT:hot?FieldInk.GOLD:FieldInk.PAPER);
+                x+(w-15)/2f,y+(h-15)/2f,15,!this.f_93623_?AdminInk.SOFT:MenuInk.PAPER);
 }
     }
 
