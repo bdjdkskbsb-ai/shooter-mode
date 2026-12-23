@@ -23,14 +23,14 @@ import org.lwjgl.glfw.GLFW;
 public final class PocketRadial extends Screen {
     static final KeyMapping KEY = new KeyMapping("key.shootermode.radial_pockets", KeyConflictContext.IN_GAME,
         InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "key.categories.shootermode");
-    private static final int PANEL = 0xe5161a18;
-    private static final int OCCUPIED = 0xf02b322b;
-    private static final int EMPTY = 0xe11b201e;
-    private static final int EDGE = 0xff5d685f;
-    private static final int ACCENT = 0xffecb35a;
-    private static final int FOCUS = 0xf0675438;
-    private static final int TEXT = 0xfff0eee7;
-    private static final int MUTED = 0xff969b95;
+    private static final int PANEL = 0xe5161719;
+    private static final int OCCUPIED = 0xf02c2e31;
+    private static final int EMPTY = 0xe1191a1c;
+    private static final int EDGE = 0xff686c72;
+    private static final int ACCENT = 0xffeeeeef;
+    private static final int FOCUS = 0xf0505359;
+    private static final int TEXT = 0xffeeeeef;
+    private static final int MUTED = 0xffa4a7ac;
     private static final double STEP = 2 * Math.PI / FieldLoadout.POCKETS;
 
     private final LocalPlayer owner;

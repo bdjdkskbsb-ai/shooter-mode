@@ -417,14 +417,14 @@ final class SurvivalSetupScreen extends Screen {
             int alpha=this.curtain.opacity(elapsed);
             int mid=this.f_96543_/2, cy=this.f_96544_/2;
             int w=Math.min(210,this.f_96543_-26);
-            FieldInk.rect(guiGraphics,0,0,this.f_96543_,this.f_96544_,alpha<<24 | 0x101711);
-            FieldInk.contours(guiGraphics,0,cy-84,this.f_96543_,168,(alpha/4)<<24 | 0x899f7c);
+            FieldInk.rect(guiGraphics,0,0,this.f_96543_,this.f_96544_,alpha<<24 | 0x101113);
+            FieldInk.contours(guiGraphics,0,cy-84,this.f_96543_,168,(alpha/4)<<24 | 0x81858b);
             if (alpha>10 && w>110) {
-                int gold=alpha<<24 | 0xffbc60, white=alpha<<24 | 0xf1f2df;
+                int gold=alpha<<24 | 0xeeeeef, white=alpha<<24 | 0xeeeeef;
                 FieldInk.icon(guiGraphics,FieldAtlas.MARK,mid-16,cy-47,32,gold);
                 FieldInk.center(guiGraphics,"SHOOTER MODE",mid,cy-8,w,14,white,true);
                 FieldInk.center(guiGraphics,elapsed<3000?"Подготовка снаряжения":"Вход в мир",mid,cy+19,w,7.5f,white,false);
-                FieldInk.rect(guiGraphics,mid-w/2,cy+38,w,1,alpha<<24 | 0x455240);
+                FieldInk.rect(guiGraphics,mid-w/2,cy+38,w,1,alpha<<24 | 0x4b4d51);
                 int sweep=(int)((w-38)*(.5-.5*Math.cos(elapsed*.0029)));
                 FieldInk.rect(guiGraphics,mid-w/2+sweep,cy+38,38,1,gold);
             }
