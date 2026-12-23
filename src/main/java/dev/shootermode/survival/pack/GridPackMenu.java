@@ -156,6 +156,41 @@ public final class GridPackMenu extends AbstractContainerMenu {
         return session.withdraw(inventory, src, dst, BoardMenu.grid(dst) && turned);
     }
 
+    /** Local preview and authoritative op 3 share the normal slot and field-footprint rules. */
+    public boolean canMovePersonal(int src, int dst, boolean turned) {
+        if (src < 0 || src >= 36 || dst < 0 || dst >= 36 || !this.m_142621_().m_41619_()) return false;
+        Slot from = this.m_38853_(this.packedCells() + src);
+        Slot to = this.m_38853_(this.packedCells() + dst);
+        if (from.f_40218_ != this.inventory || to.f_40218_ != this.inventory
+                || from.m_150661_() != src || to.m_150661_() != dst
+                || !from.m_6659_() || !to.m_6659_() || !from.m_8010_(this.inventory.f_35978_)) return false;
+        ItemStack stack = from.m_7993_(), target = to.m_7993_();
+        if (stack.m_41619_() || !FieldLoadout.accepts(dst, stack) || !to.m_5857_(stack)) return false;
+
+        if (src == dst && (!BoardMenu.grid(dst) || FieldGrid.turned(stack) == turned
+                || FieldGrid.width(stack, false) == FieldGrid.height(stack, false))) return false;
+        if (src != dst && !target.m_41619_()) {
+            return stack.m_41741_() > 1 && ItemStack.m_150942_(stack, target)
+                && target.m_41613_() < to.m_5866_(stack);
+        }
+        return stack.m_41613_() <= to.m_5866_(stack)
+            && (!BoardMenu.grid(dst) || FieldGrid.fits(this.inventory, stack, dst, turned, src));
+    }
+
+    private boolean movePersonal(int src, int dst, boolean turned) {
+        if (!canMovePersonal(src, dst, turned)) return false;
+        Slot from = this.m_38853_(this.packedCells() + src);
+        Slot to = this.m_38853_(this.packedCells() + dst);
+        ItemStack stack = from.m_7993_(), target = to.m_7993_();
+        if (src != dst && !target.m_41619_()) {
+            int amount = Math.min(stack.m_41613_(), to.m_5866_(stack) - target.m_41613_());
+            return BoardTransfer.transfer(from, stack.m_255036_(stack.m_41613_() - amount),
+                to, target.m_255036_(target.m_41613_() + amount));
+        }
+        return BoardTransfer.transfer(from, ItemStack.f_41583_, to,
+            FieldGrid.copyTurn(stack, BoardMenu.grid(dst) && turned));
+    }
+
     private void refresh() {
         for (int i = 0; i < this.packedCells(); i++) {
             this.mirror.m_6836_(i, this.session.item(i));
@@ -206,7 +241,7 @@ public final class GridPackMenu extends AbstractContainerMenu {
             } else {
                 int i = integer(jsonObject, "id", 0, 100);
                 int j = integer(jsonObject, "rev", 0, 30000);
-                int k = integer(jsonObject, "op", 0, 2);
+                int k = integer(jsonObject, "op", 0, 3);
                 int l = integer(jsonObject, "src", 0, 35);
                 int m = integer(jsonObject, "dst", 0, 35);
                 int n = integer(jsonObject, "rot", 0, 1);
@@ -214,7 +249,9 @@ public final class GridPackMenu extends AbstractContainerMenu {
                     boolean bl = switch (k) {
                         case 0 -> m < this.packedCells() && this.session.deposit(this.inventory, l, m % 9, m / 9, n == 1);
                         case 1 -> this.take(l, m, n == 1);
-                        default -> m < this.packedCells() && this.session.move(l, m % 9, m / 9, n == 1);
+                        case 2 -> m < this.packedCells() && this.session.move(l, m % 9, m / 9, n == 1);
+                        case 3 -> this.movePersonal(l, m, n == 1);
+                        default -> false;
                     };
                     if (bl) {
                         this.snapshotInventory();

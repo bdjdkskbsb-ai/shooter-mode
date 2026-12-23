@@ -105,7 +105,7 @@ final class SurvivalEntry {
             && blockState2.m_60812_(serverLevel, blockPos.m_7494_()).m_83281_();
     }
 
-    private static boolean danger(BlockState blockState) {
+    static boolean danger(BlockState blockState) {
         return blockState.m_60713_(Blocks.f_50450_)
             || blockState.m_60713_(Blocks.f_50128_)
             || blockState.m_60713_(Blocks.f_50683_)

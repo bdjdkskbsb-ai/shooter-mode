@@ -64,8 +64,12 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
             return (BoardMenu.pack(source.id()) || BoardMenu.nestable(initial))
                 && state.fits(to.target(), BoardMenu.width(initial, turn), BoardMenu.height(initial, turn), source.id());
         }
-        return BoardMenu.pack(source.id()) && to.raw() >= 0 && to.raw() < 36 && to.stack().m_41619_()
-            && FieldLoadout.accepts(to.raw(), initial)
+        if (to.raw() < 0 || to.raw() >= 36) return false;
+        if (!BoardMenu.pack(source.id())) {
+            // The B screen displays the same personal inventory sections as G.
+            return f_97732_.canMovePersonal(PERSONAL.raw(source.id()), to.raw(), turn);
+        }
+        return to.stack().m_41619_() && FieldLoadout.accepts(to.raw(), initial)
             && (!BoardMenu.grid(to.raw()) || FieldGrid.fits(inventory, initial, to.raw(), turn, -1));
     }
 
@@ -73,7 +77,7 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
         boolean fromBag = BoardMenu.pack(source.id()), toBag = BoardMenu.pack(to.target());
         int from = fromBag ? source.id() - BoardMenu.BAG : PERSONAL.raw(source.id());
         int dst = toBag ? to.target() - BoardMenu.BAG : to.raw();
-        int op = fromBag ? (toBag ? 2 : 1) : 0;
+        int op = fromBag ? (toBag ? 2 : 1) : (toBag ? 0 : 3);
         Net.toServer("survivalPack", "{\"a\":\"grid\",\"id\":" + f_97732_.f_38840_ + ",\"rev\":" + revision
             + ",\"op\":" + op + ",\"src\":" + from + ",\"dst\":" + dst + ",\"rot\":" + (turn ? 1 : 0) + "}");
         cancel();
@@ -215,7 +219,7 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
                 FieldInk.right(g, BoardMenu.width(item, rotated) + " × " + BoardMenu.height(item, rotated),
                     434, 150, 43, 6.7f, FieldInk.OLIVE, true);
             }
-            FieldInk.text(g, "Перенос между рюкзаком и снаряжением", 226, 179, 208, FieldInk.QUIET);
+            FieldInk.text(g, "Перенос предметов между ячейками", 226, 179, 208, FieldInk.QUIET);
             FieldInk.hint(g, 226, 199, 100, "ЛКМ", "Перенести");
             FieldInk.hint(g, 328, 199, 106, "ПКМ", "Отменить");
             FieldInk.hint(g, 226, 217, 100, "R", "Повернуть");
