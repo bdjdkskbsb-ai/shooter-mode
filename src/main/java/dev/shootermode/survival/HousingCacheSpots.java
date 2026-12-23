@@ -32,7 +32,7 @@ public final class HousingCacheSpots {
     }
 
     static boolean isConcealed(ServerLevel serverLevel, BlockPos blockPos) {
-        return Level.f_46428_.equals(serverLevel.m_46472_()) && screened(view(serverLevel), blockPos);
+        return Level.f_46428_.equals(serverLevel.m_46472_()) && newScreened(serverLevel, view(serverLevel), blockPos);
     }
 
     public static boolean isCoveredStock(ServerLevel serverLevel, BlockPos blockPos) {
@@ -130,6 +130,11 @@ public final class HousingCacheSpots {
         return !view.clear(blockPos.m_121945_(direction1)) && !view.clear(blockPos.m_121945_(direction1.m_122424_()));
     }
 
+    /** New candidate only; legacy covered stock retains the original check. */
+    private static boolean newScreened(ServerLevel level, HousingCacheSpots.View view, BlockPos pos) {
+        return screened(view, pos) && !IndoorLootSpots.isBuildingRoof(level, pos);
+    }
+
     static boolean screened(HousingCacheSpots.View view, BlockPos blockPos) {
         if (!walk(view, blockPos)) {
             return false;
@@ -213,7 +218,7 @@ public final class HousingCacheSpots {
 
                         for (int s = 0; s <= 9; s++) {
                             BlockPos blockPos2 = blockPos1.m_175288_(r - s);
-                            if (Math.abs(blockPos2.m_123342_() - blockPos.m_123342_()) <= 11 && screened(view, blockPos2)) {
+                            if (Math.abs(blockPos2.m_123342_() - blockPos.m_123342_()) <= 11 && newScreened(serverLevel, view, blockPos2)) {
                                 arrayList.add(blockPos2);
                                 break;
                             }

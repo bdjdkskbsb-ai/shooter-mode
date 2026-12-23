@@ -44,6 +44,27 @@ final class IndoorLootSpots {
             : false;
     }
 
+    /** A screened candidate may still stand on the actual ceiling of a building.
+     * Confirm the same supporting block is the first roof of a reachable indoor
+     * room directly below. Only loaded geometry is inspected; natural platforms
+     * and sturdy ground are not rejected merely because of their material.
+     */
+    static boolean isBuildingRoof(ServerLevel serverLevel, BlockPos candidate) {
+        BlockPos support = candidate.m_7495_();
+        IndoorLootSpots.View view = liveView(serverLevel);
+        if (!view.cell(support).roofCover) {
+            return false;
+        }
+        // Match the existing indoor ceiling-height bounds, not a new heuristic.
+        for (int height = 2; height <= 8; height++) {
+            BlockPos feet = support.m_6625_(height);
+            if (clearFloor(view, feet) && roof(view, feet) == height && isIndoor(view, feet)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean isIndoorWithBarrel(ServerLevel serverLevel, final BlockPos blockPos) {
         if (blockPos.m_123342_() > serverLevel.m_141937_() && blockPos.m_123342_() + 7 < serverLevel.m_151558_() && serverLevel.m_6857_().m_61937_(blockPos)) {
             final IndoorLootSpots.View view = liveView(serverLevel);
