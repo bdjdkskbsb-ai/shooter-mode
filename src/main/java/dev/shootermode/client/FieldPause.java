@@ -55,17 +55,17 @@ final class FieldPause {
         // Shifted / buttonless pause variants keep their own rendering.
         if (top>=bottom || left>=right || top<20) return;
         var g=event.getGuiGraphics();
-        dim(g);
+        MenuInk.dim(g);
         int w=right-left, header=Math.min(top-2,45);
-        column(g,left-9,top-header,w+18,bottom-top+header+9,true);
+        MenuInk.column(g,left-9,top-header,w+18,bottom-top+header+9,true);
         boolean paused=mc.m_91104_();
         int y=top-header;
         int mark=Math.min(24,header-8);
-        icon(g,MARK,left,y+5,mark,GOLD);
-        type(g,"SHOOTER MODE",left+mark+5,y+(header>33?8:5),w-mark-10,header>33?11:8,PAPER,true);
+        icon(g,MARK,left,y+5,mark,MenuInk.PAPER);
+        type(g,"SHOOTER MODE",left+mark+5,y+(header>33?8:5),w-mark-10,header>33?11:8,MenuInk.PAPER,true);
         if (header>33) {
-            type(g,ClientState.inMatch()?"СЕТЕВОЙ МАТЧ":"ВЫЖИВАНИЕ",left+mark+5,y+24,w/2,6.4f,OLIVE,true);
-            right(g,paused?"Пауза":"Игра продолжается",right,y+24,w/2,6.5f,paused?GOLD:ALERT,true);
+            type(g,ClientState.inMatch()?"СЕТЕВОЙ МАТЧ":"ВЫЖИВАНИЕ",left+mark+5,y+24,w/2,6.4f,MenuInk.QUIET,true);
+            right(g,paused?"Пауза":"Игра продолжается",right,y+24,w/2,6.5f,paused?MenuInk.PAPER:MenuInk.ALERT,true);
         }
         int mx=event.getMouseX(), my=event.getMouseY();
         for (AbstractWidget b: widgets) {
@@ -77,8 +77,8 @@ final class FieldPause {
             }
             boolean resume="menu.returnToGame".equals(key(b));
             boolean hot=b.m_5953_(mx,my) || b.m_93696_();
-            action(g,bx,by,bw,bh,title(b),b.f_93623_,hot,false,resume);
-            if (resume && bw>=170) icon(g,PLAY,bx+7,by+(bh-11)/2f,11,INK);
+            MenuInk.action(g,bx,by,bw,bh,title(b),b.f_93623_,hot,false,resume);
+            if (resume && bw>=170) icon(g,PLAY,bx+7,by+(bh-11)/2f,11,MenuInk.INK);
         }
         g.m_280262_();
         event.setCanceled(true);

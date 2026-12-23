@@ -128,8 +128,8 @@ final class ControlGuide {
             int q = (k - 12) / m;
             int r = Math.min(23, (l - 24) / Math.max(1, Math.min(n, (strings.length + m - 1) / m)));
             if (o > 1) {
-                TerminalUi.panel(guiGraphics, i + k - 76, j + 3, 72, 18, -14603232, -11114925);
-                TerminalUi.label(guiGraphics, font, "‹  " + (p + 1) + " / " + o + "  ›", i + k - 72, j + 8, 66, -19887);
+                MenuInk.panel(guiGraphics, i + k - 76, j + 3, 72, 18, MenuInk.CONTROL, MenuInk.STRONG);
+                MenuInk.label(guiGraphics, font, "‹  " + (p + 1) + " / " + o + "  ›", i + k - 72, j + 8, 66, MenuInk.PAPER);
             }
 
             int s = p * m * n;
@@ -140,10 +140,10 @@ final class ControlGuide {
                 int v = j + 22 + t / m * r;
                 int w = Math.max(27, Math.min((q - 13) / 2, font.m_92895_(strings1[1]) + 4));
                 int x = u + q - 6 - w;
-                TerminalUi.panel(guiGraphics, u, v, q - 2, r - 1, -14471900, -12168128);
+                MenuInk.panel(guiGraphics, u, v, q - 2, r - 1, MenuInk.CONTROL, MenuInk.LINE);
                 int y = v + (r - 9) / 2;
-                TerminalUi.label(guiGraphics, font, strings1[0], u + 4, y, x - u - 6, -1183781);
-                TerminalUi.label(guiGraphics, font, strings1[1], x, y, w, t + s >= strings.length - 3 ? -4339784 : -19887);
+                MenuInk.label(guiGraphics, font, strings1[0], u + 4, y, x - u - 6, MenuInk.PAPER);
+                MenuInk.label(guiGraphics, font, strings1[1], x, y, w, t + s >= strings.length - 3 ? MenuInk.QUIET : MenuInk.PAPER);
             }
         }
     }

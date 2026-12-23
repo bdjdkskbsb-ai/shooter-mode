@@ -53,7 +53,7 @@ final class SurvivalSetupScreen extends Screen {
     }
 
     private Button button(int i, int j, int k, int l, String string, boolean bl, boolean bl1, Runnable runnable) {
-        return this.m_142416_(TerminalUi.button(i, j, k, l, string, bl, bl1, runnable));
+        return this.m_142416_(MenuInk.button(i, j, k, l, string, bl, bl1, runnable));
     }
 
     @Override
@@ -192,45 +192,45 @@ final class SurvivalSetupScreen extends Screen {
 
     @Override
     public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
-        FieldInk.dim(guiGraphics);
-        FieldInk.column(guiGraphics,this.frameX,this.frameY,this.frameW,this.frameH,true);
+        MenuInk.dim(guiGraphics);
+        MenuInk.column(guiGraphics,this.frameX,this.frameY,this.frameW,this.frameH,true);
         int titleY=this.frameY+(this.navW>0?17:12);
-        FieldInk.icon(guiGraphics,FieldAtlas.MARK,this.frameX+10,titleY-4,16,FieldInk.GOLD);
-        FieldInk.head(guiGraphics,"SHOOTER MODE",this.frameX+30,titleY,85,FieldInk.PAPER);
-        FieldInk.right(guiGraphics,"ПОДГОТОВКА",this.frameX+this.frameW-11,titleY,this.frameW-125,7,FieldInk.OLIVE,true);
+        FieldInk.icon(guiGraphics,FieldAtlas.MARK,this.frameX+10,titleY-4,16,MenuInk.PAPER);
+        FieldInk.head(guiGraphics,"SHOOTER MODE",this.frameX+30,titleY,85,MenuInk.PAPER);
+        FieldInk.right(guiGraphics,"ПОДГОТОВКА",this.frameX+this.frameW-11,titleY,this.frameW-125,7,MenuInk.QUIET,true);
         if (this.navW > 0) {
-            TerminalUi.panel(guiGraphics, this.frameX + 10, this.bodyY, this.navW, this.bodyH, -15196389, -11050922);
-            TerminalUi.label(guiGraphics, this.f_96547_, "НАВИГАЦИЯ", this.frameX + 16, this.bodyY + 10, this.navW - 12, -4274505);
+            MenuInk.panel(guiGraphics, this.frameX + 10, this.bodyY, this.navW, this.bodyH, MenuInk.PANEL, MenuInk.LINE);
+            MenuInk.label(guiGraphics, this.f_96547_, "НАВИГАЦИЯ", this.frameX + 16, this.bodyY + 10, this.navW - 12, MenuInk.QUIET);
         }
 
-        FieldInk.panel(guiGraphics,this.mainX,this.bodyY,this.mainW,this.bodyH,0xc1101713,FieldInk.LINE);
+        MenuInk.panel(guiGraphics,this.mainX,this.bodyY,this.mainW,this.bodyH,MenuInk.PANEL,MenuInk.LINE);
 
         String string = switch (this.tab) {
             case 1 -> "УПРАВЛЕНИЕ";
             case 2 -> "СПРАВОЧНИК";
             default -> "НАСТРОЙКА ВЫЖИВАНИЯ";
         };
-        TerminalUi.label(guiGraphics, this.f_96547_, string, this.mainX + 8, this.bodyY + 10, this.mainW - 16, -987416);
+        MenuInk.label(guiGraphics, this.f_96547_, string, this.mainX + 8, this.bodyY + 10, this.mainW - 16, MenuInk.PAPER);
         if (this.tab == 0) {
             if (this.footY - this.bodyY >= 128) {
                 int x=this.mainX+10, y=this.bodyY+85, width=this.mainW-20;
-                FieldInk.type(guiGraphics,"Свободное исследование мира",x,y,width,7,FieldInk.OLIVE,true);
+                FieldInk.type(guiGraphics,"Свободное исследование мира",x,y,width,7,MenuInk.QUIET,true);
                 if (this.bodyH>=151)
-                    FieldInk.text(guiGraphics,"Можно начать одному или вместе с друзьями.",x,y+14,width,FieldInk.QUIET);
+                    FieldInk.text(guiGraphics,"Можно начать одному или вместе с друзьями.",x,y+14,width,MenuInk.QUIET);
                 if (this.bodyH>=166) {
-                    FieldInk.icon(guiGraphics,FieldAtlas.CHEST,x,y+28,13,FieldInk.GOLD);
-                    FieldInk.text(guiGraphics,"Покупки остаются на складе. Выберите, что взять с собой.",x+18,y+31,width-18,FieldInk.PAPER);
+                    FieldInk.icon(guiGraphics,FieldAtlas.CHEST,x,y+28,13,MenuInk.PAPER);
+                    FieldInk.text(guiGraphics,"Покупки остаются на складе. Выберите, что взять с собой.",x+18,y+31,width-18,MenuInk.PAPER);
                 }
                 if (this.bodyH>=196) {
-                    FieldInk.hint(guiGraphics,x,y+51,width,PhysicalKeys.label(SurvivalControls.BAG),"Снаряжение в игре");
+                    MenuInk.hint(guiGraphics,x,y+51,width,PhysicalKeys.label(SurvivalControls.BAG),"Снаряжение в игре");
                 }
             }
         } else if (this.tab == 1) {
             this.drawControls(guiGraphics);
         } else if (this.tab == 2) {
-            TerminalUi.label(guiGraphics, this.f_96547_, PHASES[this.scene], this.mainX + 8, this.bodyY + 32, this.mainW - 16, -614066);
+            MenuInk.label(guiGraphics, this.f_96547_, PHASES[this.scene], this.mainX + 8, this.bodyY + 32, this.mainW - 16, MenuInk.PAPER);
             if (this.bodyH > 78) {
-                FieldInk.wrap(guiGraphics,NOTES[this.scene],this.mainX+8,this.bodyY+50,this.mainW-16,this.bodyH-83);
+                MenuInk.wrap(guiGraphics,NOTES[this.scene],this.mainX+8,this.bodyY+50,this.mainW-16,this.bodyH-83);
             }
         }
 
@@ -239,7 +239,7 @@ final class SurvivalSetupScreen extends Screen {
         }
 
         if (!this.error.isEmpty()) {
-            TerminalUi.label(guiGraphics, this.f_96547_, this.error, this.frameX + 125, this.footY + 6, this.frameW - 137, -24179);
+            MenuInk.label(guiGraphics, this.f_96547_, this.error, this.frameX + 125, this.footY + 6, this.frameW - 137, MenuInk.ALERT);
         }
 
         super.m_88315_(guiGraphics, i, j, f);
@@ -250,15 +250,15 @@ final class SurvivalSetupScreen extends Screen {
     }
 
     private void drawDemo(GuiGraphics guiGraphics) {
-        TerminalUi.panel(guiGraphics, this.demoX, this.bodyY, this.demoW, this.bodyH, -14931423, -11050922);
-        TerminalUi.label(
+        MenuInk.panel(guiGraphics,this.demoX,this.bodyY,this.demoW,this.bodyH,MenuInk.PANEL,MenuInk.LINE);
+        MenuInk.label(
             guiGraphics,
             this.f_96547_,
             this.tab == 1 ? "УЧЕБНЫЙ СТЕНД / КПК" : "УЧЕБНЫЙ СТЕНД / ВОЛНА",
             this.demoX + 8,
             this.bodyY + 10,
             this.demoW - 16,
-            -614066
+            MenuInk.PAPER
         );
         if (this.footY - this.bodyY >= 128) {
             int i = this.demoX + 10;
@@ -288,8 +288,8 @@ final class SurvivalSetupScreen extends Screen {
                 int bd = ba + p / 2;
                 guiGraphics.m_280637_(bc - 10, bd - 8, 20, 16, -614066);
                 guiGraphics.m_280509_(bc - 2, bd - 2, bc + 3, bd + 3, -614066);
-                TerminalUi.label(guiGraphics, this.f_96547_, "КАРТА / НАВОДКИ", y + 4, ba + 3, bb - 8, -4274505);
-                TerminalUi.label(guiGraphics, this.f_96547_, "Колёсико меняет масштаб карты.", i, this.footY - 20, k, -987416);
+                MenuInk.label(guiGraphics, this.f_96547_, "КАРТА / НАВОДКИ", y + 4, ba + 3, bb - 8, MenuInk.QUIET);
+                MenuInk.label(guiGraphics, this.f_96547_, "Колёсико меняет масштаб карты.", i, this.footY - 20, k, MenuInk.PAPER);
             } else {
                 street(guiGraphics, i, j, k, l, -8947862);
                 int w = i + k / 2;
@@ -316,8 +316,8 @@ final class SurvivalSetupScreen extends Screen {
                     }
                 }
 
-                TerminalUi.label(guiGraphics, this.f_96547_, PHASES[this.scene], i, this.footY - 43, k, -987416);
-                TerminalUi.label(guiGraphics, this.f_96547_, this.scene + 1 + " / 3", this.demoX + 70, this.footY - 22, this.demoW - 78, -614066);
+                MenuInk.label(guiGraphics, this.f_96547_, PHASES[this.scene], i, this.footY - 43, k, MenuInk.PAPER);
+                MenuInk.label(guiGraphics, this.f_96547_, this.scene + 1 + " / 3", this.demoX + 70, this.footY - 22, this.demoW - 78, MenuInk.PAPER);
             }
         }
     }
