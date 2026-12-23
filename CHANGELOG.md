@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.94
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.94) · [PR №20](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/20).
+
+- Новые скрытые тайники исключены на распознанной крыше помещения даже при лиственном экране. Обычные укрытия, ранее размещённые тайники, таймер, лут и протокол сохранены.
+- 34/34 проверок геометрии, 86/86 сетевых проверок с перезапуском, 93 дополнительных успешных наблюдения в неполном одиночном сценарии. Повторная сборка совпала побайтно. Alpha93: 22/22 проверки естественного таймера за 18 мин 56 с, первое окно без появления тайника. Успешное естественное появление и полный пользовательский профиль не подтверждены.
+
+`shootermode-0.2.1-survival-alpha.94.jar` · 3 320 977 байт
+
+SHA-256 `d090ecd1d0a801bb4aa9f21ccce1910f63054113a4fcdcfdadfb0c329bf79833`
+
 # 0.2.1-survival-alpha.93
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.93) · [PR №19](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/19).
