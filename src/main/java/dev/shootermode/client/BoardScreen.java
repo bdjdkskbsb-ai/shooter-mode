@@ -6,6 +6,7 @@ import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.DeviceTransfers;
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.FieldLoadout;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -22,6 +23,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     private final Player player;
     private final BoardMenu menu;
     private final Component title;
+    private final boolean personalField;
     BoardPanel.State state = new BoardPanel.State();
     private BoardPanel.Box drag;
     private ItemStack initial = ItemStack.f_41583_;
@@ -120,6 +122,8 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         this.player = player;
         this.menu = boardMenu;
         this.title = component;
+        // Freeze layout for this screen: a transient UI-sync timeout must not move hit targets mid-drag.
+        this.personalField = boardMenu.personal() && FieldUiState.activeGame(Minecraft.m_91087_());
     }
 
     @Override
@@ -198,7 +202,9 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     }
 
     private BoardPanel.Fit fit() {
-        return BoardPanel.Fit.at(this.f_96543_, this.f_96544_);
+        return this.personalField
+            ? BoardPanel.Fit.personalAt(this.f_96543_, this.f_96544_)
+            : BoardPanel.Fit.at(this.f_96543_, this.f_96544_);
     }
 
     private BoardPanel panel() {
@@ -560,23 +566,27 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             fit.start(guiGraphics);
 
             try {
-                boardPanel.left(guiGraphics, font, k, l);
-                this.header(guiGraphics);
+                boardPanel.left(guiGraphics, font, k, l, this.personalField);
+                if (!this.personalField) this.header(guiGraphics);
                 boardPanel.draw(guiGraphics, font, box, this.drag, this.can(box), this.turn);
                 this.progress(guiGraphics, boardPanel);
-                this.inspect(guiGraphics,this.drag==null?box:this.drag);
-                if (this.notice > 0) {
-                    BoardPanel.label(guiGraphics, font, this.status, 226, 264, 208, -31629);
-                } else if (this.waiting) {
-                    BoardPanel.label(guiGraphics, font, "Синхронизация…", 226, 264, 208, -5918561);
-                } else if (this.drag != null) {
-                    BoardPanel.label(
-                        guiGraphics, font, this.can(box) ? "Можно положить" : "Перенос отменится", 226, 264, 208, this.can(box) ? -7549294 : -31629
-                    );
-                } else if (this.revealed() < this.menu.cargo()) {
-                    BoardPanel.label(guiGraphics, font, "Можно брать из открытых рядов", 226, 264, 208, -5918561);
-                } else if (!this.menu.personal()) {
-                    BoardPanel.label(guiGraphics, font, "Броня и левая рука только для просмотра", 226, 264, 208, -5918561);
+                if (this.personalField) {
+                    this.personalFooter(guiGraphics, box);
+                } else {
+                    this.inspect(guiGraphics,this.drag==null?box:this.drag);
+                    if (this.notice > 0) {
+                        BoardPanel.label(guiGraphics, font, this.status, 226, 264, 208, -31629);
+                    } else if (this.waiting) {
+                        BoardPanel.label(guiGraphics, font, "Синхронизация…", 226, 264, 208, -5918561);
+                    } else if (this.drag != null) {
+                        BoardPanel.label(
+                            guiGraphics, font, this.can(box) ? "Можно положить" : "Перенос отменится", 226, 264, 208, this.can(box) ? -7549294 : -31629
+                        );
+                    } else if (this.revealed() < this.menu.cargo()) {
+                        BoardPanel.label(guiGraphics, font, "Можно брать из открытых рядов", 226, 264, 208, -5918561);
+                    } else if (!this.menu.personal()) {
+                        BoardPanel.label(guiGraphics, font, "Броня и левая рука только для просмотра", 226, 264, 208, -5918561);
+                    }
                 }
 
                 if (this.drag != null) {
@@ -596,6 +606,69 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                     && (!FieldLoadout.gun(box.stack()) || m_96638_())) {
                 guiGraphics.m_280153_(font, box.stack(), this.mx, this.my);
             }
+        }
+    }
+
+    /** Small status/context strip below the last backpack cell (exclusive end y=290). */
+    private void personalFooter(GuiGraphics g, BoardPanel.Box cell) {
+        String detail = "";
+        String name = "";
+        int color = InventoryInk.QUIET;
+        if (this.notice > 0) {
+            detail = this.status;
+            color = InventoryInk.ALERT;
+        } else if (this.waiting) {
+            detail = "Синхронизация…";
+        } else if (this.drag != null) {
+            boolean allowed = this.can(cell);
+            detail = allowed ? "Можно положить" : "Перенос отменится";
+            color = allowed ? InventoryInk.VALID : InventoryInk.ALERT;
+        } else if (cell != null && !cell.stack().m_41619_()) {
+            int w = cell.width(), h = cell.height();
+            if (cell.compressed(this.menu)) {
+                detail = "Нужно место   " + FieldGrid.width(cell.stack(), cell.rotated()) + " × " + FieldGrid.height(cell.stack(), cell.rotated());
+                color = InventoryInk.GOLD;
+            } else {
+                name = cell.stack().m_41786_().getString();
+                detail = cell.stack().m_41613_() + " шт.";
+                if (BoardMenu.grid(cell.raw()) || BoardMenu.pack(cell.target()) || FieldLoadout.pocket(cell.raw()))
+                    detail += "   ·   " + w + " × " + h;
+                if (FieldLoadout.pocket(cell.raw())) detail += "   ·   " + PocketActions.label(cell.raw());
+            }
+        } else if (cell != null && FieldLoadout.pocket(cell.raw())) {
+            detail = "Карман   ·   " + PocketActions.label(cell.raw());
+        }
+        if (!detail.isEmpty()) {
+            float max = BoardPanel.PERSONAL_W-20;
+            if (name.isEmpty()) InventoryInk.type(g, detail, 10, 291.5f, max, 6f, color, true);
+            else {
+                float infoWidth = Math.min(max/2, InventoryInk.width(detail,6f,true));
+                this.personalName(g,name,max-infoWidth-5);
+                InventoryInk.right(g,detail,BoardPanel.PERSONAL_W-10,291.5f,infoWidth,6f,color,true);
+            }
+        }
+        String hints = "ЛКМ перенос · ПКМ ½ · R поворот · Shift+ЛКМ быстро · Esc";
+        float max = BoardPanel.PERSONAL_W-20;
+        float cap = Math.min(5.2f, 5.2f*max/Math.max(1f, InventoryInk.width(hints,5.2f,false)));
+        InventoryInk.center(g,hints,BoardPanel.PERSONAL_W/2f,298,max,cap,InventoryInk.QUIET,false);
+    }
+
+    /** Preserve ordinary hover naming, including non-atlas scripts, within the compact line. */
+    private void personalName(GuiGraphics g, String name, float width) {
+        if (name.chars().allMatch(c -> FieldAtlas.CHARS.indexOf(c)>=0)) {
+            InventoryInk.type(g,name,10,291.5f,width,6f,InventoryInk.PAPER,true);
+            return;
+        }
+        g.m_280262_();
+        var pose = g.m_280168_();
+        pose.m_85836_();
+        try {
+            pose.m_85837_(10,291.5,0);
+            pose.m_85841_(.65f,.65f,1f);
+            g.m_280056_(this.f_96547_,this.f_96547_.m_92834_(name,(int)(width/.65f)),0,0,InventoryInk.PAPER,false);
+            g.m_280262_();
+        } finally {
+            pose.m_85849_();
         }
     }
 
