@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import dev.shootermode.data.KitUtil;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.StarterShop;
+import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.WarehouseGrid;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
@@ -17,9 +18,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Map.Entry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +31,13 @@ import net.minecraft.world.item.ItemStack;
 final class SurvivalShopScreen extends SelectScreen {
     static final int CATALOG_LIMIT = 80;
     static final int LINE_H = 25;
-    private static final String[] TABS = new String[]{"ВСЁ", "СНАРЯЖ.", "ЗАЩИТА", "ПРИПАСЫ", "СВЯЗЬ"};
+    static final String[] TABS = new String[]{"ВСЁ", "СНАРЯЖ.", "ЗАЩИТА", "ПРИПАСЫ", "СВЯЗЬ"};
+    enum Section { BUY, CART, STOCK, SELL, ACCOUNT }
+    Section section = Section.BUY;
+    final PreparationEconomy economy = new PreparationEconomy();
+    EditBox searchInput;
+    EditBox cashInput;
+    String search = "";
     final SurvivalSetupScreen rules;
     final boolean waves;
     final boolean breach;
@@ -256,7 +266,13 @@ final class SurvivalShopScreen extends SelectScreen {
     List<SurvivalShopScreen.Offer> catalog() {
         return this.cart ? this.selected() : this.offers.values().stream()
             .filter(offer -> StarterShop.purchasable(offer.id()))
-            .filter(offer -> this.category == 0 || offer.group() == this.category).toList();
+            .filter(offer -> this.category == 0 || offer.group() == this.category)
+            .filter(offer -> this.search.isBlank()
+                || offer.name().toLowerCase(Locale.ROOT).contains(this.search.toLowerCase(Locale.ROOT).strip())
+                || offer.id().toLowerCase(Locale.ROOT).contains(this.search.toLowerCase(Locale.ROOT).strip())
+                || String.valueOf(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(offer.icon().m_41720_()))
+                    .toLowerCase(Locale.ROOT).contains(this.search.toLowerCase(Locale.ROOT).strip()))
+            .toList();
     }
 
     private List<SurvivalShopScreen.Offer> selected() {
@@ -388,12 +404,31 @@ final class SurvivalShopScreen extends SelectScreen {
 
         this.units = Math.max(1, Math.min(this.units, this.quantity(this.selected)));
         this.coherent = this.coherent & !this.quote.isEmpty();
+        this.economy.read(jsonObject);
+        if (this.cashInput != null) this.cashInput.m_94144_("1");
+        this.clearTextFocus();
     }
 
     @Override
     protected void m_7856_() {
         this.cancelHand();
         this.armed = false;
+        this.economy.clearConfirmation();
+        this.searchInput = new EditBox(this.f_96547_,229,50,202,15,Component.m_237113_("Поиск товара"));
+        this.searchInput.m_94199_(64);
+        this.searchInput.m_94182_(false);
+        this.searchInput.m_94144_(this.search);
+        this.searchInput.m_94151_(text -> {
+            this.search = text;
+            this.catalogOffset = this.focus = 0;
+            this.armed = false;
+        });
+        this.cashInput = new EditBox(this.f_96547_,229,179,98,15,Component.m_237113_("Количество наличных"));
+        this.cashInput.m_94199_(5);
+        this.cashInput.m_94153_(text -> text.isEmpty() || text.chars().allMatch(c -> c >= '0' && c <= '9'));
+        this.cashInput.m_94182_(false);
+        this.cashInput.m_94144_("1");
+        this.cashInput.m_94151_(text -> this.economy.clearConfirmation());
     }
 
     @Override
@@ -421,7 +456,16 @@ final class SurvivalShopScreen extends SelectScreen {
         if (!this.drag.isEmpty()) {
             this.cancelHand();
         } else if (this.askedAt == 0L) {
-            if (this.protectedPrep) {
+            if (this.textFocused()) {
+                this.clearTextFocus();
+                this.economy.clearConfirmation();
+                this.armed=false;
+            } else if (this.economy.confirmation != null) {
+                this.economy.clearConfirmation();
+                this.status = "Подтверждение отменено";
+            } else if (this.economyTab()) {
+                this.tab(Section.STOCK);
+            } else if (this.protectedPrep) {
                 this.armed = false;
                 this.status = "Выход ниже  ·  Без покупок";
             } else {
@@ -432,12 +476,17 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public void m_86600_() {
+        if (this.searchInput != null) this.searchInput.m_94120_();
+        if (this.cashInput != null) this.cashInput.m_94120_();
         if (this.askedAt != 0L && System.nanoTime() - this.askedAt > 8500000000L) {
             this.armed = false;
             this.askedAt = 0L;
             this.proposed = null;
             if ("sync".equals(this.operation)) {
                 this.status = "Нет ответа. Обновите склад.";
+                this.economy.enabled = false;
+                this.economy.problem = "Сначала обновите склад";
+                this.quote = "";
                 return;
             }
 
@@ -463,11 +512,20 @@ final class SurvivalShopScreen extends SelectScreen {
             }
         } else {
             this.read(jsonObject);
-            this.status = "exchange".equals(string) ? "Перенос выполнен" : "";
+            this.status = ("exchange".equals(string) || "deviceMove".equals(string)) ? "Перенос выполнен" : "";
+            if ("sale".equals(string) || "cash".equals(string)) {
+                this.status = "sale".equals(string) ? "Продажа выполнена" : "Счёт обновлён";
+                this.plan.clear();
+                this.proposed = null;
+                return;
+            }
             if ("purchase".equals(string) || "sync".equals(string)) {
-                this.basket.clear();
-                this.cart = false;
-                this.store = true;
+                if ("purchase".equals(string) || !this.economyTab()) {
+                    this.basket.clear();
+                    this.section = Section.STOCK;
+                    this.cart = false;
+                    this.store = true;
+                }
                 this.status = "Склад обновлён";
             }
 
@@ -478,7 +536,11 @@ final class SurvivalShopScreen extends SelectScreen {
 
                 this.proposed = null;
                 this.status = "Комплект проверен";
-                this.store = true;
+                if (!this.economyTab()) {
+                    this.section = Section.STOCK;
+                    this.cart = false;
+                    this.store = true;
+                }
             } else if (!this.plan.isEmpty()) {
                 this.preview(new LinkedHashMap<>(this.plan));
             }
@@ -490,6 +552,8 @@ final class SurvivalShopScreen extends SelectScreen {
             this.operation = string;
             this.askedAt = System.nanoTime();
             this.armed = false;
+            this.economy.clearConfirmation();
+            this.clearTextFocus();
             Net.toServer(this.channel(), jsonObject.toString());
         }
     }
@@ -623,17 +687,158 @@ final class SurvivalShopScreen extends SelectScreen {
         }
     }
 
-    private void tab(boolean bl, boolean bl1) {
-        this.store = bl;
-        this.cart = bl1;
+    private void tab(boolean stock, boolean cart) {
+        this.tab(stock ? Section.STOCK : cart ? Section.CART : Section.BUY);
+    }
+
+    private void tab(Section next) {
+        this.section = next;
+        this.store = next == Section.STOCK;
+        this.cart = next == Section.CART;
         this.armed = false;
         this.status = "";
         this.cancelHand();
         this.catalogOffset = 0;
         this.focus = 0;
-        if (bl && this.quote.isEmpty()) {
+        this.economy.clearConfirmation();
+        this.clearTextFocus();
+        if ((this.store || this.economyTab()) && this.quote.isEmpty()) {
             this.send("sync", this.request("warehouse"));
         }
+    }
+
+    boolean economyTab() { return this.section == Section.SELL || this.section == Section.ACCOUNT; }
+    int catalogTop() { return this.cart ? 50 : 88; }
+    int catalogRows() { return this.cart ? 8 : 6; }
+    boolean economyReady() { return this.economy.enabled && this.askedAt == 0L && this.coherent
+        && !this.quote.isEmpty() && this.plan.isEmpty() && this.proposed == null && !this.locked; }
+    boolean hasPlan() { return !this.plan.isEmpty() || this.proposed != null; }
+
+    private void clearTextFocus() {
+        if (this.searchInput != null) this.searchInput.m_93692_(false);
+        if (this.cashInput != null) this.cashInput.m_93692_(false);
+    }
+
+    private boolean textFocused() {
+        return this.section==Section.BUY && this.searchInput!=null && this.searchInput.m_93696_()
+            || this.section==Section.ACCOUNT && this.cashInput!=null && this.cashInput.m_93696_();
+    }
+
+    int cashAmount() {
+        if (this.cashInput == null) return 0;
+        try { return Integer.parseInt(this.cashInput.m_94155_()); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+
+    int cashAvailable() {
+        return this.economy.cashOp.equals("deposit") ? Math.min(this.economy.cashTotal,
+            Math.max(0,PreparationEconomy.CAP-this.limit)) : Math.max(0,this.limit);
+    }
+
+    void cashSet(int amount) {
+        if (this.cashInput != null) this.cashInput.m_94144_(Integer.toString(Math.max(0,Math.min(PreparationEconomy.CAP,amount))));
+        this.economy.clearConfirmation();
+    }
+
+    private void cashMode(String op) {
+        this.economy.cashOp = op;
+        this.economy.clearConfirmation();
+        this.status = "";
+    }
+
+    private void economyCancel() {
+        if (this.economy.confirmation != null) {
+            this.economy.clearConfirmation();
+            this.status = "Подтверждение отменено";
+        } else if (this.hasPlan()) {
+            this.economy.clearConfirmation();
+            this.preview(Map.of());
+        } else {
+            this.tab(Section.STOCK);
+        }
+    }
+
+    private void economyConfirm() {
+        if (!this.economyReady()) {
+            this.status = this.hasPlan() ? "Сначала снимите план комплекта" : this.economy.problem;
+            return;
+        }
+        PreparationEconomy.Confirmation candidate;
+        if (this.section == Section.SELL) {
+            var sale = this.economy.current();
+            if (sale == null || this.economy.amount < 1 || this.economy.amount > this.economy.availableSale(this.limit)) {
+                this.status = "Нет доступного количества или баланс полон";
+                return;
+            }
+            candidate = new PreparationEconomy.Confirmation(this.quote,"sale",sale.source(),sale.key(),this.economy.amount,sale.unit());
+        } else {
+            int amount = this.cashAmount();
+            if (amount < 1 || amount > this.cashAvailable()) {
+                this.economy.clearConfirmation();
+                this.status = "Введите доступное количество";
+                return;
+            }
+            candidate = new PreparationEconomy.Confirmation(this.quote,this.economy.cashOp,"","",amount,1);
+        }
+        this.clearTextFocus();
+        if (!candidate.equals(this.economy.confirmation)) {
+            this.economy.confirmation = candidate;
+            this.status = (candidate.op().equals("sale") ? "К зачислению +" : "Подтвердите обмен: ") + candidate.total();
+            return;
+        }
+        JsonObject request = this.request("warehouse");
+        request.addProperty("quote",candidate.quote());
+        JsonObject operation = new JsonObject();
+        operation.addProperty("n", candidate.n());
+        if (candidate.op().equals("sale")) {
+            operation.addProperty("source",candidate.source());
+            operation.addProperty("key",candidate.key());
+            request.add("sale",operation);
+            this.send("sale", request);
+        } else {
+            operation.addProperty("op",candidate.op());
+            request.add("cash",operation);
+            this.send("cash",request);
+        }
+    }
+
+    private void economyClick(int x,int y,int button) {
+        if (button != 0) {
+            this.economy.clearConfirmation();
+            return;
+        }
+        if (x >= 226 && x < 434 && y >= 276 && y < 297) {
+            if (x < 297) this.economyCancel();
+            else this.economyConfirm();
+            return;
+        }
+        if (x < 226 || x >= 434) return;
+        if (this.section == Section.SELL) {
+            if (y >= 49 && y < 169) {
+                this.economy.select(this.economy.offset+(y-49)/20);
+            } else if (y >= 194 && y < 214) {
+                if (x < 252) this.economy.saleAmount(this.economy.amount-1,this.limit);
+                else if (x >= 282 && x < 307) this.economy.saleAmount(this.economy.amount+1,this.limit);
+                else if (x >= 367) this.economy.saleAmount(this.economy.availableSale(this.limit),this.limit);
+            }
+        } else {
+            if (y >= 130 && y < 149) this.cashMode(x < 330 ? "deposit" : "withdraw");
+            else if (y >= 177 && y < 195 && x >= 332) this.cashSet(this.cashAvailable());
+            else if (y >= 199 && y < 219) {
+                if (x < 252) this.cashSet(this.cashAmount()-1);
+                else if (x >= 282 && x < 307) this.cashSet(this.cashAmount()+1);
+            }
+        }
+    }
+
+    @Override
+    public boolean m_5534_(char value,int modifiers) {
+        if (this.askedAt != 0L) return true;
+        if (this.section==Section.BUY && this.searchInput!=null && this.searchInput.m_93696_())
+            return this.searchInput.m_5534_(value, modifiers);
+        if (this.section==Section.ACCOUNT && this.cashInput!=null && this.cashInput.m_93696_())
+            return this.cashInput.m_5534_(value, modifiers);
+        return false;
     }
 
     BoardPanel panel() {
@@ -700,7 +905,8 @@ final class SurvivalShopScreen extends SelectScreen {
             return i >= 36 && i <= 39
                 ? offer.slot().equals("armor:" + i)
                 : i >= 9 && i < 36 || i < 9 && !offer.id().equals("pack") && FieldLoadout.accepts(i, offer.icon())
-                    && (offer.kind().equals("equipment") || offer.kind().equals("devices") || FieldLoadout.supply(offer.icon()));
+                    && (FieldLoadout.pocket(i) || offer.kind().equals("equipment") || offer.kind().equals("devices")
+                        || FieldLoadout.supply(offer.icon()));
         }
     }
 
@@ -716,6 +922,15 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void shift(String string) {
+        if (deviceId(string)) {
+            this.moveDevice(string,"warehouse",0,false);
+            return;
+        }
+        if ("$40".equals(string)) {
+            int k=FieldDeviceSlots.kind(this.actual(string));
+            if (k>0) this.moveDevice(string,"d"+k,0,false);
+            return;
+        }
         if (!nativeId(string) && !this.stored.containsKey(string)) {
             SurvivalShopScreen.Offer offer = this.offers.get(string);
             if (offer != null) {
@@ -723,7 +938,8 @@ final class SurvivalShopScreen extends SelectScreen {
 
                 for (int i : new int[]{1100, 39, 38, 37, 36, 0, 1, 3, 4, 5, 6, 7, 8, 2}) {
                     for (BoardPanel.Box box : boardPanel.cells) {
-                        if (destination(box) == i && box.stack().m_41619_() && this.acceptable(offer, box)) {
+                        if (destination(box) == i && box.stack().m_41619_() && this.acceptable(offer, box)
+                                && (!FieldLoadout.pocket(i) || FieldLoadout.supply(offer.icon()))) {
                             this.put(string, box, false);
                             return;
                         }
@@ -775,11 +991,71 @@ final class SurvivalShopScreen extends SelectScreen {
         return string.startsWith("$");
     }
 
+    static boolean deviceId(String id) { return "d1".equals(id) || "d2".equals(id); }
+    private static String deviceTarget(BoardPanel.Box box) {
+        return box == null ? "" : box.target()==1101 ? "d1" : box.target()==1102 ? "d2" : "";
+    }
+    private static boolean shelfPoint(int x,int y) { return x>=235 && x<415 && y>=49 && y<169; }
+
+    ItemStack movingDevice(String id) {
+        ItemStack actual=this.actual(id);
+        if (!actual.m_41619_()) return actual;
+        Offer offer=this.offers.get(id);
+        return offer==null ? BoardPanel.EMPTY : offer.icon();
+    }
+
+    boolean deviceDragRoute(BoardPanel.Box box) {
+        return deviceId(this.drag) || !deviceTarget(box).isEmpty() || "$40".equals(this.drag);
+    }
+
+    private boolean deviceReady() {
+        return this.askedAt==0L && !this.locked && !this.quote.isEmpty() &&
+            this.plan.isEmpty() && this.proposed==null && !this.fromPlan;
+    }
+
+    boolean deviceCanTo(BoardPanel panel,BoardPanel.Box box,int x,int y) {
+        if (!this.deviceReady()) return false;
+        int kind=FieldDeviceSlots.kind(this.movingDevice(this.drag));
+        if (kind==0) return false;
+        String target=deviceTarget(box);
+        if (!target.isEmpty()) {
+            return !deviceId(this.drag) && box.editable() && box.stack().m_41619_() &&
+                target.equals("d"+kind) && (this.state.active!=kind || "$40".equals(this.drag));
+        }
+        if (!deviceId(this.drag)) return false;
+        if (shelfPoint(x,y)) return SupplyDrawing.at(this.positions,x,y).isEmpty();
+        if (box==null || !box.editable() || !box.stack().m_41619_()) return false;
+        int raw=box.raw();
+        return raw==40 || raw>=0 && raw<36 && FieldLoadout.accepts(raw,this.movingDevice(this.drag)) &&
+            (!BoardMenu.grid(raw) || FieldGrid.fits(panel.view,this.movingDevice(this.drag),raw,this.turned,-1));
+    }
+
+    private void moveDevice(String from,String to,int at,boolean turn) {
+        if (!this.deviceReady()) {
+            this.status="Сначала снимите план комплекта или обновите склад";
+            return;
+        }
+        JsonObject op=new JsonObject();
+        op.addProperty("from",from);
+        op.addProperty("to",to);
+        op.addProperty("at",at);
+        op.addProperty("turn",turn ? 1 : 0);
+        JsonObject req=this.request("warehouse");
+        req.addProperty("quote",this.quote);
+        req.add("deviceMove",op);
+        this.send("deviceMove",req);
+    }
+
     private static int raw(String string) {
         return Integer.parseInt(string.substring(1));
     }
 
     ItemStack actual(String string) {
+        if (deviceId(string)) {
+            int cell=string.equals("d1") ? 1101 : 1102;
+            BoardPanel.Icon icon=this.state.icons.get(this.state.cells.getOrDefault(cell,cell));
+            return icon==null ? BoardPanel.EMPTY : icon.item();
+        }
         if (nativeId(string)) {
             LocalPlayer localPlayer = Minecraft.m_91087_().f_91074_;
             return localPlayer == null ? BoardPanel.EMPTY : localPlayer.m_150109_().m_8020_(raw(string));
@@ -874,6 +1150,24 @@ final class SurvivalShopScreen extends SelectScreen {
                     return;
                 }
 
+                BoardPanel panel=this.panel();
+                BoardPanel.Box deviceBox=i<216 ? panel.hit(i,j) : null;
+                if (this.deviceDragRoute(deviceBox)) {
+                    if (!this.deviceCanTo(panel,deviceBox,i,j)) {
+                        this.status="Недоступная ячейка устройства";
+                        return;
+                    }
+                    String target=deviceTarget(deviceBox);
+                    if (!target.isEmpty()) {
+                        WarehouseGrid.Pos source=this.positions.get(this.drag);
+                        this.moveDevice(this.drag,target,source==null ? 0 : source.encode(),false);
+                    } else if (shelfPoint(i,j)) {
+                        this.moveDevice(this.drag,"warehouse",new WarehouseGrid.Pos((i-235)/20,(j-49)/20,this.turned).encode(),this.turned);
+                    } else {
+                        this.moveDevice(this.drag,"$"+deviceBox.raw(),0,this.turned);
+                    }
+                    return;
+                }
                 if (i >= 216) {
                     if (i >= 235 && i < 415 && j >= 49 && j < 169) {
                         if (nativeId(this.drag)) {
@@ -942,6 +1236,34 @@ final class SurvivalShopScreen extends SelectScreen {
             } else if (i != 0 && i != 1) {
                 return true;
             } else {
+                if (j >= 226 && j < 434 && k >= 7 && k < 27 && i==0) {
+                    int index = Math.min(4,(j-226)/42);
+                    this.tab(Section.values()[index]);
+                    return true;
+                }
+                if (this.section==Section.BUY && this.searchInput!=null && j>=226 && j<434 && k>=49 && k<65) {
+                    this.clearTextFocus();
+                    this.searchInput.m_93692_(true);
+                    this.searchInput.m_6375_(j,k,i);
+                    return true;
+                }
+                if (this.section==Section.ACCOUNT && this.cashInput!=null && j>=226 && j<331 && k>=177 && k<195) {
+                    this.clearTextFocus();
+                    this.cashInput.m_93692_(true);
+                    this.cashInput.m_6375_(j,k,i);
+                    return true;
+                }
+                this.clearTextFocus();
+                if (this.economyTab()) {
+                    this.economyClick(j,k,i);
+                    return true;
+                }
+                if (this.section==Section.BUY && j>=226 && j<434 && k>=67 && k<83) {
+                    this.category=Math.min(4,(j-226)/42);
+                    this.catalogOffset=this.focus=0;
+                    this.armed=false;
+                    return true;
+                }
                 if (!this.store && j < 216) {
                     BoardPanel.Box box = this.panel().hit(j, k);
                     if (box != null && !box.stack().m_41619_()) {
@@ -954,9 +1276,6 @@ final class SurvivalShopScreen extends SelectScreen {
                         this.skip();
                     }
 
-                    return true;
-                } else if (j >= 226 && j < 434 && k >= 7 && k < 27) {
-                    this.tab(j >= 365, j >= 296 && j < 365);
                     return true;
                 } else if (k >= 276 && k < 297 && j >= 226 && j < 434) {
                     if (j < 297) {
@@ -976,8 +1295,8 @@ final class SurvivalShopScreen extends SelectScreen {
                             return true;
                         } else {
                             var list = this.catalog();
-                            if (j >= 226 && j < 434 && k >= 50 && k < 210) {
-                                int m = this.catalogOffset + (k - 50) / 20;
+                            if (j >= 226 && j < 434 && k >= this.catalogTop() && k < this.catalogTop()+this.catalogRows()*20) {
+                                int m = this.catalogOffset + (k - this.catalogTop()) / 20;
                                 if (m < list.size()) {
                                     this.focus = m;
                                     this.edit((SurvivalShopScreen.Offer)list.get(m), i != 1 && (j < 371 || j >= 393) ? 1 : -1);
@@ -1006,24 +1325,27 @@ final class SurvivalShopScreen extends SelectScreen {
                             string = this.proposal(box1);
                             this.fromPlan = !string.isEmpty();
                             if (!this.fromPlan && box1 != null && !box1.stack().m_41619_()) {
-                                int l = owner(box1);
-                                if (l < 0) {
+                                String device=deviceTarget(box1);
+                                int l = box1.raw()==40 && FieldDeviceSlots.kind(box1.stack())>0 ? 40 : owner(box1);
+                                if (!device.isEmpty() && box1.editable()) {
+                                    string=device;
+                                } else if (l < 0) {
                                     this.status = "Сначала переложите в карман";
                                     return true;
+                                } else {
+                                    string = "$" + l;
                                 }
-
-                                string = "$" + l;
                             }
                         }
 
                         if (string.isEmpty()) {
                             return true;
                         } else {
-                            if (!string.equals(this.selected) || nativeId(string) || this.stored.containsKey(string) || this.fromPlan) {
+                            if (!string.equals(this.selected) || nativeId(string) || deviceId(string) || this.stored.containsKey(string) || this.fromPlan) {
                                 this.select(string);
                             }
 
-                            boolean bl = nativeId(string) || this.stored.containsKey(string);
+                            boolean bl = nativeId(string) || deviceId(string) || this.stored.containsKey(string);
                             if (i == 1 && !bl) {
                                 this.undo(string);
                                 return true;
@@ -1051,7 +1373,7 @@ final class SurvivalShopScreen extends SelectScreen {
                                     this.held = this.actual(string).m_41777_();
                                     this.turned = this.fromPlan
                                         ? this.plan.get(string).turn()
-                                        : (nativeId(string) ? FieldGrid.turned(this.held) : this.positions.get(string).rotated());
+                                        : (deviceId(string) ? false : nativeId(string) ? FieldGrid.turned(this.held) : this.positions.get(string).rotated());
                                     return true;
                                 }
                             }
@@ -1084,8 +1406,11 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_6050_(double e, double f, double d) {
-        if (!this.store) {
-            this.catalogOffset = Math.max(0, Math.min(this.catalog().size() - 8, this.catalogOffset + (d < 0.0 ? 1 : -1)));
+        if (this.askedAt != 0L) return true;
+        if (this.section == Section.SELL) {
+            this.economy.scroll(d < 0.0 ? 1 : -1);
+        } else if (!this.store && !this.economyTab()) {
+            this.catalogOffset = Math.max(0, Math.min(this.catalog().size() - this.catalogRows(), this.catalogOffset + (d < 0.0 ? 1 : -1)));
         }
 
         return true;
@@ -1098,11 +1423,25 @@ final class SurvivalShopScreen extends SelectScreen {
             return true;
         } else if (this.askedAt != 0L) {
             return true;
+        } else if (this.textFocused()) {
+            if (i==257 || i==335 || i==258) this.clearTextFocus();
+            else if (this.section==Section.BUY) this.searchInput.m_7933_(i,l,m);
+            else this.cashInput.m_7933_(i,l,m);
+            return true;
+        } else if (this.economyTab()) {
+            if (i==258) this.tab(Section.values()[(this.section.ordinal()+1)%Section.values().length]);
+            else if (this.section==Section.SELL) {
+                if (i==264 || i==265) this.economy.focus(i==264?1:-1);
+                else if (i==61 || i==334 || i==262) this.economy.saleAmount(this.economy.amount+1,this.limit);
+                else if (i==45 || i==333 || i==263) this.economy.saleAmount(this.economy.amount-1,this.limit);
+            }
+            // No Enter/Space can depart or transact from an economy pane.
+            return true;
         } else if (this.protectedPrep && i == 32 && !this.store && this.drag.isEmpty()) {
             this.skip();
             return true;
         } else if (i == 258) {
-            this.tab(!this.store, false);
+            this.tab(Section.values()[(this.section.ordinal()+1)%Section.values().length]);
             return true;
         } else if (i != 257 && i != 335) {
             if (i == 82 && this.store) {
@@ -1128,8 +1467,8 @@ final class SurvivalShopScreen extends SelectScreen {
                         this.catalogOffset = this.focus;
                     }
 
-                    if (this.focus >= this.catalogOffset + 8) {
-                        this.catalogOffset = this.focus - 7;
+                    if (this.focus >= this.catalogOffset + this.catalogRows()) {
+                        this.catalogOffset = this.focus - this.catalogRows()+1;
                     }
 
                     if (k != 0) {

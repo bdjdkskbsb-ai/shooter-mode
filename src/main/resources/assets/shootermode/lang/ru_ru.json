@@ -1,4 +1,5 @@
 {
+  "item.shootermode.banknote": "Деньги",
   "gui.shootermode.pack.status": "%s: рюкзак (%s ячеек)",
   "gui.shootermode.pack.none": "Рюкзак не надет",
   "key.shootermode.select_pda": "Взять или убрать КПК",

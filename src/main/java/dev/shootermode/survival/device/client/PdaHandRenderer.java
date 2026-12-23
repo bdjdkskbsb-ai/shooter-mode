@@ -8,6 +8,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.shootermode.ShooterMod;
 import dev.shootermode.client.MapCache;
+import dev.shootermode.client.FieldUiState;
+import dev.shootermode.client.MantleRender;
+import dev.shootermode.survival.device.FieldDeviceSlots;
+import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.device.SurvivalDevices;
 import java.io.IOException;
@@ -216,10 +220,30 @@ public final class PdaHandRenderer {
         return localPlayer != null && (isPda(localPlayer.m_21205_()) || isPda(localPlayer.m_21206_()));
     }
 
-    @SubscribeEvent(priority = EventPriority.LOW)
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void render(RenderHandEvent renderHandEvent) {
         Minecraft minecraft = Minecraft.m_91087_();
         LocalPlayer localPlayer = minecraft.f_91074_;
+        if (renderHandEvent.isCanceled()) {
+            // The optional first-person equipment renderer cancels the opposite hand when
+            // its primary model is held. The selected device is already in real offhand 40.
+            // Recover only our two devices in this narrow visual case; never change inventory
+            // or alter a non-device hand, vehicle, spectator, screen, or mantle animation.
+            if (localPlayer == null || minecraft.m_91288_() != localPlayer || !minecraft.f_91066_.m_92176_().m_90612_()
+                    || !FieldUiState.deviceHandsEnabled(minecraft) || localPlayer.m_20202_() != null
+                    || MantleRender.ownsHands(localPlayer) || renderHandEvent.getHand() != InteractionHand.OFF_HAND
+                    || !FieldLoadout.gun(localPlayer.m_21205_())
+                    || !ItemStack.m_41728_(renderHandEvent.getItemStack(),localPlayer.m_21206_())) return;
+            int kind = FieldDeviceSlots.kind(renderHandEvent.getItemStack());
+            if (kind == 2) {
+                // Radio uses its own original baked model. Resume rendering this exact
+                // device ONLY, leaving all other canceled events untouched.
+                renderHandEvent.setCanceled(false);
+                return;
+            }
+            if (kind != 1) return;
+            // PDA continues through its own existing rendering path below.
+        }
         if (localPlayer != null && minecraft.f_91073_ != null && !localPlayer.m_5833_() && minecraft.f_91066_.m_92176_().m_90612_()) {
             boolean bl = renderHandEvent.getHand() == InteractionHand.MAIN_HAND;
             if (!isPda(renderHandEvent.getItemStack())) {

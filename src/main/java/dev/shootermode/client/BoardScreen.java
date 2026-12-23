@@ -24,8 +24,6 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     private final Component title;
     BoardPanel.State state = new BoardPanel.State();
     private BoardPanel.Box drag;
-    private final TradeBox trade = new TradeBox();
-    private boolean selling;
     private ItemStack initial = ItemStack.f_41583_;
     private double px;
     private double py;
@@ -128,16 +126,12 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     protected void m_7856_() {
         super.m_7856_();
         this.cancelDrag();
-        this.trade.reset();
-        this.selling = false;
         this.request();
     }
 
     @Override
     public void m_7861_() {
         this.cancelDrag();
-        this.trade.reset();
-        this.selling = false;
         this.searched = 0;
         this.state = new BoardPanel.State();
         this.notice = 0;
@@ -170,18 +164,12 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 this.searched++;
             }
 
-            if (this.trade.pending() && !this.trade.valid(this.f_97732_)) {
-                this.trade.clear();
-                this.warn("Предмет изменился");
-                this.request();
-            }
-
             ++this.ticks;
             // Another viewer can change the vanilla container before the next board refresh.
             // Coalesce changes and keep any in-progress drag bound to its original ticket.
             boolean changed = this.survey() && !this.waiting && this.ticks >= 4
                 && this.viewedMenuState != this.f_97732_.m_182424_();
-            if ((changed || this.ticks >= (this.waiting ? 12 : 240)) && this.drag == null && !this.trade.pending()) {
+            if ((changed || this.ticks >= (this.waiting ? 12 : 240)) && this.drag == null) {
                 this.request();
             }
         }
@@ -196,17 +184,10 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 this.waiting = false;
                 this.ticks = 0;
                 this.cancelDrag();
-                if (this.menu.personal()) {
-                    this.trade.read(jsonObject, statex.rev);
-                }
-
                 if (statex.reject) {
-                    this.warn(this.selling ? "Продажа отклонена. Проверьте вещи" : "Нет места или предмет уже забрали");
-                } else if (this.selling) {
-                    this.notice = 0;
+                    this.warn("Нет места или предмет уже забрали");
                 }
 
-                this.selling = false;
             }
         }
     }
@@ -382,11 +363,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         if (i != 0 && i != 1) {
             return true;
         } else {
-            BoardPanel.Fit fit = this.fit();
-            int j = fit.x(d);
-            int k = fit.y(e);
-            if (!this.menu.personal() || !this.trade.hit(j, k)) {
-                this.trade.clear();
+            {
                 BoardPanel.Box box = this.at(d, e);
                 if (box != null && box.editable()) {
                     if (box.target() == 1100 && this.state.blocked && this.menu.personal()) {
@@ -456,22 +433,6 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 } else {
                     return true;
                 }
-            } else if (this.waiting || !this.trade.pending()) {
-                return true;
-            } else if (this.trade.valid(this.f_97732_) && this.player.f_36096_ == this.f_97732_) {
-                String string = this.trade.click(j, k, i);
-                if (!string.isEmpty()) {
-                    this.selling = true;
-                    this.waiting = true;
-                    this.ticks = 0;
-                    Net.toServer("fieldBoard", string);
-                }
-
-                return true;
-            } else {
-                this.trade.clear();
-                this.request();
-                return true;
             }
         }
     }
@@ -492,16 +453,6 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         if (box != null && i == 0) {
             boolean bl;
             try {
-                if (this.menu.personal() && this.trade.hit(this.fit().x(d), this.fit().y(e))) {
-                    if (!this.waiting && this.trade.stage(box)) {
-                        this.notice = 0;
-                    } else {
-                        this.warn("Нет предложения или баланс полон");
-                    }
-
-                    return true;
-                }
-
                 BoardPanel.Box box1 = this.at(d, e);
                 if (box1 == null || !box1.editable()) {
                     return true;
@@ -540,17 +491,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     @Override
     public boolean m_7933_(int i, int j, int k) {
         if (i != 256 && (!SurvivalControls.BAG.m_90832_(i, j) || !SurvivalControls.BAG.isConflictContextAndModifierActive())) {
-            if (this.trade.pending()) {
-                if (i == 61 || i == 334 || i == 262) {
-                    this.trade.adjust(1);
-                }
-
-                if (i == 45 || i == 333 || i == 263) {
-                    this.trade.adjust(-1);
-                }
-
-                return true;
-            } else if (i == 82 && !this.waiting) {
+            if (i == 82 && !this.waiting) {
                 BoardPanel.Box box = this.drag != null ? this.drag : this.at(this.mx, this.my);
                 if (box != null && box.editable() && !box.stack().m_41619_() && box.id() != 1100) {
                     ItemStack itemStack = box.stack();
@@ -584,9 +525,6 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             } else {
                 return true;
             }
-        } else if (this.trade.pending()) {
-            this.trade.clear();
-            return true;
         } else if (this.drag != null) {
             this.cancelDrag();
             return true;
@@ -626,19 +564,11 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 this.header(guiGraphics);
                 boardPanel.draw(guiGraphics, font, box, this.drag, this.can(box), this.turn);
                 this.progress(guiGraphics, boardPanel);
-                if (this.menu.personal()) {
-                    this.trade.draw(guiGraphics, font, this.drag, box, k, l, this.waiting);
-                }
-
                 this.inspect(guiGraphics,this.drag==null?box:this.drag);
                 if (this.notice > 0) {
                     BoardPanel.label(guiGraphics, font, this.status, 226, 264, 208, -31629);
                 } else if (this.waiting) {
                     BoardPanel.label(guiGraphics, font, "Синхронизация…", 226, 264, 208, -5918561);
-                } else if (this.trade.pending()) {
-                    BoardPanel.label(guiGraphics, font, "Проверьте количество   ·   Esc отмена", 226, 264, 208, -19887);
-                } else if (this.menu.personal() && this.drag != null && this.trade.hit(k, l)) {
-                    BoardPanel.label(guiGraphics, font, "Отпустите для оценки", 226, 264, 208, -19887);
                 } else if (this.drag != null) {
                     BoardPanel.label(
                         guiGraphics, font, this.can(box) ? "Можно положить" : "Перенос отменится", 226, 264, 208, this.can(box) ? -7549294 : -31629
@@ -671,18 +601,17 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
     private void header(GuiGraphics g) {
         boolean own=this.menu.personal();
-        int symbol=own?FieldAtlas.CRAFT:this.menu.vehicle()?FieldAtlas.CHEST:FieldAtlas.SEARCH;
-        String title=own?"ПОЛЕВАЯ СБОРКА":this.menu.vehicle()?"ОТСЕК":"ОБЫСК";
+        int symbol=own?FieldAtlas.PACK:this.menu.vehicle()?FieldAtlas.CHEST:FieldAtlas.SEARCH;
+        String title=own?"СНАРЯЖЕНИЕ":this.menu.vehicle()?"ОТСЕК":"ОБЫСК";
         FieldInk.icon(g,symbol,225,4,13,FieldInk.GOLD);
         FieldInk.head(g,title,242,7,130,FieldInk.PAPER);
         FieldInk.rect(g,226,17,208,1,0x73536052);
         if (own) {
-            FieldInk.right(g,"2 × 2",434,7,58,6.7f,FieldInk.OLIVE,true);
-            FieldInk.type(g,"МАТЕРИАЛЫ",234,29,59,6.3f,FieldInk.OLIVE,true);
-            FieldInk.type(g,"РЕЗУЛЬТАТ",298,29,111,6.3f,FieldInk.OLIVE,true);
-            FieldInk.icon(g,FieldAtlas.NEXT,276,55,14,FieldInk.GOLD);
-            FieldInk.text(g,"Положите материалы",328,52,100,FieldInk.QUIET);
-            FieldInk.text(g,"в сетку слева",328,65,100,FieldInk.QUIET);
+            FieldInk.panel(g,225,29,210,134,0x95101814,FieldInk.LINE);
+            FieldInk.icon(g,FieldAtlas.PACK,318,47,24,FieldInk.OLIVE);
+            FieldInk.center(g,"ВЫЛАЗКА",330,77,190,7.5f,FieldInk.PAPER,true);
+            FieldInk.center(g,"Торговля доступна до выхода в мир",330,94,190,6.6f,FieldInk.QUIET,false);
+            FieldInk.center(g,"Переносите вещи между секциями",330,109,194,6.5f,FieldInk.QUIET,false);
             return;
         }
         int opened=this.revealed(), total=this.menu.cargo(), found=0;
@@ -732,7 +661,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         FieldInk.hint(g,226,231,97,"R","Повернуть");
         FieldInk.hint(g,328,231,107,"Shift + ЛКМ","Быстро");
         FieldInk.rect(g,226,253,208,1,FieldInk.LINE);
-        FieldInk.hint(g,226,282,100,"Esc",this.trade.pending()||this.drag!=null?"Отменить":"Закрыть");
+        FieldInk.hint(g,226,282,100,"Esc",this.drag!=null?"Отменить":"Закрыть");
         if (full && this.drag == null && FieldLoadout.gun(cell.stack())) {
             FieldInk.hint(g,328,282,106,"Shift","Свойства");
         }

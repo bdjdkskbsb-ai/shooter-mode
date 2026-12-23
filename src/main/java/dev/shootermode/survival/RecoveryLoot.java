@@ -2,6 +2,7 @@ package dev.shootermode.survival;
 
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.FieldLoadout;
+import dev.shootermode.survival.pack.FieldPacks;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -70,6 +71,9 @@ public final class RecoveryLoot {
             && Reentry.inScope(serverPlayer)
             && !Reentry.guarded(serverPlayer)
             && !serverPlayer.m_284548_().m_46469_().m_46207_(GameRules.f_46133_)) {
+            // The worn pack lives outside vanilla inventory. Feed its one exact
+            // stack into the same ordinary drop/recovery-bag path before capture.
+            FieldPacks.collectDeathDrop(serverPlayer, livingDropsEvent.getDrops());
             LinkedHashMap linkedHashMap = new LinkedHashMap();
 
             for (ItemEntity itemEntity : livingDropsEvent.getDrops()) {

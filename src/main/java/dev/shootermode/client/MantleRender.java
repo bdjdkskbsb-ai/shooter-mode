@@ -17,6 +17,11 @@ import net.minecraftforge.eventbus.api.EventPriority;
 public final class MantleRender {
     private MantleRender() {}
 
+    /** Mantle's existing first-person hand animation owns both arms while climbing. */
+    public static boolean ownsHands(LocalPlayer player) {
+        return MantleClient.arms(player) != null;
+    }
+
     static void register() {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, MantleRender::hands);
     }

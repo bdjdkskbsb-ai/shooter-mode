@@ -188,6 +188,7 @@ final class FieldCache {
         int i = ResidentialLoot.units(kind, bl, randomSource::m_188503_);
 
         return switch (kind) {
+            case CASH -> List.of(CurrencyItems.notes(i));
             case TABLET -> List.of(new ItemStack(SurvivalDevices.CIVILIAN_TABLET.get()));
             case RADIO -> List.of(new ItemStack(SurvivalDevices.RADIO.get()));
             case FOOD -> List.of(new ItemStack(FOOD.get(randomSource.m_188503_(FOOD.size())), i));

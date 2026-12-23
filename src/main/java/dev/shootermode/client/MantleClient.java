@@ -53,17 +53,32 @@ final class MantleClient {
         boolean down = input.f_108572_;
         boolean pressed = down && !held;
         held = down;
-        if (motions.containsKey(p.m_20148_())) {
+        Motion own = motions.get(p.m_20148_());
+        if (own != null) {
             first = -100;
             input.f_108566_ = input.f_108567_ = 0;
             input.f_108568_ = input.f_108569_ = input.f_108570_ = input.f_108571_ = input.f_108572_ = false;
+            // These phases only arrive after the server validated the particular
+            // route and contact. While gripping/pulling, stale vanilla gravity
+            // from a delayed velocity update must not turn a held ledge into a
+            // fall. Do not propel upward: only the server supplies ascent.
+            // "over" retains ordinary collision and gravity for actual landing.
+            if (!"over".equals(own.phase)) {
+                var velocity = p.m_20184_();
+                p.m_20334_(0, Math.max(0, velocity.f_82480_), 0);
+            }
             return true;
         }
-        if (input.f_108567_ <= .01F || p.m_6117_() || p.m_20202_() != null || p.m_20069_() || p.m_20077_()) {
+        if (p.m_6117_() || p.m_20202_() != null || p.m_20069_() || p.m_20077_()) {
             first = -100;
             return false;
         }
         if (pressed && p.m_20096_()) {
+            // A new grounded attempt still requires deliberate forward input.
+            // Releasing W once airborne must not erase the existing jump edge:
+            // server side checks the real ledge, facing and traveled distance.
+            first = -100;
+            if (input.f_108567_ <= .01F) return false;
             first = tick;
             released = false;
             Net.toServer("fieldMotion", "jump");

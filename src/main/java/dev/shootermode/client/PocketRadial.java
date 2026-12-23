@@ -20,7 +20,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import org.lwjgl.glfw.GLFW;
 
 /** Six live pocket slots. Holding the key only opens a non-pausing UI; releasing it selects, never uses, an item. */
-final class PocketRadial extends Screen {
+public final class PocketRadial extends Screen {
     static final KeyMapping KEY = new KeyMapping("key.shootermode.radial_pockets", KeyConflictContext.IN_GAME,
         InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "key.categories.shootermode");
     private static final int PANEL = 0xe5161a18;
@@ -69,14 +69,30 @@ final class PocketRadial extends Screen {
             && (!ClientState.inMatch() || "ALIVE".equals(ClientState.status()) && !"ENDING".equals(ClientState.str("st")));
     }
 
-    /** SBW 0.8.8 overlaps default V twice; the explicit wheel wins on foot in field mode only.
-        Never change the other mod's saved binding, or override any other custom conflicts. */
-    private static boolean knownVOverlap(KeyMapping other) {
+    /** The default wheel owns unmodified default V conflicts only while our live field UI is active.
+        Never rewrite another mapping or override a custom conflicting assignment. */
+    private static boolean defaultV() {
         return KEY.getKey().m_84868_() == InputConstants.Type.KEYSYM && KEY.getKey().m_84873_() == GLFW.GLFW_KEY_V
-            && KEY.getKeyModifier() == KeyModifier.NONE && other.getKeyModifier() == KeyModifier.NONE
-            && SurvivalControls.same(KEY, other)
-            && ("key.superbwarfare.release_decoy".equals(other.m_90860_())
-                || "key.superbwarfare.melee".equals(other.m_90860_()));
+            && KEY.getKeyModifier() == KeyModifier.NONE && KEY.getKey().equals(KEY.m_90861_());
+    }
+
+    private static boolean knownVOverlap(KeyMapping other) {
+        return defaultV() && other.getKeyModifier() == KeyModifier.NONE
+            && other.getDefaultKeyModifier() == KeyModifier.NONE && other.getKey().equals(other.m_90861_())
+            && SurvivalControls.same(KEY, other);
+    }
+
+    /** Called before the Forge raw-key broadcast, so a default-V addon cannot consume the same
+        ordinary field press first. All keys/screens outside this successful capture are unchanged. */
+    public static boolean captureDefaultV(Minecraft mc, long window, int key, int scan, int action, int modifiers) {
+        if (window != mc.m_91268_().m_85439_() || key != GLFW.GLFW_KEY_V) return false;
+        if (mc.f_91080_ instanceof PocketRadial wheel && wheel.trigger.m_84868_() == InputConstants.Type.KEYSYM
+                && wheel.trigger.m_84873_() == key && defaultV()) {
+            if (action == GLFW.GLFW_RELEASE) wheel.release();
+            return action == GLFW.GLFW_RELEASE || action == GLFW.GLFW_REPEAT || action == GLFW.GLFW_PRESS;
+        }
+        int modMask = GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER;
+        return action == GLFW.GLFW_PRESS && (modifiers & modMask) == 0 && defaultV() && KEY.m_90832_(key, scan) && open(mc);
     }
 
     private static boolean open(Minecraft mc) {
@@ -89,7 +105,7 @@ final class PocketRadial extends Screen {
         PocketRadial screen = new PocketRadial(mc);
         mc.m_91152_(screen);
         if (mc.f_91080_ != screen) return false;
-        // A successful radial press belongs to this UI, not the two overlapping SBW defaults.
+        // A successful radial press belongs to this UI, not overlapping default assignments.
         for (KeyMapping other : mc.f_91066_.f_92059_) {
             if (other == KEY || knownVOverlap(other)) {
                 while (other.m_90859_()) { }
