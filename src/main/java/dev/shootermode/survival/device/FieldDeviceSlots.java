@@ -43,11 +43,11 @@ public final class FieldDeviceSlots {
         return i == 1 ? "Atlas" : "Radio";
     }
 
-    static ItemStack load(CompoundTag compoundTag, int i) {
+    public static ItemStack load(CompoundTag compoundTag, int i) {
         return ItemStack.m_41712_(compoundTag.m_128469_("ShooterFieldDevices").m_128469_(key(i)));
     }
 
-    static void put(CompoundTag compoundTag, int i, ItemStack itemStack) {
+    public static void put(CompoundTag compoundTag, int i, ItemStack itemStack) {
         CompoundTag compoundTag1 = compoundTag.m_128469_("ShooterFieldDevices");
         if (itemStack.m_41619_()) {
             compoundTag1.m_128473_(key(i));
@@ -62,7 +62,7 @@ public final class FieldDeviceSlots {
         }
     }
 
-    static boolean select(Inventory inventory, CompoundTag compoundTag, int i) {
+    public static boolean select(Inventory inventory, CompoundTag compoundTag, int i) {
         if (i != 1 && i != 2) {
             return false;
         } else {
@@ -149,10 +149,10 @@ public final class FieldDeviceSlots {
                 CompoundTag compoundTag = serverPlayer.getPersistentData();
                 long m = serverPlayer.m_284548_().m_46467_();
                 long l = compoundTag.m_128454_("ShooterFieldDeviceNext");
-                if (m < l && l - m <= 3L) {
+                if (b > 0 && m < l && l - m <= 3L) {
                     return true;
                 } else {
-                    compoundTag.m_128356_("ShooterFieldDeviceNext", m + 3L);
+                    if (b > 0) compoundTag.m_128356_("ShooterFieldDeviceNext", m + 3L);
                     if (b > 0
                         && !serverPlayer.m_6117_()
                         && serverPlayer.f_36095_.m_142621_().m_41619_()
@@ -169,7 +169,7 @@ public final class FieldDeviceSlots {
         }
     }
 
-    private static void sync(ServerPlayer serverPlayer) {
+    public static void sync(ServerPlayer serverPlayer) {
         CompoundTag compoundTag = serverPlayer.getPersistentData();
         int i = (load(compoundTag, 1).m_41619_() ? 0 : 1) | (load(compoundTag, 2).m_41619_() ? 0 : 2);
         Net.toPlayer(serverPlayer, "fieldDevices", Integer.toString(i));

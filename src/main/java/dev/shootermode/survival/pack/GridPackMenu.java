@@ -99,6 +99,10 @@ public final class GridPackMenu extends AbstractContainerMenu {
     }
 
     static PackGridRules.Size size(ItemStack itemStack) {
+        return FieldLoadout.gun(itemStack) ? FieldLoadout.gunSize(itemStack) : legacySize(itemStack);
+    }
+
+    static PackGridRules.Size legacySize(ItemStack itemStack) {
         Item item = itemStack.m_41720_();
         if (item instanceof ArmorItem armorItem && armorItem.m_40402_() == EquipmentSlot.CHEST) {
             return new PackGridRules.Size(2, 2);
@@ -138,6 +142,20 @@ public final class GridPackMenu extends AbstractContainerMenu {
         return this.m_38853_(this.packedCells() + i).m_7993_();
     }
 
+    // The existing menu word has two width bits. Only a horizontal long item can
+    // exceed four. Resolve the last column from the synchronized stack, not a new packet.
+    public int span(int slot) {
+        int position = position(slot);
+        int width = 1 + ((position >> 7) & 3);
+        return width == 4 && (position & 64) == 0 ? Math.max(width, size(inPack(slot)).width()) : width;
+    }
+
+    private boolean take(int src, int dst, boolean turned) {
+        ItemStack stack = session.item(src);
+        if (!FieldLoadout.accepts(dst, stack) || BoardMenu.grid(dst) && !FieldGrid.fits(inventory, stack, dst, turned, -1)) return false;
+        return session.withdraw(inventory, src, dst, BoardMenu.grid(dst) && turned);
+    }
+
     private void refresh() {
         for (int i = 0; i < this.packedCells(); i++) {
             this.mirror.m_6836_(i, this.session.item(i));
@@ -147,7 +165,7 @@ public final class GridPackMenu extends AbstractContainerMenu {
         for (PackGridRules.Entry entry : this.session.entries()) {
             int j = (int)entry.id().getLeastSignificantBits() - 1;
             PackGridRules.Size size = entry.footprint();
-            this.positions.m_8050_(j, 1 + entry.column() + 9 * entry.row() + (entry.rotated() ? 64 : 0) + 128 * (size.width() - 1) + 512 * (size.height() - 1));
+            this.positions.m_8050_(j, 1 + entry.column() + 9 * entry.row() + (entry.rotated() ? 64 : 0) + 128 * (Math.min(4, size.width()) - 1) + 512 * (size.height() - 1));
         }
     }
 
@@ -195,7 +213,7 @@ public final class GridPackMenu extends AbstractContainerMenu {
                 if (i == this.f_38840_ && j == this.revision() && k >= 0 && l >= 0 && m >= 0 && n >= 0) {
                     boolean bl = switch (k) {
                         case 0 -> m < this.packedCells() && this.session.deposit(this.inventory, l, m % 9, m / 9, n == 1);
-                        case 1 -> this.session.withdraw(this.inventory, l, m);
+                        case 1 -> this.take(l, m, n == 1);
                         default -> m < this.packedCells() && this.session.move(l, m % 9, m / 9, n == 1);
                     };
                     if (bl) {

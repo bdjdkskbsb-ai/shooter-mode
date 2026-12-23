@@ -1,5 +1,6 @@
 package dev.shootermode.client;
 
+import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -35,24 +36,13 @@ final class FieldHud {
     static final int ICON_ROW = 21;
     static final int ICON_COL = 26;
     static final int RESERVE_SBW = 72;
-    private static final ClassValue<Boolean> GUNS = new ClassValue<Boolean>() {
-        protected Boolean computeValue(Class<?> class_) {
-            for (Class<?> class_x = class_; class_x != null; class_x = class_x.getSuperclass()) {
-                if (class_x.getName().equals("com.atsuishio.superbwarfare.item.gun.GunItem")) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-    };
     private static int selected = -1;
     private static Item held;
     private static Object lastPlayer;
     private static long showUntil;
 
     static boolean superbWarfareGun(ItemStack itemStack) {
-        return !itemStack.m_41619_() && GUNS.get(itemStack.m_41720_().getClass());
+        return FieldLoadout.gun(itemStack);
     }
 
     static boolean weapon(ItemStack itemStack) {
@@ -109,7 +99,7 @@ final class FieldHud {
         for (int i = 0; i < 9; i++) {
             ItemStack itemStack1 = inventory.m_8020_(i);
             bl |= superbWarfareGun(itemStack1);
-            if (i != inventory.f_35977_ && !itemStack1.m_41619_()) {
+            if (i != inventory.f_35977_ && !itemStack1.m_41619_() && FieldLoadout.accepts(i, itemStack1)) {
                 int j = kind(itemStack1);
                 ((ArrayList)list.get(j)).add(new FieldHud.EquipmentEntry(itemStack1, i, j <= 1));
             }
@@ -251,7 +241,7 @@ final class FieldHud {
                     guiGraphics.m_280370_(font, equipmentEntry.stack(), u + 2, s + 2);
                 }
 
-                String string = equipmentEntry.index() < 0 ? "Д" : Integer.toString(equipmentEntry.index() + 1);
+                String string = equipmentEntry.index() < 0 ? "Д" : PocketActions.label(equipmentEntry.index());
                 guiGraphics.m_280056_(font, string, u + 19, s + 1, l, true);
             }
         }

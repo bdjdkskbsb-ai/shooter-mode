@@ -3,7 +3,9 @@ package dev.shootermode.client;
 import com.google.gson.JsonObject;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.pack.BoardMenu;
+import dev.shootermode.survival.pack.DeviceTransfers;
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -30,8 +32,10 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     private int mx;
     private int my;
     private int ticks;
+    private int viewedMenuState;
     private int notice;
     private boolean moved;
+    private boolean picked;
     private boolean turn;
     private boolean waiting;
     private String status = "";
@@ -40,6 +44,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
     private void cancelDrag() {
         this.drag = null;
+        this.picked = false;
         this.initial = ItemStack.f_41583_;
     }
 
@@ -88,7 +93,8 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         if (this.revealed() < this.menu.cargo()) {
             for (int i = 0; i < boardPanel.cells.size(); i++) {
                 BoardPanel.Box box = boardPanel.cells.get(i);
-                if (this.concealed(box.target())) {
+                if (this.concealed(box.target()) || menu.cargoCell(box.target())
+                        && box.id() + (box.height() - 1) * menu.cols() + box.width() > revealed()) {
                     boardPanel.cells
                         .set(i, new BoardPanel.Box(-1, box.target(), -1, box.x(), box.y(), box.size(), ItemStack.f_41583_, 1, 1, false, false, false));
                 }
@@ -170,7 +176,12 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 this.request();
             }
 
-            if (++this.ticks >= (this.waiting ? 12 : 240) && this.drag == null && !this.trade.pending()) {
+            ++this.ticks;
+            // Another viewer can change the vanilla container before the next board refresh.
+            // Coalesce changes and keep any in-progress drag bound to its original ticket.
+            boolean changed = this.survey() && !this.waiting && this.ticks >= 4
+                && this.viewedMenuState != this.f_97732_.m_182424_();
+            if ((changed || this.ticks >= (this.waiting ? 12 : 240)) && this.drag == null && !this.trade.pending()) {
                 this.request();
             }
         }
@@ -181,6 +192,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             BoardPanel.State statex = BoardPanel.State.read(jsonObject);
             if (statex.rev > this.state.rev) {
                 this.state = statex;
+                this.viewedMenuState = this.f_97732_.m_182424_();
                 this.waiting = false;
                 this.ticks = 0;
                 this.cancelDrag();
@@ -229,6 +241,12 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             int i = this.drag.id();
             int j = box.target();
             ItemStack itemStack = this.drag.stack();
+            if (!FieldLoadout.accepts(box.raw(), itemStack)) return false;
+            if (menu.cargoCell(j) && j + (FieldGrid.height(itemStack, turn) - 1) * menu.cols()
+                    + FieldGrid.width(itemStack, turn) > revealed()) return false;
+            if (DeviceTransfers.device(j)) {
+                return i != j && box.stack().m_41619_() && DeviceTransfers.accepts(j, itemStack);
+            }
             if (j == 1100) {
                 if (this.menu.personal() && i != 1100 && !BoardMenu.pack(i) && !this.state.icons.containsKey(1100)) {
                     ResourceLocation resourceLocation = ForgeRegistries.ITEMS.getKey(itemStack.m_41720_());
@@ -275,6 +293,14 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             && this.player.f_36096_ == this.f_97732_) {
             int j = box.id() >= 0 ? box.id() : box.target();
             ItemStack itemStack = this.f_97732_.m_142621_();
+            if (!itemStack.m_41619_()) {
+                if (!FieldLoadout.accepts(box.raw(), itemStack) || !box.first()
+                        || menu.cargoCell(j) && !BoardMenu.canPlace(player, menu, j, itemStack, FieldGrid.turned(itemStack), -1)
+                            && !ItemStack.m_150942_(box.stack(), itemStack)) {
+                    warn("Выберите подходящую свободную ячейку");
+                    return;
+                }
+            }
             if (!bl && BoardMenu.grid(box.raw()) && !itemStack.m_41619_()) {
                 ItemStack itemStack1 = this.f_97732_.m_38853_(j).m_7993_();
                 if (itemStack1.m_41619_() && !FieldGrid.fits(this.player.m_150109_(), itemStack, box.raw(), FieldGrid.turned(itemStack), -1)
@@ -295,25 +321,63 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         }
     }
 
-    private void quickOut(BoardPanel.Box box) {
-        if (!box.stack().m_41619_()) {
-            for (int i = 9; i < 45; i++) {
-                int j = this.menu.slot(i % 36);
+    private boolean tryMove(BoardPanel.Box from, int dst) {
+        if (from.id() == dst || !menu.movable(dst)) return false;
+        ItemStack stack = from.stack();
+        if (!FieldLoadout.accepts(menu.raw(dst), stack)) return false;
+        Slot target = this.f_97732_.m_38853_(dst);
+        if (!BoardMenu.pack(from.id()) && from.id() != BoardMenu.WORN && !target.m_7993_().m_41619_()
+                && ItemStack.m_150942_(target.m_7993_(), stack) && target.m_5857_(stack)
+                && target.m_7993_().m_41613_() < target.m_5866_(stack)) {
+            submit(from.id(), dst, false);
+            return true;
+        }
+        for (boolean rotated : new boolean[]{false, true}) {
+            if (menu.cargoCell(dst) && dst + (FieldGrid.height(stack, rotated) - 1) * menu.cols()
+                    + FieldGrid.width(stack, rotated) > revealed()) continue;
+            if (BoardMenu.canPlace(player, menu, dst, stack, rotated, from.id())) {
+                submit(from.id(), dst, rotated);
+                return true;
+            }
+        }
+        return false;
+    }
 
-                for (boolean bl : new boolean[]{false, true}) {
-                    if (BoardMenu.canPlace(this.player, this.menu, j, box.stack(), bl, box.id())) {
-                        this.submit(box.id(), j, bl);
-                        return;
+    private void quickOut(BoardPanel.Box box) {
+        if (box.stack().m_41619_()) return;
+        if (!menu.personal() && box.raw() >= 0) {
+            for (int i = 0; i < revealed(); i++) if (tryMove(box, i)) return;
+        } else {
+            if (box.raw() < 0 || BoardMenu.grid(box.raw())) {
+                if (FieldLoadout.supply(box.stack())) {
+                    for (int i = 3; i < 9; i++) if (tryMove(box, menu.slot(i))) return;
+                } else if (FieldLoadout.weapon(box.stack())) {
+                    for (int i = 0; i < 3; i++) if (tryMove(box, menu.slot(i))) return;
+                }
+            }
+            if (menu.personal() && BoardMenu.grid(box.raw()) && !BoardMenu.pack(box.id())
+                    && BoardMenu.nestable(box.stack())) {
+                for (int cell = 1000; cell < 1000 + state.rows * 9; cell++) {
+                    for (boolean rotated : new boolean[]{false, true}) {
+                        if (state.fits(cell, BoardMenu.width(box.stack(),rotated), BoardMenu.height(box.stack(),rotated), -1)) {
+                            submit(box.id(), cell, rotated);
+                            return;
+                        }
                     }
                 }
             }
-
-            this.warn("Нет свободного места");
+            for (int i = 9; i < 36; i++) if (tryMove(box, menu.slot(i))) return;
+            if (tryMove(box, menu.slot(2))) return;
         }
+        warn("Нет свободного места");
     }
 
     @Override
     public boolean m_6375_(double d, double e, int i) {
+        if (picked && drag != null) {
+            moved = true;
+            return m_6348_(d, e, i);
+        }
         this.cancelDrag();
         if (i != 0 && i != 1) {
             return true;
@@ -332,7 +396,23 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
                         return true;
                     } else {
-                        boolean bl = BoardMenu.pack(box.target()) || box.target() == 1100;
+                        boolean device = DeviceTransfers.device(box.target());
+                        boolean bl = device || BoardMenu.pack(box.target()) || box.target() == 1100;
+                        if (device && !this.waiting && this.state.rev > 0L) {
+                            ItemStack cursor = this.f_97732_.m_142621_();
+                            if (!cursor.m_41619_() && box.stack().m_41619_() && DeviceTransfers.accepts(box.target(), cursor)) {
+                                this.submit(DeviceTransfers.CURSOR, box.target(), false);
+                                return true;
+                            }
+                            if (cursor.m_41619_() && (box.stack().m_41619_() || i == 1)) {
+                                if (!box.stack().m_41619_() || this.state.active == box.target() - 1100) {
+                                    this.submit(box.target(), box.target(), false);
+                                } else {
+                                    this.warn("Перетащите устройство в ячейку");
+                                }
+                                return true;
+                            }
+                        }
                         if (!this.f_97732_.m_142621_().m_41619_()) {
                             if (!bl) {
                                 this.nativeClick(box, i, false);
@@ -345,7 +425,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                             this.warn("Дождитесь ответа сервера");
                             return true;
                         } else if (m_96638_()) {
-                            if (bl) {
+                            if (bl || this.menu.movable(box.id())) {
                                 this.quickOut(box);
                             } else if (this.revealed() < this.menu.cargo() && box.target() >= this.menu.cargo()) {
                                 this.warn("Перетащите в открытую ячейку");
@@ -367,10 +447,9 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                                 return true;
                             }
                         } else {
-                            if (!bl) {
+                            if (!bl && (!menu.movable(box.id()) || box.stack().m_41741_() > 1)) {
                                 this.nativeClick(box, i, false);
                             }
-
                             return true;
                         }
                     }
@@ -438,13 +517,17 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                     return true;
                 }
 
-                if (box.id() < 1000) {
+                if (DeviceTransfers.device(box.id())) {
+                    this.submit(box.id(), box.id(), false);
+                } else if (box.id() >= 1000 || box.stack().m_41741_() == 1) {
+                    // Click-to-place uses the same revision-checked transfer as a drag.
+                    picked = true;
+                } else {
                     this.nativeClick(box, 0, false);
                 }
-
                 bl = true;
             } finally {
-                this.cancelDrag();
+                if (!picked || moved) this.cancelDrag();
             }
 
             return bl;
@@ -486,8 +569,11 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                             } else {
                                 this.warn("Нет места для поворота");
                             }
-                        } else if (BoardMenu.grid(box.raw())) {
-                            this.submit(box.id(), box.id(), !box.rotated());
+                        } else if (menu.rotates(box.id())) {
+                            if (menu.cargoCell(box.id()) && box.id() + (FieldGrid.height(itemStack, !box.rotated()) - 1)
+                                    * menu.cols() + FieldGrid.width(itemStack, !box.rotated()) > revealed()) {
+                                warn("Дождитесь окончания обыска");
+                            } else this.submit(box.id(), box.id(), !box.rotated());
                         }
 
                         return true;
@@ -538,7 +624,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             try {
                 boardPanel.left(guiGraphics, font, k, l);
                 this.header(guiGraphics);
-                boardPanel.draw(guiGraphics, font, box, this.drag, this.can(box));
+                boardPanel.draw(guiGraphics, font, box, this.drag, this.can(box), this.turn);
                 this.progress(guiGraphics, boardPanel);
                 if (this.menu.personal()) {
                     this.trade.draw(guiGraphics, font, this.drag, box, k, l, this.waiting);
@@ -564,19 +650,20 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 }
 
                 if (this.drag != null) {
-                    BoardPanel.item(guiGraphics, font, this.drag.stack(), k - 9, l - 9, 18);
+                    FieldItemPreview.cursor(guiGraphics, font, this.drag.stack(), k, l, this.turn);
                     boolean bl = box != null && BoardMenu.pack(box.target());
                     int p = bl ? BoardMenu.width(this.drag.stack(), this.turn) : FieldGrid.width(this.drag.stack(), this.turn);
                     int q = bl ? BoardMenu.height(this.drag.stack(), this.turn) : FieldGrid.height(this.drag.stack(), this.turn);
-                    BoardPanel.label(guiGraphics, font, p + "×" + q, k + 10, l - 6, 32, -19887);
+                    BoardPanel.label(guiGraphics, font, p + "×" + q, k + (FieldLoadout.gun(this.drag.stack()) ? p * 9 + 2 : 10), l - 6, 32, -19887);
                 } else if (!itemStack.m_41619_()) {
-                    BoardPanel.item(guiGraphics, font, itemStack, k - 9, l - 9, 18);
+                    FieldItemPreview.cursor(guiGraphics, font, itemStack, k, l, FieldGrid.turned(itemStack));
                 }
             } finally {
                 fit.end(guiGraphics);
             }
 
-            if (this.drag == null && itemStack.m_41619_() && box != null && !box.stack().m_41619_()) {
+            if (this.drag == null && itemStack.m_41619_() && box != null && !box.stack().m_41619_()
+                    && (!FieldLoadout.gun(box.stack()) || m_96638_())) {
                 guiGraphics.m_280153_(font, box.stack(), this.mx, this.my);
             }
         }
@@ -617,10 +704,24 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         FieldInk.panel(g,225,172,210,33,0xb0111813,FieldInk.LINE);
         boolean full=cell!=null && !cell.stack().m_41619_();
         if (full) {
-            BoardPanel.item(g,this.f_96547_,cell.stack(),231,178,20);
-            FieldInk.head(g,cell.stack().m_41786_().getString(),257,179,170,FieldInk.PAPER);
-            String line=cell.stack().m_41613_()+" шт.   ·   "+cell.width()+" × "+cell.height();
-            FieldInk.text(g,line,257,192,170,FieldInk.QUIET);
+            boolean gun = FieldLoadout.gun(cell.stack());
+            int preview = gun ? 82 : 22;
+            FieldItemPreview.draw(g,this.f_96547_,cell.stack(),228,174,preview,29,false);
+            int textX = 234 + preview;
+            FieldInk.head(g,cell.stack().m_41786_().getString(),textX,179,428-textX,FieldInk.PAPER);
+            int w = gun ? FieldGrid.width(cell.stack(), cell.rotated()) : cell.width();
+            int h = gun ? FieldGrid.height(cell.stack(), cell.rotated()) : cell.height();
+            String line=cell.stack().m_41613_()+" шт.   ·   "+w+" × "+h;
+            if (FieldLoadout.pocket(cell.raw())) line += "   ·   " + PocketActions.label(cell.raw());
+            if (cell.compressed(menu)) {
+                line = "Нужно место   " + FieldGrid.width(cell.stack(), cell.rotated()) + " × "
+                    + FieldGrid.height(cell.stack(), cell.rotated());
+            }
+            FieldInk.text(g,line,textX,192,428-textX,cell.compressed(menu) ? FieldInk.GOLD : FieldInk.QUIET);
+        } else if (cell != null && FieldLoadout.pocket(cell.raw())) {
+            FieldInk.icon(g,FieldAtlas.HEALTH,233,179,18,FieldInk.OLIVE);
+            FieldInk.head(g,"Карман   ·   "+PocketActions.label(cell.raw()),257,179,170,FieldInk.PAPER);
+            FieldInk.text(g,"Пластина, аптечка или граната",257,192,172,FieldInk.QUIET);
         } else {
             boolean hidden=cell!=null && this.concealed(cell.target());
             FieldInk.icon(g,hidden?FieldAtlas.LOCK:FieldAtlas.SEARCH,233,179,18,FieldInk.SOFT);
@@ -631,7 +732,10 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         FieldInk.hint(g,226,231,97,"R","Повернуть");
         FieldInk.hint(g,328,231,107,"Shift + ЛКМ","Быстро");
         FieldInk.rect(g,226,253,208,1,FieldInk.LINE);
-        FieldInk.hint(g,226,282,208,"Esc",this.trade.pending()||this.drag!=null?"Отменить действие":"Закрыть");
+        FieldInk.hint(g,226,282,100,"Esc",this.trade.pending()||this.drag!=null?"Отменить":"Закрыть");
+        if (full && this.drag == null && FieldLoadout.gun(cell.stack())) {
+            FieldInk.hint(g,328,282,106,"Shift","Свойства");
+        }
     }
 
     // This screen projects slots independently of the inherited container rectangle.

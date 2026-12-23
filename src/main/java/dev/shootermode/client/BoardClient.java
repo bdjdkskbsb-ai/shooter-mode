@@ -6,6 +6,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.DispenserScreen;
+import net.minecraft.client.gui.screens.inventory.HopperScreen;
+import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraftforge.client.event.ScreenEvent.Opening;
@@ -24,11 +27,14 @@ public final class BoardClient {
     public static boolean route(Opening opening) {
         Minecraft minecraft = Minecraft.m_91087_();
         Screen screen = opening.getNewScreen();
-        if (screen != null && minecraft.f_91074_ != null && FieldUiState.activeGame(minecraft) && FieldUiState.prefersField()) {
+        if (screen != null && minecraft.f_91074_ != null && FieldUiState.enabled(minecraft)
+                && (!ClientState.inMatch() || "ALIVE".equals(ClientState.status()) && !"ENDING".equals(ClientState.str("st")))) {
             Class class_ = screen.getClass();
             boolean bl = class_ == InventoryScreen.class || class_ == FieldInventoryScreen.class;
             boolean bl1 = class_.getName().equals("com.atsuishio.superbwarfare.client.screens.VehicleScreen");
-            if (!bl && !bl1 && class_ != ContainerScreen.class) {
+            boolean loot = class_ == ContainerScreen.class || class_ == ShulkerBoxScreen.class
+                || class_ == HopperScreen.class || class_ == DispenserScreen.class;
+            if (!bl && !bl1 && !loot) {
                 return false;
             } else if (screen instanceof AbstractContainerScreen abstractContainerScreen) {
                 AbstractContainerMenu abstractContainerMenu = abstractContainerScreen.m_6262_();

@@ -1,6 +1,7 @@
 package dev.shootermode.survival;
 
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -373,7 +374,10 @@ public final class RecoveryLoot {
         int i = itemStack.m_41613_();
 
         for (int j = 0; j < 2 && i > 0; j++) {
-            for (int k = 0; k < 36 && i > 0; k++) {
+            for (int step = 0; step < 36 && i > 0; step++) {
+                int k = FieldLoadout.supply(itemStack) ? (step + FieldLoadout.WEAPONS) % 36 :
+                    FieldLoadout.weapon(itemStack) ? step : (step + 9) % 36;
+                if (!FieldLoadout.accepts(k, itemStack)) continue;
                 ItemStack itemStack1 = map.getOrDefault(k, inventory.m_8020_(k));
                 boolean bl = itemStack1.m_41619_();
                 if (bl == (j == 1) && (bl || ItemStack.m_150942_(itemStack1, itemStack))) {

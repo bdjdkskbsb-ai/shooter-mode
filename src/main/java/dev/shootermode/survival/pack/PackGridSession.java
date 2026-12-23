@@ -24,6 +24,7 @@ final class PackGridSession {
     private NonNullList<ItemStack> items;
     private List<PackGridRules.Entry> layout;
     private boolean closed;
+    private boolean recovery;
 
     static Optional<PackGridSession> open(
         ItemStack itemStack, int i, BooleanSupplier booleanSupplier, Runnable runnable, Function<ItemStack, PackGridRules.Size> function
@@ -31,15 +32,32 @@ final class PackGridSession {
         if (!itemStack.m_41619_() && (i == 3 || i == 4) && booleanSupplier.getAsBoolean()) {
             CompoundTag compoundTag = itemStack.m_41737_("ShooterFieldPackItems");
             CompoundTag compoundTag1 = compoundTag == null ? new CompoundTag() : compoundTag.m_6426_();
-            NonNullList nonNullList = NonNullList.m_122780_(i * 9, ItemStack.f_41583_);
+            NonNullList<ItemStack> nonNullList = NonNullList.m_122780_(i * 9, ItemStack.f_41583_);
             if (!readItems(compoundTag1, nonNullList)) {
                 return Optional.empty();
             } else {
-                HashMap hashMap = sizes(nonNullList, function);
-                Optional optional = compoundTag1.m_128441_("GridLayoutV1") ? PackGridLayout.read(i, compoundTag1, hashMap) : PackGridLayout.migrate(i, hashMap);
-                return optional.map(
-                    list -> new PackGridSession(itemStack, i, booleanSupplier, runnable, function, compoundTag1, nonNullList, (List<PackGridRules.Entry>)list)
-                );
+                var sizes = sizes(nonNullList, function);
+                boolean saved = compoundTag1.m_128441_(PackGridLayout.KEY);
+                Optional<List<PackGridRules.Entry>> layout = saved
+                    ? PackGridLayout.read(i, compoundTag1, sizes) : PackGridLayout.migrate(i, sizes);
+                boolean recovery = false;
+                if (layout.isEmpty()) {
+                    // Validate the old format first. Never repair corrupt or duplicate entries by guessing.
+                    var old = sizes(nonNullList, GridPackMenu::legacySize);
+                    if (old.equals(sizes)) return Optional.empty();
+                    Optional<List<PackGridRules.Entry>> legacy = saved
+                        ? PackGridLayout.read(i, compoundTag1, old) : PackGridLayout.migrate(i, old);
+                    if (legacy.isEmpty()) return Optional.empty();
+                    layout = PackGridLayout.migrate(i, sizes);
+                    if (layout.isEmpty()) {
+                        layout = legacy;
+                        recovery = true;
+                    }
+                }
+                PackGridSession session = new PackGridSession(itemStack, i, booleanSupplier, runnable, function,
+                    compoundTag1, nonNullList, layout.get());
+                session.recovery = recovery;
+                return Optional.of(session);
             }
         } else {
             return Optional.empty();
@@ -145,7 +163,7 @@ final class PackGridSession {
     }
 
     boolean move(int i, int j, int k, boolean bl) {
-        boolean bl1 = this.live()
+        boolean bl1 = !recovery && this.live()
             && this.validSlot(i)
             && PackGridRules.move(this.rows, this.layout, PackGridLayout.id(i), j, k, bl)
                 .map(list -> this.commit(this.items, (List<PackGridRules.Entry>)list))
@@ -158,7 +176,7 @@ final class PackGridSession {
     }
 
     boolean deposit(Inventory inventory, int i, int j, int k, boolean bl) {
-        if (this.live() && i >= 0 && i < 36) {
+        if (!recovery && this.live() && i >= 0 && i < 36) {
             ItemStack itemStack = inventory.m_8020_(i);
             if (!itemStack.m_41619_() && itemStack.m_41613_() <= itemStack.m_41741_() && FieldPacks.nestable(itemStack)) {
                 int l = -1;
@@ -176,7 +194,7 @@ final class PackGridSession {
                     ArrayList arrayList = new ArrayList<>(this.layout);
                     arrayList.add(new PackGridRules.Entry(PackGridLayout.id(l), j, k, this.sizeOf.apply(itemStack), bl));
                     NonNullList nonNullList = this.copyItems();
-                    nonNullList.set(l, itemStack.m_41777_());
+                    nonNullList.set(l, FieldGrid.copyTurn(itemStack, false));
                     if (!this.commit(nonNullList, arrayList)) {
                         return false;
                     } else {
@@ -195,8 +213,12 @@ final class PackGridSession {
     }
 
     boolean withdraw(Inventory inventory, int i, int j) {
+        return withdraw(inventory, i, j, false);
+    }
+
+    boolean withdraw(Inventory inventory, int i, int j, boolean turned) {
         if (this.live() && this.validSlot(i) && j >= 0 && j < 36 && inventory.m_8020_(j).m_41619_() && !this.items.get(i).m_41619_()) {
-            ItemStack itemStack = this.items.get(i);
+            ItemStack itemStack = FieldGrid.copyTurn(this.items.get(i), turned);
             NonNullList nonNullList = this.copyItems();
             nonNullList.set(i, ItemStack.f_41583_);
             List list = this.layout.stream().filter(entry -> !entry.id().equals(PackGridLayout.id(i))).toList();
@@ -228,11 +250,23 @@ final class PackGridSession {
             return false;
         } else {
             CompoundTag compoundTag = ContainerHelper.m_18976_(this.revision.m_6426_(), nonNullList, true);
-            Optional optional = PackGridLayout.write(this.rows, compoundTag, sizes(nonNullList, this.sizeOf), list);
+            var target = sizes(nonNullList, sizeOf);
+            boolean stillRecovering = false;
+            if (recovery) {
+                // A full Alpha77 bag remains withdraw-only until the larger models fit.
+                var upgraded = PackGridLayout.migrate(rows, target);
+                if (upgraded.isPresent()) list = upgraded.get();
+                else {
+                    target = sizes(nonNullList, GridPackMenu::legacySize);
+                    stillRecovering = true;
+                }
+            }
+            Optional<CompoundTag> optional = PackGridLayout.write(this.rows, compoundTag, target, list);
             if (optional.isEmpty()) {
                 return false;
             } else {
-                this.revision = (CompoundTag)optional.get();
+                this.revision = optional.get();
+                this.recovery = stillRecovering;
                 this.pack.m_41700_("ShooterFieldPackItems", this.revision.m_6426_());
                 this.items = nonNullList;
                 this.layout = List.copyOf(list);

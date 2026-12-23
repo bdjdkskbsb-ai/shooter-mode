@@ -18,7 +18,6 @@ import net.minecraft.world.level.GameType;
 
 public final class FieldGrid {
     private static final String TURN = "ShooterModeFieldTurnV1";
-    private static final String GUN = "com.atsuishio.superbwarfare.item.gun.GunItem";
     private static final int FIRST = 9;
     private static final int END = 36;
     private static final int[] BASE = new int[]{9, 13, 21};
@@ -34,20 +33,6 @@ public final class FieldGrid {
 
     private static int shape(ItemStack itemStack) {
         if (!itemStack.m_41619_() && itemStack.m_41741_() == 1) {
-            for (Class class_x = itemStack.m_41720_().getClass(); class_x != null; class_x = class_x.getSuperclass()) {
-                if ("com.atsuishio.superbwarfare.item.gun.GunItem".equals(class_x.getName())) {
-                    boolean bl = false;
-
-                    for (Class gunClass = itemStack.m_41720_().getClass(); gunClass != class_x; gunClass = gunClass.getSuperclass()) {
-                        if (gunClass.getName().startsWith("com.atsuishio.superbwarfare.item.gun.handgun.")) {
-                            bl = true;
-                        }
-                    }
-
-                    return bl ? 33 : 49;
-                }
-            }
-
             PackGridRules.Size size = GridPackMenu.size(itemStack);
             return size.width() << 4 | size.height();
         } else {
@@ -340,7 +325,7 @@ public final class FieldGrid {
             if (owns(slot, inventory, k) && owns(slot1, inventory, l) && slot.m_8010_(serverPlayer)) {
                 ItemStack itemStack = slot.m_7993_();
                 ItemStack itemStack1 = slot1.m_7993_();
-                if (!itemStack.m_41619_() && slot1.m_5857_(itemStack)) {
+                if (!itemStack.m_41619_() && FieldLoadout.accepts(l, itemStack) && slot1.m_5857_(itemStack)) {
                     int m = slot1.m_5866_(itemStack);
                     ItemStack itemStack2;
                     ItemStack itemStack3;
@@ -365,7 +350,7 @@ public final class FieldGrid {
                         itemStack2 = itemStack.m_255036_(itemStack.m_41613_() - n);
                         itemStack3 = itemStack1.m_255036_(itemStack1.m_41613_() + n);
                     } else {
-                        if (!slot1.m_8010_(serverPlayer)
+                        if (!FieldLoadout.accepts(k, itemStack1) || !slot1.m_8010_(serverPlayer)
                             || !slot.m_5857_(itemStack1)
                             || itemStack.m_41613_() > m
                             || itemStack1.m_41613_() > slot.m_5866_(itemStack1)) {
@@ -389,8 +374,7 @@ public final class FieldGrid {
                         itemStack2 = copyTurn(itemStack1, bl1);
                     }
 
-                    slot.m_269060_(itemStack2);
-                    slot1.m_269060_(itemStack3);
+                    BoardTransfer.transfer(slot, itemStack2, slot1, itemStack3);
                     inventoryMenu.m_38946_();
                 }
             }

@@ -19,18 +19,15 @@ import net.minecraftforge.eventbus.api.EventPriority;
 
 public final class FieldMovementKeys {
     static final KeyMapping PRONE = new KeyMapping("key.shootermode.prone", 90, "key.categories.shootermode");
-    static final KeyMapping LEDGE = new KeyMapping("key.shootermode.ledge", 85, "key.categories.shootermode");
     static LocalPlayer owner;
     static boolean forced;
     static boolean previousP;
-    static boolean previousL;
     static int wait;
     private static boolean rawProne;
-    private static boolean rawLedge;
     private static boolean latchedP;
-    private static boolean latchedL;
 
     public static void register() {
+        MantleClient.register();
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, FieldMovementKeys::tick);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, FieldMovementKeys::key);
         MinecraftForge.EVENT_BUS.addListener(FieldMovementKeys::input);
@@ -39,11 +36,11 @@ public final class FieldMovementKeys {
 
     public static void keys(RegisterKeyMappingsEvent registerKeyMappingsEvent) {
         registerKeyMappingsEvent.register(PRONE);
-        registerKeyMappingsEvent.register(LEDGE);
     }
 
     private static void logout(LoggingOut loggingOut) {
         clear();
+        MantleClient.clear();
         owner = null;
     }
 
@@ -51,12 +48,8 @@ public final class FieldMovementKeys {
         if (forced && owner != null && owner.getForcedPose() == Pose.SWIMMING) {
             owner.setForcedPose(null);
         }
-
-        latchedL = false;
         latchedP = false;
-        rawLedge = false;
         rawProne = false;
-        previousL = false;
         previousP = false;
         forced = false;
         wait = 0;
@@ -65,6 +58,7 @@ public final class FieldMovementKeys {
     private static void track(Minecraft minecraft) {
         if (owner != minecraft.f_91074_) {
             clear();
+            MantleClient.clear();
             owner = minecraft.f_91074_;
         }
     }
@@ -75,7 +69,7 @@ public final class FieldMovementKeys {
         } else {
             Minecraft minecraft = Minecraft.m_91087_();
             track(minecraft);
-            if (owner == null) {
+            if (owner == null || MantleClient.receive(string1)) {
                 return true;
             } else if ("up".equals(string1)) {
                 clear();
@@ -124,41 +118,28 @@ public final class FieldMovementKeys {
         Minecraft minecraft = Minecraft.m_91087_();
         track(minecraft);
         boolean bl = PRONE.m_90832_(key.getKey(), key.getScanCode());
-        boolean bl1 = LEDGE.m_90832_(key.getKey(), key.getScanCode());
         if (key.getAction() == 0) {
             if (bl) {
                 latchedP = false;
-            }
-
-            if (bl1) {
-                latchedL = false;
             }
         } else if (key.getAction() == 1 && SurvivalControls.ready(minecraft)) {
             if (bl && !latchedP && PRONE.isConflictContextAndModifierActive()) {
                 latchedP = true;
                 rawProne = true;
             }
-
-            if (bl1 && !latchedL && LEDGE.isConflictContextAndModifierActive()) {
-                latchedL = true;
-                rawLedge = true;
-            }
         }
     }
 
     static void start(Minecraft minecraft) {
         track(minecraft);
+        MantleClient.tick(minecraft);
         boolean bl = (drain(PRONE) && !previousP || rawProne) && PRONE.isConflictContextAndModifierActive();
-        boolean bl1 = (drain(LEDGE) && !previousL || rawLedge) && LEDGE.isConflictContextAndModifierActive();
-        rawLedge = false;
         rawProne = false;
         if (!SurvivalControls.ready(minecraft)) {
-            latchedL = false;
             latchedP = false;
         }
 
         previousP = PRONE.m_90857_();
-        previousL = LEDGE.m_90857_();
         if (forced
             && (
                 --wait <= 0
@@ -179,11 +160,11 @@ public final class FieldMovementKeys {
         if (SurvivalControls.ready(minecraft)) {
             KeyMapping keyMapping = minecraft.f_91066_.f_92092_;
             KeyMapping keyMapping1 = minecraft.f_91066_.f_92094_;
-            if (SurvivalControls.claims(PRONE, keyMapping) || SurvivalControls.claims(LEDGE, keyMapping)) {
+            if (SurvivalControls.claims(PRONE, keyMapping)) {
                 drain(keyMapping);
             }
 
-            if (SurvivalControls.same(keyMapping1, PRONE) || SurvivalControls.same(keyMapping1, LEDGE)) {
+            if (SurvivalControls.same(keyMapping1, PRONE)) {
                 drain(keyMapping1);
             }
 
@@ -193,14 +174,6 @@ public final class FieldMovementKeys {
                     && !SurvivalControls.same(PRONE, SurvivalControls.DROP)
                     && !SurvivalControls.same(PRONE, SurvivalControls.GRENADES)) {
                     Net.toServer("fieldMotion", forced ? "up" : "down");
-                } else if (!bl
-                    && bl1
-                    && !forced
-                    && (owner.f_108618_.f_108567_ > 0.01F || minecraft.f_91066_.f_92085_.m_90857_())
-                    && !SurvivalControls.occupied(LEDGE)
-                    && !SurvivalControls.same(LEDGE, SurvivalControls.DROP)
-                    && !SurvivalControls.same(LEDGE, SurvivalControls.GRENADES)) {
-                    Net.toServer("fieldMotion", "ledge");
                 }
             }
         }
@@ -209,6 +182,7 @@ public final class FieldMovementKeys {
     static void input(MovementInputUpdateEvent movementInputUpdateEvent) {
         Minecraft minecraft = Minecraft.m_91087_();
         if (movementInputUpdateEvent.getEntity() == minecraft.f_91074_ && SurvivalControls.ready(minecraft)) {
+            if (!forced && MantleClient.input(minecraft, movementInputUpdateEvent.getInput())) return;
             adjust(minecraft.f_91074_, movementInputUpdateEvent.getInput());
         }
     }

@@ -3,6 +3,7 @@ package dev.shootermode.client;
 import dev.shootermode.survival.WarehouseGrid;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -51,7 +52,7 @@ final class SupplyDrawing {
         for (SurvivalShopScreen.Pick pick : survivalShopScreen.plan.values()) {
             for (BoardPanel.Box box1 : boardPanel.cells) {
                 if (SurvivalShopScreen.destination(box1) == pick.slot()) {
-                    guiGraphics.m_280509_(box1.x(), box1.y(), box1.x() + box1.size(), box1.y() + 2, -19887);
+                    guiGraphics.m_280509_(box1.x(), box1.y(), box1.x() + box1.tileW() * box1.width(), box1.y() + 2, -19887);
                 }
             }
         }
@@ -87,7 +88,8 @@ final class SupplyDrawing {
                         guiGraphics, k, l, m, n, !bl1 && !string2.equals(survivalShopScreen.selected) ? -12036541 : -19887, p == 0 ? -14605279 : -13352659
                     );
                     if (p > 0) {
-                        BoardPanel.item(guiGraphics, font, itemStack1.m_255036_(p * (offer2 == null ? 1 : offer2.units())), k + m / 2 - 10, l + n / 2 - 10, 20);
+                        FieldItemPreview.draw(guiGraphics, font, itemStack1.m_255036_(p * (offer2 == null ? 1 : offer2.units())),
+                            k, l, m, n, pos.rotated());
                     } else {
                         BoardPanel.label(guiGraphics, font, "✓", k + m / 2 - 4, l + n / 2 - 4, 12, -7549294);
                     }
@@ -174,7 +176,7 @@ final class SupplyDrawing {
                 } else if (!bl2 && box != null) {
                     ItemStack itemStack3 = box.stack();
                     int v = box.raw();
-                    boolean bl3 = box.editable() && v >= 0 && v < 40;
+                    boolean bl3 = box.editable() && v >= 0 && v < 40 && FieldLoadout.accepts(v, survivalShopScreen.held);
                     if (bl3 && itemStack3.m_41619_() && BoardMenu.grid(v)) {
                         bl3 = FieldGrid.fits(boardPanel.view, survivalShopScreen.held, v, survivalShopScreen.turned, -1);
                     }
@@ -187,10 +189,12 @@ final class SupplyDrawing {
                         bl3 = boardPanel.p.f_36095_.m_38853_(box.id()).m_5857_(survivalShopScreen.held);
                     }
 
-                    guiGraphics.m_280509_(box.x(), box.y(), box.x() + 18, box.y() + 18, bl3 ? -2007972484 : -1997578416);
+                    BoardPanel.highlight(guiGraphics, box, survivalShopScreen.held, survivalShopScreen.turned, bl3);
                 }
 
-                BoardPanel.item(guiGraphics, font, survivalShopScreen.held.m_255036_(survivalShopScreen.units), i - 8, j - 8, 18);
+                if (!survivalShopScreen.offers.containsKey(survivalShopScreen.drag)) {
+                    FieldItemPreview.cursor(guiGraphics, font, survivalShopScreen.held.m_255036_(survivalShopScreen.units), i, j, survivalShopScreen.turned);
+                }
             }
 
             if (!survivalShopScreen.drag.isEmpty() && survivalShopScreen.offers.containsKey(survivalShopScreen.drag)) {
@@ -212,10 +216,10 @@ final class SupplyDrawing {
                         bl4 = false;
                     }
 
-                    guiGraphics.m_280509_(box.x(), box.y(), box.x() + 18, box.y() + 18, bl4 ? -2007972484 : -1997578416);
+                    BoardPanel.highlight(guiGraphics, box, itemStack4, survivalShopScreen.turned, bl4);
                 }
 
-                BoardPanel.item(guiGraphics, font, offer1.icon(), i - 8, j - 8, 18);
+                FieldItemPreview.cursor(guiGraphics, font, offer1.icon(), i, j, survivalShopScreen.turned);
             }
         } else {
             List list = survivalShopScreen.catalog();
@@ -237,8 +241,9 @@ final class SupplyDrawing {
                 int x = 50 + t * 20;
                 boolean bl5 = i >= 226 && i < 434 && j >= x && j < x + 20;
                 BoardPanel.tile(guiGraphics, 226, x, 208, 20, !bl5 && u != survivalShopScreen.focus ? -12036541 : -19887, -15459562);
-                BoardPanel.item(guiGraphics, font, offer3.icon(), 227, x + 1, 18);
-                BoardPanel.label(guiGraphics, font, offer3.name(), 248, x + 6, 91, -1447206);
+                int previewWidth = FieldLoadout.gun(offer3.icon()) ? 49 : 18;
+                FieldItemPreview.draw(guiGraphics, font, offer3.icon(), 227, x + 1, previewWidth, 18, false);
+                BoardPanel.label(guiGraphics, font, offer3.name(), 230 + previewWidth, x + 6, 108 - previewWidth, -1447206);
                 BoardPanel.label(guiGraphics, font, offer3.price() + "", 340, x + 6, 29, -5918561);
                 BoardPanel.label(guiGraphics, font, "−", 377, x + 6, 10, -5918561);
                 BoardPanel.label(guiGraphics, font, survivalShopScreen.basket.getOrDefault(offer3.id(), 0) + "", 394, x + 6, 16, -1447206);

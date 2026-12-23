@@ -2,6 +2,8 @@ package dev.shootermode.survival.pack;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.shootermode.game.GameManager;
+import dev.shootermode.game.PlayerData;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.FieldTrade;
 import dev.shootermode.survival.SurvivalEvents;
@@ -105,9 +107,15 @@ public final class BoardTransfer {
         jsonObject.add("items", jsonArray);
     }
 
+    private static boolean match(ServerPlayer player) {
+        PlayerData data = GameManager.data(player);
+        return data != null && data.status == PlayerData.Status.ALIVE && GameManager.state != GameManager.State.ENDING;
+    }
+
     private static void reply(ServerPlayer serverPlayer, long l, boolean bl) {
+        boolean pvp = match(serverPlayer);
         AbstractContainerMenu abstractContainerMenu = serverPlayer.f_36096_;
-        ItemStack itemStack = FieldPacks.startupCurrent(serverPlayer);
+        ItemStack itemStack = pvp ? EMPTY : FieldPacks.startupCurrent(serverPlayer);
         ItemStack[] itemStacks = new ItemStack[abstractContainerMenu.f_38839_.size()];
 
         for (int i = 0; i < itemStacks.length; i++) {
@@ -115,13 +123,22 @@ public final class BoardTransfer {
         }
 
         BoardTransfer.Ticket ticket = new BoardTransfer.Ticket(
-            NEXT.incrementAndGet(), l, new WeakReference<>(abstractContainerMenu), itemStack, itemStack.m_41777_(), itemStacks
+            NEXT.incrementAndGet(), l, new WeakReference<>(abstractContainerMenu), itemStack, itemStack.m_41777_(), itemStacks, pvp,
+            pvp ? null : DeviceTransfers.View.capture(serverPlayer)
         );
         JsonObject jsonObject = new JsonObject();
         jsonObject.addProperty("rev", ticket.revision);
         jsonObject.addProperty("menu", abstractContainerMenu.f_38840_);
-        describe(serverPlayer, jsonObject);
-        FieldTrade.describe(serverPlayer, jsonObject, ticket.revision);
+        if (pvp) {
+            // No survival inventory, sale quote or device data crosses into a match.
+            jsonObject.addProperty("active", 0);
+            jsonObject.addProperty("rows", 0);
+            jsonObject.addProperty("blocked", false);
+            jsonObject.add("items", new JsonArray());
+        } else {
+            describe(serverPlayer, jsonObject);
+            FieldTrade.describe(serverPlayer, jsonObject, ticket.revision);
+        }
         jsonObject.addProperty("reject", bl);
         tickets.put(serverPlayer, ticket);
         Net.toPlayer(serverPlayer, "fieldBoard", jsonObject.toString());
@@ -134,7 +151,7 @@ public final class BoardTransfer {
             || !serverPlayer.m_6084_()
             || serverPlayer.m_213877_()
             || serverPlayer.f_8941_.m_9290_() != GameType.SURVIVAL
-            || !SurvivalEvents.activeIn(serverPlayer.m_284548_())
+            || (!SurvivalEvents.activeIn(serverPlayer.m_284548_()) && !match(serverPlayer))
             || string1 == null
             || string1.length() > 80) {
             return true;
@@ -160,6 +177,7 @@ public final class BoardTransfer {
                         if (bl && m == l) {
                             return true;
                         } else {
+                            if (bl && boardMenu.personal() && !tickets.containsKey(serverPlayer)) FieldLoadout.arrange(serverPlayer, false);
                             frames.put(serverPlayer, l);
                             boolean bl2 = false;
                             if (!bl) {
@@ -174,9 +192,12 @@ public final class BoardTransfer {
                                     || l - ticket.tick > 600L
                                     || abstractContainerMenu != ticket.menu.get()
                                     || serverPlayer.m_6117_()
-                                    || !abstractContainerMenu.m_142621_().m_41619_()
-                                    || FieldPacks.startupCurrent(serverPlayer) != ticket.pack
-                                    || !same(ticket.pack, ticket.snapshot)
+                                    || (!abstractContainerMenu.m_142621_().m_41619_()
+                                        && (ticket.pvp || bl1 || !strings[1].equals(Integer.toString(DeviceTransfers.CURSOR))))
+                                    || ticket.pvp != match(serverPlayer)
+                                    || (ticket.pvp && bl1)
+                                    || (!ticket.pvp && (FieldPacks.startupCurrent(serverPlayer) != ticket.pack
+                                        || !same(ticket.pack, ticket.snapshot)))
                                     || (
                                         bl1
                                             ? !sell(serverPlayer, boardMenu, ticket, Integer.parseInt(strings[2]), Integer.parseInt(strings[3]))
@@ -213,7 +234,7 @@ public final class BoardTransfer {
 
     private static boolean checked(ServerPlayer serverPlayer, BoardMenu boardMenu, BoardTransfer.Ticket ticket, int i) {
         if (BoardMenu.pack(i) || i == 1100) {
-            return true;
+            return !ticket.pvp;
         } else if (boardMenu.movable(i) && i < ticket.slots.length) {
             Slot slot = serverPlayer.f_36096_.m_38853_(i);
             return slot.m_6659_() && same(slot.m_7993_(), ticket.slots[i]);
@@ -223,6 +244,14 @@ public final class BoardTransfer {
     }
 
     private static boolean move(ServerPlayer serverPlayer, BoardMenu boardMenu, BoardTransfer.Ticket ticket, int i, int j, boolean bl) {
+        if (DeviceTransfers.device(i) || DeviceTransfers.device(j)) {
+            if (ticket.pvp) return false;
+            if (!DeviceTransfers.device(i) && i != DeviceTransfers.CURSOR && !checked(serverPlayer, boardMenu, ticket, i)) return false;
+            if (!DeviceTransfers.device(j) && !checked(serverPlayer, boardMenu, ticket, j)) return false;
+            boolean moved = DeviceTransfers.move(serverPlayer, boardMenu, ticket.devices, ticket.pack, i, j, bl);
+            FieldDeviceSlots.sync(serverPlayer);
+            return moved;
+        }
         if (checked(serverPlayer, boardMenu, ticket, i) && checked(serverPlayer, boardMenu, ticket, j)) {
             AbstractContainerMenu abstractContainerMenu = serverPlayer.f_36096_;
             Inventory inventory = serverPlayer.m_150109_();
@@ -235,7 +264,7 @@ public final class BoardTransfer {
                         int n = boardMenu.raw(j);
                         if (!slot2.m_7993_().m_41619_() && i != j) {
                             ItemStack itemStack5 = slot2.m_7993_();
-                            if (ItemStack.m_150942_(itemStack3, itemStack5) && slot2.m_5857_(itemStack3) && itemStack3.m_41741_() > 1) {
+                            if (FieldLoadout.accepts(n, itemStack3) && ItemStack.m_150942_(itemStack3, itemStack5) && slot2.m_5857_(itemStack3) && itemStack3.m_41741_() > 1) {
                                 int o = Math.min(itemStack3.m_41613_(), slot2.m_5866_(itemStack3) - itemStack5.m_41613_());
                                 return o <= 0
                                     ? false
@@ -243,8 +272,8 @@ public final class BoardTransfer {
                             } else {
                                 return false;
                             }
-                        } else if (BoardMenu.canPlace(serverPlayer, boardMenu, j, itemStack3, bl, i) && (i != j || BoardMenu.grid(n))) {
-                            ItemStack itemStack4 = FieldGrid.copyTurn(itemStack3, BoardMenu.grid(n) && bl);
+                        } else if (BoardMenu.canPlace(serverPlayer, boardMenu, j, itemStack3, bl, i) && (i != j || boardMenu.rotates(j))) {
+                            ItemStack itemStack4 = FieldGrid.copyTurn(itemStack3, boardMenu.rotates(j) && bl);
                             return transfer(slot1, EMPTY, slot2, itemStack4);
                         } else {
                             return false;
@@ -282,7 +311,7 @@ public final class BoardTransfer {
                                         ticket,
                                         abstractContainerMenu.m_38853_(j),
                                         itemStack2,
-                                        FieldGrid.copyTurn(itemStack1, BoardMenu.grid(boardMenu.raw(j)) && bl)
+                                        FieldGrid.copyTurn(itemStack1, boardMenu.rotates(j) && bl)
                                     );
                             }
                         }
@@ -335,7 +364,7 @@ public final class BoardTransfer {
         }
     }
 
-    private static boolean transfer(Slot slot, ItemStack itemStack, Slot slot1, ItemStack itemStack1) {
+    static boolean transfer(Slot slot, ItemStack itemStack, Slot slot1, ItemStack itemStack1) {
         ItemStack itemStack2 = slot.m_7993_().m_41777_();
         ItemStack itemStack3 = slot1.m_7993_().m_41777_();
         boolean bl = false;
@@ -372,28 +401,24 @@ public final class BoardTransfer {
     private static boolean swap(ServerPlayer serverPlayer, BoardTransfer.Ticket ticket, Slot slot, ItemStack itemStack, ItemStack itemStack1) {
         if (FieldPacks.startupCurrent(serverPlayer) == ticket.pack && same(ticket.pack, ticket.snapshot)) {
             ItemStack itemStack2 = slot.m_7993_().m_41777_();
-            boolean bl = false;
-
-            boolean bl1;
+            boolean committed = false;
             try {
-                return write(slot, itemStack1)
+                committed = write(slot, itemStack1)
                     && FieldPacks.startupCurrent(serverPlayer) == ticket.pack
                     && same(ticket.pack, ticket.snapshot)
                     && FieldPacks.startupSwap(serverPlayer, ticket.pack, itemStack);
-            } catch (RuntimeException runtimeException) {
-                bl1 = false;
+                return committed;
+            } catch (RuntimeException failure) {
+                return false;
             } finally {
-                if (!bl) {
-                    restore(slot, itemStack2);
-                }
+                // Both the slot and the worn pack must commit together.
+                if (!committed) restore(slot, itemStack2);
             }
-
-            return bl1;
         } else {
             return false;
         }
     }
 
-    private record Ticket(long revision, long tick, WeakReference<AbstractContainerMenu> menu, ItemStack pack, ItemStack snapshot, ItemStack[] slots) {
+    private record Ticket(long revision, long tick, WeakReference<AbstractContainerMenu> menu, ItemStack pack, ItemStack snapshot, ItemStack[] slots, boolean pvp, DeviceTransfers.View devices) {
     }
 }

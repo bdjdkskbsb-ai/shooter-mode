@@ -222,7 +222,7 @@ final class SurvivalSetupScreen extends Screen {
                     FieldInk.text(guiGraphics,"Покупки остаются на складе. Выберите, что взять с собой.",x+18,y+31,width-18,FieldInk.PAPER);
                 }
                 if (this.bodyH>=196) {
-                    FieldInk.hint(guiGraphics,x,y+51,width,SurvivalControls.BAG.m_90863_().getString(),"Снаряжение в игре");
+                    FieldInk.hint(guiGraphics,x,y+51,width,PhysicalKeys.label(SurvivalControls.BAG),"Снаряжение в игре");
                 }
             }
         } else if (this.tab == 1) {

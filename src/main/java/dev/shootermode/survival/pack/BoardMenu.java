@@ -5,6 +5,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.DispenserMenu;
+import net.minecraft.world.inventory.HopperMenu;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.inventory.ShulkerBoxSlot;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -102,6 +106,13 @@ public record BoardMenu(int cols, int rows, boolean vehicle) {
                     } catch (LinkageError | RuntimeException | ReflectiveOperationException reflectiveOperationException) {
                         return null;
                     }
+                } else if (abstractContainerMenu.getClass() == ShulkerBoxMenu.class) {
+                    k = 3;
+                } else if (abstractContainerMenu.getClass() == HopperMenu.class) {
+                    j = 5;
+                    k = 1;
+                } else if (abstractContainerMenu.getClass() == DispenserMenu.class) {
+                    j = k = 3;
                 } else if (abstractContainerMenu.getClass() != ChestMenu.class || k < 1 || k > 6) {
                     return null;
                 }
@@ -117,7 +128,9 @@ public record BoardMenu(int cols, int rows, boolean vehicle) {
                         if (container != null && !(container instanceof Inventory) && container.m_6643_() >= j * k) {
                             for (int l = 0; l < i; l++) {
                                 Slot slot = abstractContainerMenu.m_38853_(l);
-                                if (slot == null || slot.getClass() != Slot.class) {
+                                Class<? extends Slot> expected = l < boardMenu1.cargo() && abstractContainerMenu.getClass() == ShulkerBoxMenu.class
+                                    ? ShulkerBoxSlot.class : Slot.class;
+                                if (slot == null || slot.getClass() != expected) {
                                     return null;
                                 }
 
@@ -142,6 +155,14 @@ public record BoardMenu(int cols, int rows, boolean vehicle) {
         }
     }
 
+    public boolean cargoCell(int slot) {
+        return slot >= 0 && slot < cargo();
+    }
+
+    public boolean rotates(int slot) {
+        return grid(raw(slot)) || cargoCell(slot);
+    }
+
     public static boolean canPlace(Player player, BoardMenu boardMenu, int i, ItemStack itemStack, boolean bl, int j) {
         if (boardMenu.movable(i) && !itemStack.m_41619_()) {
             Slot slot = player.f_36096_.m_38853_(i);
@@ -149,7 +170,11 @@ public record BoardMenu(int cols, int rows, boolean vehicle) {
             if (!slot.m_6659_() || !slot.m_5857_(itemStack) || itemStack.m_41613_() > slot.m_5866_(itemStack)) {
                 return false;
             } else {
-                return !slot.m_7993_().m_41619_() && i != j ? false : !grid(k) || FieldGrid.fits(player.m_150109_(), itemStack, k, bl, boardMenu.raw(j));
+                if (!FieldLoadout.accepts(k, itemStack) || !slot.m_7993_().m_41619_() && i != j) return false;
+                if (boardMenu.cargoCell(i)) {
+                    return new CargoGrid(boardMenu, player.f_36096_, j).fits(i, itemStack, bl);
+                }
+                return !grid(k) || FieldGrid.fits(player.m_150109_(), itemStack, k, bl, boardMenu.raw(j));
             }
         } else {
             return false;

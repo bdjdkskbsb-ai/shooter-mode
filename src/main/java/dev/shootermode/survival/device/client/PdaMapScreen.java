@@ -768,9 +768,10 @@ final class PdaMapScreen extends Screen {
     private void drawScale(GuiGraphics guiGraphics) {
         if (this.viewW >= 64 && this.viewH >= 32) {
             double d = PdaMapScale.blocksPerPixel(this.zoom, this.viewH);
-            byte b = 8;
-
-            while (2 * b / d < Math.min(60, this.viewW / 3)) {
+            // The widest map spans 2048 blocks. A byte used to wrap at 128 and stall at zero.
+            int b = 8;
+            int limit = Math.min(60, this.viewW / 3);
+            while (b < 2048 && 2.0 * b / d < limit) {
                 b *= 2;
             }
 

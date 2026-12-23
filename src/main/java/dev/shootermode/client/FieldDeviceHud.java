@@ -1,12 +1,9 @@
 package dev.shootermode.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.InputConstants.Key;
-import com.mojang.blaze3d.platform.InputConstants.Type;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.device.client.OffhandDeviceOpen;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered;
-import net.minecraftforge.client.settings.KeyModifier;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent.ClientTickEvent;
 import net.minecraftforge.event.TickEvent.Phase;
@@ -25,13 +21,11 @@ final class FieldDeviceHud {
     private static LocalPlayer owner;
     private static int stored;
     private static int wait;
-    private static int pending;
 
     private FieldDeviceHud() {
     }
 
     static void register() {
-        MinecraftForge.EVENT_BUS.addListener(FieldDeviceHud::handleKey);
         MinecraftForge.EVENT_BUS.addListener(FieldDeviceHud::tick);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, FieldDeviceHud::use);
     }
@@ -53,66 +47,21 @@ final class FieldDeviceHud {
     private static void track(Minecraft minecraft) {
         if (owner != minecraft.f_91074_) {
             owner = minecraft.f_91074_;
-            pending = 0;
             wait = 0;
             stored = 0;
         }
     }
 
-    private static void drain(Minecraft minecraft, int i) {
-        Key key = Type.KEYSYM.m_84895_(48 + i);
-
-        for (KeyMapping keyMapping : minecraft.f_91066_.f_92056_) {
-            if (keyMapping.getKeyModifier() == KeyModifier.NONE && key.equals(keyMapping.getKey())) {
-                while (keyMapping.m_90859_()) {
-                }
-            }
-        }
-    }
-
-    private static void tick(ClientTickEvent clientTickEvent) {
-        Minecraft minecraft = Minecraft.m_91087_();
-        track(minecraft);
-        if (clientTickEvent.phase == Phase.START) {
-            if (!active(minecraft)) {
-                pending = 0;
-            } else {
-                if ((pending & 1) != 0) {
-                    drain(minecraft, 1);
-                }
-
-                if ((pending & 2) != 0) {
-                    drain(minecraft, 2);
-                }
-
-                pending = 0;
-                if (wait > 0) {
-                    wait--;
-                } else {
-                    Net.toServer("fieldDevices", "sync");
-                    wait = 100;
-                }
-            }
-        }
-    }
-
-    static int chord(int i, int j, int k, boolean bl) {
-        return bl && (k == 4 || k == 5) && j == 1 && i >= 49 && i <= 50 ? i - 48 : 0;
-    }
-
-    private static void handleKey(net.minecraftforge.client.event.InputEvent.Key key) {
-        Minecraft minecraft = Minecraft.m_91087_();
-        track(minecraft);
-        if (active(minecraft)) {
-            int i = chord(key.getKey(), key.getAction(), key.getModifiers(), InputConstants.m_84830_(minecraft.m_91268_().m_85439_(), 342));
-            if (i != 0) {
-                drain(minecraft, i);
-                pending |= 1 << i - 1;
-                if (!minecraft.f_91074_.m_6117_()) {
-                    Net.toServer("fieldDevices", (key.getModifiers() == 5 ? "return" : "") + i);
-                    wait = 100;
-                }
-            }
+    private static void tick(ClientTickEvent event) {
+        if (event.phase != Phase.START) return;
+        Minecraft mc = Minecraft.m_91087_();
+        track(mc);
+        FieldActions.tick(mc);
+        if (!active(mc)) {
+            wait = 0;
+        } else if (wait-- <= 0) {
+            Net.toServer("fieldDevices", "sync");
+            wait = 100;
         }
     }
 
@@ -162,7 +111,7 @@ final class FieldDeviceHud {
                 int ink=equipped?FieldInk.GOLD:FieldInk.OLIVE;
                 FieldInk.rect(guiGraphics,x,l,61,17,0xc9161e18);
                 FieldInk.icon(guiGraphics,m==1?FieldAtlas.PDA:FieldAtlas.RADIO,x+3,l+2,13,ink);
-                FieldInk.type(guiGraphics,"Alt + "+m,x+20,l+5,38,6.5f,ink,true);
+                FieldInk.type(guiGraphics,FieldActions.label(m - 1),x+20,l+5,38,6.5f,ink,true);
                 x+=65;
             }
         }

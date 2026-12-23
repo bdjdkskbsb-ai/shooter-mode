@@ -6,9 +6,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.shootermode.data.KitUtil;
 import dev.shootermode.net.Net;
+import dev.shootermode.survival.StarterShop;
 import dev.shootermode.survival.WarehouseGrid;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -154,7 +156,8 @@ final class SurvivalShopScreen extends SelectScreen {
                         this.basket
                             .entrySet()
                             .removeIf(
-                                entry -> this.claimed || !this.offers.containsKey(entry.getKey()) || entry.getValue() > this.offers.get(entry.getKey()).cap()
+                                entry -> this.claimed || !StarterShop.purchasable(entry.getKey())
+                                    || !this.offers.containsKey(entry.getKey()) || entry.getValue() > this.offers.get(entry.getKey()).cap()
                             );
                         this.stock.clear();
                         JsonElement jsonElement5 = jsonObject.get("stock");
@@ -251,7 +254,9 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     List<SurvivalShopScreen.Offer> catalog() {
-        return this.cart ? this.selected() : this.offers.values().stream().filter(offer -> this.category == 0 || offer.group() == this.category).toList();
+        return this.cart ? this.selected() : this.offers.values().stream()
+            .filter(offer -> StarterShop.purchasable(offer.id()))
+            .filter(offer -> this.category == 0 || offer.group() == this.category).toList();
     }
 
     private List<SurvivalShopScreen.Offer> selected() {
@@ -490,7 +495,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     void edit(SurvivalShopScreen.Offer offer, int i) {
-        if (offer != null && this.askedAt == 0L) {
+        if (offer != null && StarterShop.purchasable(offer.id()) && this.askedAt == 0L) {
             int j = this.basket.getOrDefault(offer.id(), 0) + i;
             this.armed = false;
             if (j <= 0) {
@@ -512,10 +517,10 @@ final class SurvivalShopScreen extends SelectScreen {
     void suggest(int i) {
         if (i >= 0 && i < 4 && this.askedAt == 0L) {
             String[] strings = switch (i) {
-                case 0 -> new String[]{"pda", "radio", "pack", "knife", "wrap", "bread"};
-                case 1 -> new String[]{"field-r", "ammo-r", "pro-torso", "wrap", "ration"};
-                case 2 -> new String[]{"field-s", "ammo-s", "pack", "radio", "light", "med"};
-                default -> new String[]{"med", "wrap", "pack", "radio", "bread", "light"};
+                case 0 -> new String[]{"pda", "radio", "pack", "bread"};
+                case 1 -> new String[]{"field-r", "ammo-r", "pro-torso", "ration"};
+                case 2 -> new String[]{"field-s", "ammo-s", "pack", "radio", "med"};
+                default -> new String[]{"med", "pack", "radio", "bread"};
             };
             int j = 0;
 
@@ -694,7 +699,8 @@ final class SurvivalShopScreen extends SelectScreen {
         } else {
             return i >= 36 && i <= 39
                 ? offer.slot().equals("armor:" + i)
-                : i >= 9 && i < 36 || i < 9 && !offer.id().equals("pack") && (offer.kind().equals("equipment") || offer.kind().equals("devices"));
+                : i >= 9 && i < 36 || i < 9 && !offer.id().equals("pack") && FieldLoadout.accepts(i, offer.icon())
+                    && (offer.kind().equals("equipment") || offer.kind().equals("devices") || FieldLoadout.supply(offer.icon()));
         }
     }
 
@@ -715,7 +721,7 @@ final class SurvivalShopScreen extends SelectScreen {
             if (offer != null) {
                 BoardPanel boardPanel = this.panel();
 
-                for (int i : new int[]{1100, 39, 38, 37, 36, 0, 1, 2, 3, 4, 5, 6, 7, 8}) {
+                for (int i : new int[]{1100, 39, 38, 37, 36, 0, 1, 3, 4, 5, 6, 7, 8, 2}) {
                     for (BoardPanel.Box box : boardPanel.cells) {
                         if (destination(box) == i && box.stack().m_41619_() && this.acceptable(offer, box)) {
                             this.put(string, box, false);
