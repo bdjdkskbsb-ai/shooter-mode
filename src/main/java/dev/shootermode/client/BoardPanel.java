@@ -27,6 +27,7 @@ final class BoardPanel {
     static final int W = 444;
     static final int H = 304;
     static final int RIGHT = 216;
+    static final int PERSONAL_W = W/2-12;
     static final int S = 18;
     static final int PANEL = -199482338;
     static final int TILE = -15459562;
@@ -175,8 +176,12 @@ final class BoardPanel {
 }
 
     void left(GuiGraphics guiGraphics, Font font, int i, int j) {
-        InventoryInk.column(guiGraphics,0,0,W/2-12,H,true);
-        InventoryInk.column(guiGraphics,RIGHT,0,W-RIGHT,H,false);
+        this.left(guiGraphics, font, i, j, false);
+    }
+
+    void left(GuiGraphics guiGraphics, Font font, int i, int j, boolean personalOnly) {
+        InventoryInk.column(guiGraphics,0,0,PERSONAL_W,H,true);
+        if (!personalOnly) InventoryInk.column(guiGraphics,RIGHT,0,W-RIGHT,H,false);
         InventoryInk.icon(guiGraphics, FieldAtlas.MARK,9,4,13,InventoryInk.GOLD);
         InventoryInk.head(guiGraphics,"СНАРЯЖЕНИЕ",26,7,86,InventoryInk.PAPER);
         InventoryInk.right(guiGraphics,this.p.m_7755_().getString(),200,7,87,6.6f,InventoryInk.OLIVE,false);
@@ -342,6 +347,12 @@ final class BoardPanel {
         static BoardPanel.Fit at(int i, int j) {
             float f = Math.max(0.05F, Math.min(1.5F, Math.min((i - 6.0F) / 444.0F, (j - 6.0F) / 304.0F)));
             return new BoardPanel.Fit(f, Math.round((i - 444.0F * f) / 2.0F), Math.round((j - 304.0F * f) / 2.0F));
+        }
+
+        /** Same cell scale and vertical position, only center the existing left column. */
+        static BoardPanel.Fit personalAt(int width, int height) {
+            BoardPanel.Fit legacy = at(width, height);
+            return new BoardPanel.Fit(legacy.scale(), Math.round((width - PERSONAL_W * legacy.scale()) / 2.0F), legacy.top());
         }
 
         int x(double d) {
