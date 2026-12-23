@@ -254,9 +254,9 @@ final class SupplyDrawing {
                     guiGraphics.m_280262_();
                 }
                 for (int c=0;c<SurvivalShopScreen.TABS.length;c++) {
-                    int tx=226+c*42;
                     boolean on=survivalShopScreen.category==c;
-                    InventoryInk.tab(guiGraphics,tx,67,40,16,SurvivalShopScreen.TABS[c],on);
+                    InventoryInk.tab(guiGraphics,SurvivalShopScreen.categoryX(c),SurvivalShopScreen.categoryY(c),
+                        SurvivalShopScreen.categoryWidth(c),16,SurvivalShopScreen.TABS[c],on);
                 }
             }
             if (!survivalShopScreen.cart && !survivalShopScreen.protectedPrep) {
@@ -267,7 +267,8 @@ final class SupplyDrawing {
             }
 
             if (list.isEmpty()) {
-                BoardPanel.label(guiGraphics, font, survivalShopScreen.cart ? "Корзина пуста" : "Нет доступных позиций", 233, 95, 190, -5918561);
+                BoardPanel.label(guiGraphics, font, survivalShopScreen.cart ? "Корзина пуста" : "Нет доступных позиций",
+                    233, survivalShopScreen.cart ? 95 : survivalShopScreen.catalogTop()+7, 190, -5918561);
             }
 
             for (int t = 0; t < rows && t + survivalShopScreen.catalogOffset < list.size(); t++) {
