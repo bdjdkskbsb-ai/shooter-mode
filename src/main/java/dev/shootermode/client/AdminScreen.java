@@ -29,6 +29,11 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 public class AdminScreen extends Screen {
     private static final String[] TABS = new String[]{"Игра", "Сознание", "Правила", "Битва", "Радар", "Классы", "Карта", "Конфиг"};
     private static final String[] GROUPS = new String[]{"game", "downed", "rules", "br", "radar"};
+    private static final String[] TITLES={"Управление игрой","Сознание игрока","Правила мира","Королевская битва",
+        "Настройки радара","Классы и наборы","Редактор карты","Конфигурации"};
+    private static final String[] SUBTITLES={"Режимы, запуск матча и параметры мира.","Параметры состояния и восстановления игрока.",
+        "Разрешения и ограничения в мире.","Параметры зоны и режима битвы.","Отображение союзников и параметры карты.",
+        "Создание классов, описания и управление наборами.","Разметка спавнов, зон и команд.","Сохранение, загрузка и обмен настройками."};
     private static final int ROW_H = 24;
     private static final int MARGIN = 12;
     private JsonObject snap;
@@ -80,20 +85,23 @@ public class AdminScreen extends Screen {
         this.rows.clear();
         this.boxes.clear();
         this.frame = AdminPanelLayout.header(this.f_96543_, this.f_96544_, TABS.length);
-        int i = AdminPanelLayout.columnsWidth(this.f_96543_, this.frame.columns());
-
-        for (int j = 0; j < TABS.length; j++) {
-            int k = j;
-            Button button = TerminalUi.button(
-                12 + j % this.frame.columns() * (i + 4), 30 + j / this.frame.columns() * 21, i, 18, TABS[j], j == tab, false, () -> {
-                    if (tab != k) {
-                        this.commitAll();
-                        tab = k;
-                        scroll = 0;
-                        this.m_232761_();
-                    }
+        int navWidth=AdminPanelLayout.columnsWidth(this.frame.navW(),this.frame.columns());
+        for(int j=0;j<TABS.length;j++){
+            final int selected=j;
+            Runnable select=()->{
+                if(tab!=selected){
+                    this.commitAll();
+                    tab=selected;
+                    scroll=0;
+                    this.m_232761_();
                 }
-            );
+            };
+            Button button=this.frame.side()
+                ?AdminInk.nav(this.frame.navX()+5,this.frame.navY()+11+j*this.frame.navStep(),this.frame.navW()-10,
+                    this.frame.navStep()-2,TABS[j],j==tab,j,select)
+                :AdminInk.button(this.frame.navX()+j%this.frame.columns()*(navWidth+4),
+                    this.frame.navY()+j/this.frame.columns()*this.frame.navStep(),navWidth,this.frame.navStep()-2,
+                    TABS[j],j==tab,false,select);
             button.m_257544_(Tooltip.m_257550_(Component.m_237113_(TABS[j])));
             this.m_142416_(button);
         }
@@ -110,9 +118,8 @@ public class AdminScreen extends Screen {
             this.buildConfigTab();
         }
 
+        this.prepareRows();
         for (AdminScreen.Row row : this.rows) {
-            this.flow(row);
-
             for (AdminScreen.Placed placed : row.widgets) {
                 this.m_142416_(placed.widget);
             }
@@ -122,29 +129,23 @@ public class AdminScreen extends Screen {
     }
 
     private int ctlX() {
-        return Math.max(this.f_96543_ / 2 + 10, this.f_96543_ - 200);
+        return this.frame.contentX()+Math.max(this.frame.contentW()/2,this.frame.contentW()-160);
     }
 
     private boolean wideMap() {
-        return AdminPanelLayout.wideMap(this.f_96543_, this.f_96544_);
+        return AdminPanelLayout.wideMap(this.frame);
     }
 
     private int mapLeftWidth() {
-        if (!this.wideMap()) {
-            return Math.max(1, this.f_96543_ - 24 - 7);
-        } else {
-            int i = this.f_96543_ - 36;
-            int j = Math.max(72, this.bottom - this.top - 52);
-            return Math.max(96, Math.min(i * 45 / 100, j));
-        }
+        return AdminPanelLayout.mapWidth(this.frame);
     }
 
     private int mapRightX() {
-        return this.wideMap() ? 24 + this.mapLeftWidth() : 12;
+        return this.wideMap()?this.frame.contentX()+this.mapLeftWidth()+AdminPanelLayout.GAP:this.frame.contentX();
     }
 
     private int mapRightWidth() {
-        return Math.max(1, this.f_96543_ - this.mapRightX() - 12 - 7);
+        return Math.max(1,this.frame.contentX()+this.frame.contentW()-this.mapRightX());
     }
 
     private AdminScreen.Row row(String string) {
@@ -156,15 +157,21 @@ public class AdminScreen extends Screen {
 
     private AdminScreen.Row header(String string) {
         AdminScreen.Row row = this.row(string);
-        row.color = -614066;
+        row.color = AdminInk.PAPER;
         row.heading = true;
         return row;
     }
 
     private Button btn(String string, int i, Runnable runnable) {
-        Button button = TerminalUi.button(0, 0, i, 18, string, false, false, runnable);
+        Button button = AdminInk.button(0,0,i,18,string,false,false,runnable);
         button.m_257544_(Tooltip.m_257550_(Component.m_237113_(string)));
         return button;
+    }
+
+    private AdminScreen.Row card(int band,String label,String eyebrow,String title,String subtitle) {
+        AdminScreen.Row row=this.row(label);
+        row.band=band;row.eyebrow=eyebrow;row.cardTitle=title;row.subtitle=subtitle;
+        return row;
     }
 
     private void palette(AdminScreen.Row row, int i, int j, IntConsumer intConsumer) {
@@ -230,13 +237,13 @@ public class AdminScreen extends Screen {
         int i = this.ctlX();
         if (string.equals("game")) {
             JsonObject jsonObject = this.snap.getAsJsonObject("game");
-            this.header("Состояние PvP: " + jsonObject.get("status").getAsString());
+            List<AdminScreen.Row> notes=new ArrayList<>();
             if (jsonObject.has("survivalEnabled")) {
                 boolean bl = jsonObject.get("survivalEnabled").getAsBoolean();
                 boolean bl1 = !jsonObject.has("survivalHere") || jsonObject.get("survivalHere").getAsBoolean();
                 boolean bl2 = bl1 && "IDLE".equals(jsonObject.get("st").getAsString());
-                AdminScreen.Row row = this.row("Выживание: " + (bl ? "включено" : "выключено"));
-                Button button = TerminalUi.button(
+                AdminScreen.Row row=this.card(1,"Выживание: "+(bl?"включено":"выключено"),"ВЫЖИВАНИЕ",bl?"Включено":"Выключено","");
+                Button button = AdminInk.button(
                     0,
                     0,
                     124,
@@ -283,23 +290,37 @@ public class AdminScreen extends Screen {
                 if (bl && jsonObject.has("survivalPending") && jsonObject.get("survivalPending").getAsBoolean()) {
                     AdminScreen.Row row1 = this.row("");
                     row1.widgets.add(new AdminScreen.Placed(this.btn("Продолжить выбор класса", 160, () -> this.act("survivalResume")), 12));
+                    notes.add(row1); this.rows.remove(row1);
                 }
 
                 if (!bl1) {
-                    this.row("Игровые действия выживания доступны только в обычном мире.");
+                    AdminScreen.Row note=this.row("Игровые действия выживания доступны только в обычном мире.");
+                    notes.add(note);this.rows.remove(note);
                 } else if (!bl && !bl2) {
-                    this.row("Для выживания сначала остановите PvP-матч.");
+                    AdminScreen.Row note=this.row("Для выживания сначала остановите PvP-матч.");
+                    notes.add(note);this.rows.remove(note);
                 }
             }
 
-            this.header("РЕЖИМЫ  /  ЗАПУСК МАТЧА");
-            AdminScreen.Row row5 = this.row("");
-            row5.widgets.add(new AdminScreen.Placed(this.btn("Стенка на стенку", 130, () -> this.act("start", "mode", "tdm")), 12));
-            row5.widgets.add(new AdminScreen.Placed(this.btn("Захват точек", 112, () -> this.act("start", "mode", "capture")), 146));
-            row5.widgets.add(new AdminScreen.Placed(this.btn("Королевская битва", 80, () -> this.act("start", "mode", "br")), 262));
-            row5.widgets.add(new AdminScreen.Placed(this.btn("СТОП", 44, () -> this.act("stop")), 346));
-            AdminScreen.Row row6 = this.row("После матча все — наблюдатели:");
-            row6.widgets.add(new AdminScreen.Placed(this.btn("Вернуть всех в игру", 130, () -> this.act("release")), i));
+            String status=jsonObject.get("status").getAsString();
+            AdminScreen.Row pvp=this.card(1,"Состояние PvP: "+status,"PVP",status,"");
+            pvp.widgets.add(new AdminScreen.Placed(this.btn("СТОП",44,()->this.act("stop")),0));
+            AdminScreen.Row release=this.card(1,"После матча все — наблюдатели:","ИГРОКИ","После матча","Наблюдатели");
+            release.widgets.add(new AdminScreen.Placed(this.btn("Вернуть всех в игру",130,()->this.act("release")),0));
+            this.rows.addAll(notes);
+
+            this.header("Режимы матча");
+            String[] modes={"Стенка на стенку","Захват точек","Королевская битва"};
+            String[] ids={"tdm","capture","br"};
+            String[] details={"Две команды","Контроль зон","Последний выживший"};
+            for(int mode=0;mode<modes.length;mode++){
+                final String id=ids[mode];
+                AdminScreen.Row card=this.card(2,modes[mode],"MODE  0"+(mode+1),modes[mode],details[mode]);
+                Button action=AdminInk.cardButton(modes[mode],"Запустить",92,mode==0,()->this.act("start","mode",id));
+                action.m_257544_(Tooltip.m_257550_(Component.m_237113_(modes[mode])));
+                card.widgets.add(new AdminScreen.Placed(action,0));
+            }
+            this.header("Параметры");
         }
 
         for (SettingDef settingDef : Settings.DEFS) {
@@ -364,12 +385,12 @@ public class AdminScreen extends Screen {
 
         if (string.equals("br")) {
             AdminScreen.Row row3 = this.row("Зона и случайный спавн настраиваются вокруг центра битвы (вкладка «Карта»).");
-            row3.color = -5592406;
+            row3.color = AdminInk.MUTED;
         }
 
         if (string.equals("radar")) {
             AdminScreen.Row row4 = this.row("Враги на карту не попадают никогда: сервер шлёт только позиции союзников.");
-            row4.color = -5592406;
+            row4.color = AdminInk.MUTED;
         }
     }
 
@@ -437,7 +458,7 @@ public class AdminScreen extends Screen {
             }
 
             AdminScreen.Row row5 = this.row(stringBuilder.toString());
-            row5.color = -5592406;
+            row5.color = AdminInk.MUTED;
         }
     }
 
@@ -447,78 +468,53 @@ public class AdminScreen extends Screen {
             this.selectedPoint = -1;
         }
 
-        int i = this.mapRightWidth();
-        int j = (i - 4) / 2;
+        int i=this.mapRightWidth();
         this.header("Настройки карты");
-        String[] strings = new String[]{
-            "Спавн «" + jsonObject.get("n0").getAsString() + "»", "Спавн «" + jsonObject.get("n1").getAsString() + "»", "Точка захвата"
+        String[] strings={
+            "Спавн «"+jsonObject.get("n0").getAsString()+"»","Спавн «"+jsonObject.get("n1").getAsString()+"»","Точка захвата"
         };
-        this.row("Добавление: " + strings[this.mapTool]);
-        AdminScreen.Row row = this.row("");
-
-        for (int k = 0; k < 2; k++) {
-            int l = k;
-            row.widgets.add(new AdminScreen.Placed(this.btn((this.mapTool == k ? "▶ " : "") + "Спавн " + (k + 1), j, () -> {
-                this.mapTool = l;
-                this.m_232761_();
-            }), k * (j + 4)));
+        this.row("Добавление: "+strings[this.mapTool]);
+        for(int k=0;k<3;k++){
+            final int tool=k;
+            String name=k==2?"Точка захвата":"Спавн "+(k+1);
+            AdminScreen.Row control=this.row("");
+            Button button=AdminInk.button(0,0,Math.max(1,i-16),18,(this.mapTool==k?"▶ ":"")+name,
+                this.mapTool==k,this.mapTool==k,()->{this.mapTool=tool;this.m_232761_();});
+            button.m_257544_(Tooltip.m_257550_(Component.m_237113_(name)));
+            control.widgets.add(new AdminScreen.Placed(button,0));
         }
 
-        AdminScreen.Row row8 = this.row("");
-        row8.widgets.add(new AdminScreen.Placed(this.btn((this.mapTool == 2 ? "▶ " : "") + "Точка захвата", i - 60, () -> {
-            this.mapTool = 2;
-            this.m_232761_();
-        }), 0));
-        row8.widgets.add(new AdminScreen.Placed(this.btn("К себе", 56, this.mapView::centerOnPlayer), i - 56));
-        int r = this.wideMap()
-            ? Math.max(36, Math.min(this.mapLeftWidth(), this.bottom - this.top - 52))
-            : Math.max(36, Math.min(144, this.bottom - this.top - 30));
-        AdminScreen.Row row1 = this.row("");
-        row1.area = this.wideMap() ? 1 : 3;
-        row1.fixedY = this.top;
-        row1.height = r + 4;
-        AdminMapWidget adminMapWidget = new AdminMapWidget(0, 0, this.mapLeftWidth(), r, jsonObject, this.mapView, () -> this.mapTool, jsonObject2 -> {
-            if (jsonObject2.get("a").getAsString().equals("pointAddAt")) {
-                jsonObject2.addProperty("name", this.pointNameDraft);
-                jsonObject2.addProperty("r", this.pointRadiusDraft);
-                jsonObject2.addProperty("color", hex(this.pointColorDraft));
+        int areaHeight=Math.max(1,this.bottom-this.top);
+        int r=this.wideMap()?Math.max(16,areaHeight-44):Math.max(16,Math.min(144,areaHeight-44));
+        AdminScreen.Row row1=this.row("");
+        row1.area=this.wideMap()?1:3;
+        row1.fixedY=this.top;
+        row1.height=r+44;
+        row1.mapCanvas=true;
+        int mapWidth=Math.max(1,this.mapLeftWidth()-12);
+        AdminMapWidget adminMapWidget=new AdminMapWidget(0,0,mapWidth,r,jsonObject,this.mapView,()->this.mapTool,jsonObject2->{
+            if(jsonObject2.get("a").getAsString().equals("pointAddAt")){
+                jsonObject2.addProperty("name",this.pointNameDraft);
+                jsonObject2.addProperty("r",this.pointRadiusDraft);
+                jsonObject2.addProperty("color",hex(this.pointColorDraft));
             }
-
             this.act(jsonObject2);
-        }, w -> this.selectedPoint = w);
-        row1.widgets.add(new AdminScreen.Placed(adminMapWidget, 0));
-        String[] strings1 = new String[]{"ЛКМ — метка · ПКМ — удалить", "Метку можно перетаскивать", "Фон — сдвиг карты", "Колесо — масштаб"};
-        int m = this.top + row1.height;
-
-        for (String string : strings1) {
-            AdminScreen.Row row2 = this.row(string);
-            row2.area = this.wideMap() ? 1 : 2;
-            row2.fixedY = m;
-            row2.height = 12;
-            row2.color = -5592406;
-            m += row2.height;
-        }
+        },w->this.selectedPoint=w);
+        row1.widgets.add(new AdminScreen.Placed(adminMapWidget,6,22));
+        int right=this.mapLeftWidth()-6;
+        row1.widgets.add(new AdminScreen.Placed(this.btn("К себе",40,this.mapView::centerOnPlayer),right-40,2));
+        row1.widgets.add(new AdminScreen.Placed(this.btn("+",16,()->this.mapView.zoomBy(-1)),right-58,2));
+        row1.widgets.add(new AdminScreen.Placed(this.btn("−",16,()->this.mapView.zoomBy(1)),right-76,2));
+        // At compact scale the map must come first in the stacked scroll region.
+        if(!this.wideMap()){this.rows.remove(row1);this.rows.add(0,row1);}
 
         this.row("Названия команд:");
-        AdminScreen.Row row9 = this.row("");
-        row9.widgets
-            .add(
-                new AdminScreen.Placed(
-                    new AdminScreen.CommitBox(
-                        j, jsonObject.get("n0").getAsString(), string1 -> this.act("names", "n0", string1, "n1", jsonObject.get("n1").getAsString())
-                    ),
-                    0
-                )
-            );
-        row9.widgets
-            .add(
-                new AdminScreen.Placed(
-                    new AdminScreen.CommitBox(
-                        j, jsonObject.get("n1").getAsString(), string1 -> this.act("names", "n0", jsonObject.get("n0").getAsString(), "n1", string1)
-                    ),
-                    j + 4
-                )
-            );
+        AdminScreen.Row name0=this.row("Команда 1");
+        name0.widgets.add(new AdminScreen.Placed(new AdminScreen.CommitBox(Math.max(24,i-19),jsonObject.get("n0").getAsString(),
+            value->this.act("names","n0",value,"n1",jsonObject.get("n1").getAsString())),0));
+        AdminScreen.Row name1=this.row("Команда 2");
+        name1.widgets.add(new AdminScreen.Placed(new AdminScreen.CommitBox(Math.max(24,i-19),jsonObject.get("n1").getAsString(),
+            value->this.act("names","n0",jsonObject.get("n0").getAsString(),"n1",value)),0));
 
         for (int s = 0; s < 2; s++) {
             int v = parseColor(jsonObject, s == 0 ? "c0" : "c1", s == 0 ? PALETTE[0] : PALETTE[1]);
@@ -550,7 +546,7 @@ public class AdminScreen extends Screen {
         this.header("Точки захвата");
         this.row("Новая точка: имя / радиус:");
         AdminScreen.Row row13 = this.row("");
-        AdminScreen.CommitBox commitBox1 = new AdminScreen.CommitBox(Math.min(90, i - 44), this.pointNameDraft, string1 -> this.pointNameDraft = string1);
+        AdminScreen.CommitBox commitBox1 = new AdminScreen.CommitBox(Math.max(24,Math.min(90,i-44)), this.pointNameDraft, string1 -> this.pointNameDraft = string1);
         AdminScreen.CommitBox commitBox = new AdminScreen.CommitBox(36, String.valueOf((int)this.pointRadiusDraft), string1 -> {
             try {
                 this.pointRadiusDraft = Math.max(2.0, Math.min(64.0, Double.parseDouble(string1)));
@@ -559,7 +555,7 @@ public class AdminScreen extends Screen {
         });
         commitBox.m_94153_(string1 -> string1.matches("[0-9]*"));
         row13.widgets.add(new AdminScreen.Placed(commitBox1, 0));
-        row13.widgets.add(new AdminScreen.Placed(commitBox, Math.min(90, i - 44) + 4));
+        row13.widgets.add(new AdminScreen.Placed(commitBox, Math.max(24,Math.min(90,i-44)) + 4));
         AdminScreen.Row row3 = this.row("");
         row3.widgets
             .add(
@@ -626,9 +622,9 @@ public class AdminScreen extends Screen {
         int i = this.ctlX();
         this.header("Один файл содержит настройки всех разделов, классы с наборами и все метки карты.");
         AdminScreen.Row row = this.row("Файлы хранятся на сервере. Экспорт можно перенести в configs другого мира/сервера и импортировать.");
-        row.color = -5592406;
+        row.color = AdminInk.MUTED;
         AdminScreen.Row row1 = this.row("config/shootermode/configs — сохранения · config/shootermode/exports — экспорт");
-        row1.color = -5592406;
+        row1.color = AdminInk.MUTED;
         AdminScreen.CommitBox commitBox = new AdminScreen.CommitBox(150, this.configNameDraft, string2 -> this.configNameDraft = string2);
         AdminScreen.Row row2 = this.row("Имя конфигурации (без .json):");
         row2.widgets.add(new AdminScreen.Placed(commitBox, i - 40));
@@ -652,7 +648,7 @@ public class AdminScreen extends Screen {
             }
         } else {
             AdminScreen.Row row4 = this.row("Пока нет сохранённых или экспортированных конфигураций.");
-            row4.color = -5592406;
+            row4.color = AdminInk.MUTED;
         }
     }
 
@@ -698,66 +694,92 @@ public class AdminScreen extends Screen {
     }
 
     private int contentHeight() {
-        int i = 0;
+        int total=0;
+        for(AdminScreen.Row row:this.rows)if(row.area!=1)total+=row.advance;
+        return total;
+    }
 
-        for (AdminScreen.Row row : this.rows) {
-            if (row.area != 1) {
-                i += row.height;
+    private void prepareRows() {
+        for(int index=0;index<this.rows.size();){
+            AdminScreen.Row row=this.rows.get(index);
+            if(row.band>0){
+                int end=index+1;
+                while(end<this.rows.size()&&this.rows.get(end).band==row.band)end++;
+                int columns=AdminPanelLayout.cardColumns(this.frame.contentW());
+                int cardWidth=Math.max(1,(this.frame.contentW()-(columns-1)*AdminPanelLayout.GAP)/columns);
+                for(int line=index;line<end;line+=columns){
+                    int last=Math.min(end,line+columns),height=0;
+                    for(int j=line;j<last;j++){
+                        AdminScreen.Row card=this.rows.get(j);
+                        card.drawX=this.frame.contentX()+(j-line)*(cardWidth+AdminPanelLayout.GAP);
+                        card.drawW=cardWidth;
+                        this.flow(card);
+                        height=Math.max(height,card.height);
+                    }
+                    for(int j=line;j<last;j++){
+                        AdminScreen.Row card=this.rows.get(j);
+                        card.height=height;
+                        card.advance=j==last-1?height+AdminPanelLayout.GAP:0;
+                    }
+                }
+                index=end;
+            }else{
+                row.drawX=tab==6&&this.wideMap()&&row.area!=1?this.mapRightX():this.frame.contentX();
+                row.drawW=tab==6&&this.wideMap()?(row.area==1?this.mapLeftWidth():this.mapRightWidth()):this.frame.contentW();
+                this.flow(row);
+                row.advance=row.area==1?0:row.height+3;
+                index++;
             }
         }
-
-        return i;
     }
 
     private void flow(AdminScreen.Row row) {
-        row.drawX = tab == 6 && this.wideMap() && row.area != 1 ? this.mapRightX() : 12;
-        row.drawW = tab == 6 && this.wideMap() ? (row.area == 1 ? this.mapLeftWidth() : this.mapRightWidth()) : Math.max(1, this.f_96543_ - 24 - 7);
-        if (row.area != 1 && row.area != 3) {
-            int[] i = new int[row.widgets.size()];
-
-            for (int j = 0; j < i.length; j++) {
-                i[j] = row.widgets.get(j).widget.m_5711_() + (row.widgets.get(j).widget instanceof AdminScreen.CommitBox ? 3 : 0);
-            }
-
-            row.flow = AdminPanelLayout.controls(row.drawW, !row.label.isEmpty(), row.heading, i);
-            row.height = row.flow.height();
+        if(row.area==1||row.area==3)return;
+        int[] widths=new int[row.widgets.size()];
+        for(int j=0;j<widths.length;j++)widths[j]=row.widgets.get(j).widget.m_5711_()+
+            (row.widgets.get(j).widget instanceof AdminScreen.CommitBox?3:0);
+        int inside=Math.max(1,row.drawW-16);
+        if(row.band>0){
+            AdminPanelLayout.Controls flow=AdminPanelLayout.controls(inside,false,false,widths);
+            int start=row.subtitle.isEmpty()?31:42;
+            int[] ys=flow.ys().clone();
+            for(int j=0;j<ys.length;j++)ys[j]+=start;
+            row.flow=new AdminPanelLayout.Controls(inside,0,start+flow.height(),flow.xs(),ys,flow.widths());
+            row.height=start+flow.height()+5;
+        }else{
+            row.flow=AdminPanelLayout.controls(inside,!row.label.isEmpty(),row.heading,widths);
+            row.height=row.flow.height();
         }
     }
 
     private void layout() {
-        int i = Math.max(1, this.bottom - this.top);
-        scroll = Math.max(0, Math.min(Math.max(0, this.contentHeight() - i), scroll));
-        int j = this.top - scroll;
-
-        for (AdminScreen.Row row : this.rows) {
-            boolean bl = row.area == 1;
-            row.drawY = bl ? row.fixedY : j;
-            row.inView = row.drawY >= this.top && row.drawY + row.height <= this.bottom;
-
-            for (int k = 0; k < row.widgets.size(); k++) {
-                AdminScreen.Placed placed = row.widgets.get(k);
-                boolean bl1 = placed.widget instanceof AdminScreen.CommitBox;
-                int l = row.flow == null ? placed.x : row.flow.xs()[k] + (bl1 ? 3 : 0);
-                int m = row.flow == null ? 2 : row.flow.ys()[k] + (bl1 ? 4 : 0);
-                if (row.flow != null) {
-                    placed.widget.m_93674_(Math.max(1, row.flow.widths()[k] - (bl1 ? 3 : 0)));
-                }
-
-                placed.widget.m_252865_(row.drawX + l);
-                placed.widget.m_253211_(row.drawY + m);
-                if (!row.inView && placed.widget.m_93696_()) {
+        int viewport=Math.max(1,this.bottom-this.top);
+        scroll=Math.max(0,Math.min(Math.max(0,this.contentHeight()-viewport),scroll));
+        int y=this.top-scroll;
+        for(AdminScreen.Row row:this.rows){
+            boolean fixed=row.area==1;
+            row.drawY=fixed?row.fixedY:y;
+            row.inView=row.drawY<this.bottom&&row.drawY+row.height>this.top;
+            for(int k=0;k<row.widgets.size();k++){
+                AdminScreen.Placed placed=row.widgets.get(k);
+                boolean edit=placed.widget instanceof AdminScreen.CommitBox;
+                int dx=row.flow==null?placed.x:8+row.flow.xs()[k]+(edit?3:0);
+                int dy=row.flow==null?placed.y:row.flow.ys()[k]+(edit?4:0);
+                if(row.flow!=null)placed.widget.m_93674_(Math.max(1,row.flow.widths()[k]-(edit?3:0)));
+                placed.widget.m_252865_(row.drawX+dx);
+                placed.widget.m_253211_(row.drawY+dy);
+                // Entire clickable widget must fit clip. Tall rows may still render
+                // partially and can reveal their controls one at a time while scrolling.
+                boolean visible=row.inView && placed.widget.m_252907_()>=this.top
+                    && placed.widget.m_252907_()+placed.widget.m_93694_()<=this.bottom;
+                if(!visible && placed.widget.m_93696_()){
                     placed.widget.m_93692_(false);
-                    if (this.m_7222_() == placed.widget) {
-                        this.m_7522_(null);
-                    }
+                    if(this.m_7222_()==placed.widget)this.m_7522_(null);
                 }
-
-                placed.widget.f_93624_ = row.inView;
+                placed.widget.f_93624_=visible;
+                if(placed.widget instanceof AdminMapWidget map)map.layoutGeometry(visible);
             }
-
-            if (!bl) {
-                j += row.height;
-            }
+            if(!fixed)y+=row.advance;
         }
     }
 
@@ -784,58 +806,82 @@ public class AdminScreen extends Screen {
     }
 
     @Override
-    public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
-        FieldInk.dim(guiGraphics);
-        FieldInk.column(guiGraphics,6,6,this.f_96543_-12,this.f_96544_-12,true);
-        FieldInk.icon(guiGraphics,FieldAtlas.MARK,13,11,15,FieldInk.GOLD);
-        FieldInk.head(guiGraphics,"SHOOTER MODE   /   ТЕРМИНАЛ",31,15,this.f_96543_-69,FieldInk.PAPER);
-        TerminalUi.label(guiGraphics, this.f_96547_, "K", this.f_96543_ - 25, 15, 12, -4274505);
-        TerminalUi.panel(guiGraphics, 8, this.top - 5, this.f_96543_ - 24 + 8, Math.max(1, this.bottom - this.top + 7), -15196389, -11050922);
-        String string = null;
-
-        for (AdminScreen.Row row : this.rows) {
-            if (row.inView) {
-                if (row.area != 1 && row.area != 3) {
-                    int k = row.heading ? -13352392 : -14472668;
-                    if (row.heading || !row.widgets.isEmpty()) {
-                        TerminalUi.panel(guiGraphics, row.drawX - 2, row.drawY, row.drawW + 3, row.height - 2, k, -11050922);
-                    }
-
-                    if (row.heading) {
-                        guiGraphics.m_280509_(row.drawX - 2, row.drawY + 2, row.drawX, row.drawY + row.height - 4, -614066);
-                    }
-                }
-
-                if (!row.label.isEmpty()) {
-                    int p = Math.max(1, (row.flow == null ? row.drawW : row.flow.labelWidth()) - 10);
-                    int l = row.drawX + 4;
-                    int m = row.drawY + (row.flow == null ? 2 : row.flow.labelY());
-                    TerminalUi.label(guiGraphics, this.f_96547_, row.label, l, m, p, row.color);
-                    if (i >= l && i < l + p && j >= m && j < m + 10 && this.f_96547_.m_92895_(row.label) > p) {
-                        string = row.label;
-                    }
-                }
+    public void m_88315_(GuiGraphics g,int mx,int my,float delta) {
+        AdminInk.background(g,this.f_96543_,this.f_96544_);
+        AdminInk.mark(g,13,12,AdminInk.PAPER);
+        AdminInk.head(g,"SHOOTER MODE",33,11,this.f_96543_-100,10.5f,AdminInk.PAPER);
+        AdminInk.label(g,"FIELD SYSTEM  /  ADMIN",33,23,this.f_96543_-85,AdminInk.QUIET);
+        AdminInk.right(g,"ТЕРМИНАЛ  /  "+TABS[tab].toUpperCase(Locale.ROOT),this.f_96543_-13,12,100,AdminInk.MUTED);
+        AdminInk.right(g,"ESC",this.f_96543_-13,23,45,AdminInk.PAPER);
+        AdminInk.rect(g,10,this.frame.side()?37:29,this.f_96543_-20,1,AdminInk.LINE);
+        if(this.frame.side()){
+            AdminInk.panel(g,this.frame.navX(),this.frame.navY(),this.frame.navW(),
+                Math.max(1,this.bottom-this.frame.navY()+2),AdminInk.PANEL,AdminInk.LINE);
+            AdminInk.label(g,"НАВИГАЦИЯ",this.frame.navX()+8,this.frame.navY()+4,this.frame.navW()-16,AdminInk.QUIET);
+            int navEnd=this.frame.navY()+11+TABS.length*this.frame.navStep();
+            if(this.bottom-navEnd>=29){
+                AdminInk.rect(g,this.frame.navX()+8,this.bottom-24,this.frame.navW()-16,1,AdminInk.LINE);
+                AdminInk.label(g,"СИСТЕМА",this.frame.navX()+8,this.bottom-19,this.frame.navW()-16,AdminInk.QUIET);
+                AdminInk.head(g,"Оператор",this.frame.navX()+8,this.bottom-10,this.frame.navW()-16,7f,AdminInk.PAPER);
             }
         }
+        AdminInk.head(g,TITLES[tab],this.frame.contentX(),this.frame.titleY(),this.frame.contentW(),11f,AdminInk.PAPER);
+        AdminInk.label(g,SUBTITLES[tab],this.frame.contentX(),this.frame.titleY()+13,this.frame.contentW(),AdminInk.MUTED);
 
-        if (tab == 6 && this.wideMap()) {
-            guiGraphics.m_280509_(this.mapRightX() - 6, this.top, this.mapRightX() - 5, this.bottom, 872415231);
+        // FieldInk writes batched custom vertices: flush the header before changing scissor.
+        g.m_280262_();
+        String tooltip=null;
+        g.m_280588_(this.frame.contentX()-1,this.top,
+            this.frame.contentX()+this.frame.contentW()+3,this.bottom);
+        try{
+            for(AdminScreen.Row row:this.rows){
+                if(!row.inView)continue;
+                int x=row.drawX,y=row.drawY,w=row.drawW,h=row.height;
+                if(row.mapCanvas){
+                    AdminInk.panel(g,x,y,w,h,AdminInk.PANEL,AdminInk.LINE);
+                    JsonObject snapshot=this.snap.getAsJsonObject("map");
+                    String dimension=snapshot.has("dim")?snapshot.get("dim").getAsString():"";
+                    if(dimension.startsWith("minecraft:"))dimension=dimension.substring(10);
+                    AdminInk.label(g,"КАРТА"+(dimension.isEmpty()?"":"  /  "+dimension.toUpperCase(Locale.ROOT)),
+                        x+8,y+5,Math.max(1,w-87),AdminInk.QUIET);
+                    AdminInk.fitted(g,"ЛКМ метка · ПКМ удалить · Колесо масштаб",x+8,y+h-18,w-16,6.1f,AdminInk.MUTED,false);
+                    AdminInk.fitted(g,"Фон — сдвиг · Метку можно перетаскивать",x+8,y+h-9,w-16,6.1f,AdminInk.MUTED,false);
+                }else if(row.band>0){
+                    AdminInk.panel(g,x,y,w,h,AdminInk.PANEL,AdminInk.LINE);
+                    AdminInk.label(g,row.eyebrow,x+8,y+5,w-16,AdminInk.QUIET);
+                    AdminInk.fitted(g,row.cardTitle,x+8,y+15,w-16,9.3f,AdminInk.PAPER,true);
+                    if(!row.subtitle.isEmpty())AdminInk.label(g,row.subtitle,x+8,y+28,w-16,AdminInk.MUTED);
+                    if(mx>=x&&mx<x+w&&my>=y&&my<y+h&&FieldInk.width(row.cardTitle,9.3f,true)>w-16)tooltip=row.label;
+                }else if(row.heading){
+                    AdminInk.head(g,row.label,x+5,y+5,w-10,8.5f,AdminInk.PAPER);
+                    AdminInk.rect(g,x+5,y+h-3,w-10,1,AdminInk.LINE);
+                }else{
+                    // One restrained neutral row panel, not nested thick frames.
+                    if(!row.widgets.isEmpty())AdminInk.panel(g,x,y,w,h,AdminInk.PANEL,AdminInk.LINE);
+                    if(!row.label.isEmpty()){
+                        int max=Math.max(1,(row.flow==null?w:row.flow.labelWidth())-9);
+                        int ly=y+(row.flow==null?4:row.flow.labelY());
+                        AdminInk.label(g,row.label,x+8,ly,max,row.color);
+                        if(mx>=x+8&&mx<x+8+max&&my>=ly&&my<ly+10&&FieldInk.width(row.label,6.8f,false)>max)tooltip=row.label;
+                    }
+                }
+                if(row.heading&&mx>=x&&mx<x+w&&my>=y&&my<y+h&&FieldInk.width(row.label,8.5f,true)>w-10)tooltip=row.label;
+            }
+        }finally{g.m_280262_();g.m_280618_();}
+        if(tab==6&&this.wideMap())AdminInk.rect(g,this.mapRightX()-3,this.top,1,Math.max(1,this.bottom-this.top),AdminInk.LINE);
+        int n=this.contentHeight(),o=this.bottom-this.top;
+        if(n>o&&o>0){
+            int thumb=Math.min(o,Math.max(12,o*o/n)),offset=this.top+(int)((long)(o-thumb)*scroll/Math.max(1,n-o));
+            int x=this.frame.contentX()+this.frame.contentW()+3;
+            AdminInk.round(g,x,this.top,2,o,1,AdminInk.LINE);
+            AdminInk.round(g,x,offset,2,thumb,1,AdminInk.STRONG);
         }
-
-        int n = this.contentHeight();
-        int o = this.bottom - this.top;
-        if (n > o && o > 0) {
-            int q = Math.min(o, Math.max(12, o * o / n));
-            int r = this.top + (int)((long)(o - q) * scroll / Math.max(1, n - o));
-            guiGraphics.m_280509_(this.f_96543_ - 12 - 4, this.top, this.f_96543_ - 12 - 2, this.bottom, -13616590);
-            guiGraphics.m_280509_(this.f_96543_ - 12 - 4, r, this.f_96543_ - 12 - 2, r + q, -614066);
-        }
-
-        TerminalUi.label(guiGraphics, this.f_96547_, "Esc  Закрыть  ·  PgUp / PgDn  Прокрутка", 14, this.f_96544_ - 15, this.f_96543_ - 24 - 5, -4274505);
-        super.m_88315_(guiGraphics, i, j, f);
-        if (string != null) {
-            guiGraphics.m_280557_(this.f_96547_, Component.m_237113_(string), i, j);
-        }
+        AdminInk.rect(g,10,this.bottom+5,this.f_96543_-20,1,AdminInk.LINE);
+        AdminInk.label(g,"Esc  Закрыть  ·  PgUp / PgDn  Прокрутка",12,this.f_96544_-10,this.f_96543_-24,AdminInk.QUIET);
+        g.m_280262_();
+        super.m_88315_(g,mx,my,delta);
+        g.m_280262_();
+        if(tooltip!=null&&my>=this.top&&my<this.bottom)g.m_280557_(this.f_96547_,Component.m_237113_(tooltip),mx,my);
     }
 
     private final class ColorSwatch extends Button {
@@ -850,11 +896,9 @@ public class AdminScreen extends Screen {
 
         @Override
         protected void m_87963_(GuiGraphics guiGraphics, int j, int k, float f) {
-            int i = this.selected ? -1 : (this.m_198029_() ? -3355444 : -11184811);
-            guiGraphics.m_280509_(this.m_252754_(), this.m_252907_(), this.m_252754_() + this.f_93618_, this.m_252907_() + this.f_93619_, i);
-            guiGraphics.m_280509_(
-                this.m_252754_() + 2, this.m_252907_() + 2, this.m_252754_() + this.f_93618_ - 2, this.m_252907_() + this.f_93619_ - 2, 0xFF000000 | this.color
-            );
+            int border=this.selected?AdminInk.PAPER:this.m_198029_()?AdminInk.STRONG:AdminInk.LINE;
+            AdminInk.panel(guiGraphics,this.m_252754_(),this.m_252907_(),this.f_93618_,this.f_93619_,AdminInk.CONTROL,border);
+            AdminInk.round(guiGraphics,this.m_252754_()+2,this.m_252907_()+2,this.f_93618_-4,this.f_93619_-4,3,0xFF000000|this.color);
         }
     }
 
@@ -867,8 +911,8 @@ public class AdminScreen extends Screen {
             this.onCommit = consumer;
             this.m_94199_(120);
             this.m_94182_(false);
-            this.m_94202_(-987416);
-            this.m_94205_(-4274505);
+            this.m_94202_(AdminInk.PAPER);
+            this.m_94205_(AdminInk.MUTED);
             this.m_94144_(string);
             this.committed = string;
             AdminScreen.this.boxes.add(this);
@@ -876,7 +920,8 @@ public class AdminScreen extends Screen {
 
         @Override
         public void m_87963_(GuiGraphics guiGraphics, int i, int j, float f) {
-            TerminalUi.panel(guiGraphics, this.m_252754_() - 3, this.m_252907_() - 4, this.m_5711_() + 3, 18, -15196389, this.m_93696_() ? -614066 : -11050922);
+            AdminInk.panel(guiGraphics,this.m_252754_()-3,this.m_252907_()-4,this.m_5711_()+3,18,
+                AdminInk.CONTROL,this.m_93696_()?AdminInk.PAPER:AdminInk.LINE);
             super.m_87963_(guiGraphics, i, j, f);
         }
 
@@ -909,12 +954,13 @@ public class AdminScreen extends Screen {
         }
     }
 
-    private record Placed(AbstractWidget widget, int x) {
+    private record Placed(AbstractWidget widget,int x,int y) {
+        Placed(AbstractWidget widget,int x){this(widget,x,2);}
     }
 
     private static final class Row {
         String label = "";
-        int color = -987416;
+        int color = AdminInk.PAPER;
         boolean heading;
         AdminPanelLayout.Controls flow;
         int drawX;
@@ -925,5 +971,9 @@ public class AdminScreen extends Screen {
         int height = 24;
         int area;
         int fixedY;
+        int advance;
+        int band;
+        boolean mapCanvas;
+        String eyebrow="",cardTitle="",subtitle="";
     }
 }

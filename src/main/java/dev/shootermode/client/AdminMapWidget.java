@@ -20,6 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 
 final class AdminMapWidget extends AbstractWidget {
     private static final int N = 192;
+    private static final int MAX_RASTER_W=384;
     private static final double[] ZOOMS = new double[]{0.5, 1.0, 2.0, 4.0, 8.0, 16.0};
     private static DynamicTexture texture;
     private static ResourceLocation location;
@@ -36,6 +37,8 @@ final class AdminMapWidget extends AbstractWidget {
     private int mapX;
     private int mapY;
     private int mapSize;
+    private int mapWidth,mapHeight,sampleWidth;
+    private int builtWidth=-1,builtHeight=-1;
     private boolean pressed;
     private boolean moved;
     private double pressX;
@@ -69,27 +72,43 @@ final class AdminMapWidget extends AbstractWidget {
     }
 
     private double scale() {
-        return this.mapSize / 192.0;
+        return this.mapHeight / (double)N;
     }
 
     private double sx(double d) {
-        return this.mapX + this.mapSize / 2.0 + (d - this.view.cx) / this.bpp() * this.scale();
+        return this.mapX + this.mapWidth / 2.0 + (d - this.view.cx) / this.bpp() * this.scale();
     }
 
     private double sz(double d) {
-        return this.mapY + this.mapSize / 2.0 + (d - this.view.cz) / this.bpp() * this.scale();
+        return this.mapY + this.mapHeight / 2.0 + (d - this.view.cz) / this.bpp() * this.scale();
     }
 
     private double worldX(double d) {
-        return this.view.cx + (d - (this.mapX + this.mapSize / 2.0)) / this.scale() * this.bpp();
+        return this.view.cx + (d - (this.mapX + this.mapWidth / 2.0)) / this.scale() * this.bpp();
     }
 
     private double worldZ(double d) {
-        return this.view.cz + (d - (this.mapY + this.mapSize / 2.0)) / this.scale() * this.bpp();
+        return this.view.cz + (d - (this.mapY + this.mapHeight / 2.0)) / this.scale() * this.bpp();
     }
 
-    private boolean inside(double d, double e) {
-        return this.mapSize > 0 && d >= this.mapX && d < this.mapX + this.mapSize && e >= this.mapY && e < this.mapY + this.mapSize;
+    private void resetGesture() {
+        this.pressed=false;this.moved=false;this.pressedMarker=null;
+    }
+
+    /** Synchronize the interactive rectangle on layout/input as well as render.
+     * A hidden or moved scroll-row must never retain an old clickable map. */
+    void layoutGeometry(boolean visible) {
+        int x=this.m_252754_(),y=this.m_252907_(),w=Math.max(1,this.f_93618_),h=Math.max(1,this.f_93619_);
+        if(!visible || x!=this.mapX || y!=this.mapY || w!=this.mapWidth || h!=this.mapHeight)resetGesture();
+        this.mapX=x;this.mapY=y;this.mapWidth=w;this.mapHeight=h;
+        this.mapSize=Math.min(w,h); // legacy diagnostic only
+        this.sampleWidth=Math.max(1,Math.min(MAX_RASTER_W,(int)Math.round(this.mapWidth/this.scale())));
+    }
+
+    private boolean inside(double d,double e) {
+        this.layoutGeometry(this.f_93624_&&this.f_93623_);
+        return this.f_93624_&&this.f_93623_&&this.view.initialized
+            && d>=this.mapX&&d<this.mapX+this.mapWidth&&e>=this.mapY&&e<this.mapY+this.mapHeight;
     }
 
     private int color(JsonObject jsonObject, String string, int i) {
@@ -185,7 +204,7 @@ final class AdminMapWidget extends AbstractWidget {
     private void rebuild() {
         Minecraft minecraft = Minecraft.m_91087_();
         if (texture == null) {
-            texture = new DynamicTexture(192, 192, false);
+            texture = new DynamicTexture(MAX_RASTER_W,N,false);
             location = minecraft.m_91097_().m_118490_("shootermode_admin_map", texture);
         }
 
@@ -193,21 +212,25 @@ final class AdminMapWidget extends AbstractWidget {
         if (nativeImage != null) {
             double d = this.bpp();
 
-            for (int i = 0; i < 192; i++) {
-                int j = (int)Math.floor(this.view.cz + (i - 96.0 + 0.5) * d);
-
-                for (int k = 0; k < 192; k++) {
-                    int l = (int)Math.floor(this.view.cx + (k - 96.0 + 0.5) * d);
-                    int m = MapCache.color(l, j);
-                    nativeImage.m_84988_(k, i, m == 0 ? -14342875 : m);
+            // Sample exactly the rectangular screen projection. The same scale is
+            // used for both axes, so distance, point radius and hit tests stay isotropic.
+            double horizontalExtent=this.mapWidth/this.scale();
+            for(int i=0;i<N;i++){
+                int z=(int)Math.floor(this.view.cz+(i-N/2.0+.5)*d);
+                for(int k=0;k<this.sampleWidth;k++){
+                    int x=(int)Math.floor(this.view.cx+((k+.5)/this.sampleWidth-.5)*horizontalExtent*d);
+                    int color=MapCache.color(x,z);
+                    nativeImage.m_84988_(k,i,color==0?0xff272727:color);
                 }
             }
+
 
             texture.m_117985_();
             this.lastBuild = System.currentTimeMillis();
             this.builtX = this.view.cx;
             this.builtZ = this.view.cz;
             this.builtZoom = this.view.zoom;
+            this.builtWidth=this.mapWidth;this.builtHeight=this.mapHeight;
         }
     }
 
@@ -218,32 +241,26 @@ final class AdminMapWidget extends AbstractWidget {
         if (localPlayer != null) {
             var list = this.markers();
             this.initializeView(list);
-            this.mapSize = Math.min(this.f_93618_, this.f_93619_);
-            this.mapX = this.m_252754_() + (this.f_93618_ - this.mapSize) / 2;
-            this.mapY = this.m_252907_();
+            this.layoutGeometry(this.f_93624_&&this.f_93623_);
             boolean bl = Math.abs(this.view.cx - this.builtX) > this.bpp() * 0.5
                 || Math.abs(this.view.cz - this.builtZ) > this.bpp() * 0.5
-                || this.builtZoom != this.view.zoom;
+                || this.builtZoom != this.view.zoom || this.builtWidth!=this.mapWidth || this.builtHeight!=this.mapHeight;
             if (bl || System.currentTimeMillis() - this.lastBuild > 700L) {
                 this.rebuild();
             }
 
-            guiGraphics.m_280509_(this.mapX - 2, this.mapY - 2, this.mapX + this.mapSize + 2, this.mapY + this.mapSize + 2, -16777216);
-            guiGraphics.m_280588_(this.mapX, this.mapY, this.mapX + this.mapSize, this.mapY + this.mapSize);
-            if (location != null) {
-                guiGraphics.m_280411_(location, this.mapX, this.mapY, this.mapSize, this.mapSize, 0.0F, 0.0F, 192, 192, 192, 192);
+            AdminInk.panel(guiGraphics,this.mapX-1,this.mapY-1,this.mapWidth+2,this.mapHeight+2,AdminInk.BACK,AdminInk.LINE);
+            guiGraphics.m_280262_();
+            guiGraphics.m_280588_(this.mapX,this.mapY,this.mapX+this.mapWidth,this.mapY+this.mapHeight);
+            if(location!=null){
+                guiGraphics.m_280411_(location,this.mapX,this.mapY,this.mapWidth,this.mapHeight,0f,0f,
+                    this.sampleWidth,N,MAX_RASTER_W,N);
             }
-
-            double d = 100.0;
-            double e = 96.0 * this.bpp();
-
-            for (double f = Math.floor((this.view.cx - e) / d) * d; f <= this.view.cx + e; f += d) {
-                guiGraphics.m_280509_((int)this.sx(f), this.mapY, (int)this.sx(f) + 1, this.mapY + this.mapSize, 587202559);
-            }
-
-            for (double m = Math.floor((this.view.cz - e) / d) * d; m <= this.view.cz + e; m += d) {
-                guiGraphics.m_280509_(this.mapX, (int)this.sz(m), this.mapX + this.mapSize, (int)this.sz(m) + 1, 587202559);
-            }
+            double d=100.0,extentX=this.mapWidth/(2*this.scale())*this.bpp(),extentZ=N/2.0*this.bpp();
+            for(double f=Math.floor((this.view.cx-extentX)/d)*d;f<=this.view.cx+extentX;f+=d)
+                guiGraphics.m_280509_((int)this.sx(f),this.mapY,(int)this.sx(f)+1,this.mapY+this.mapHeight,587202559);
+            for(double m=Math.floor((this.view.cz-extentZ)/d)*d;m<=this.view.cz+extentZ;m+=d)
+                guiGraphics.m_280509_(this.mapX,(int)this.sz(m),this.mapX+this.mapWidth,(int)this.sz(m)+1,587202559);
 
             for (AdminMapWidget.Marker marker : list) {
                 boolean bl1 = this.pressed && bl && same(this.pressedMarker, marker);
@@ -267,28 +284,21 @@ final class AdminMapWidget extends AbstractWidget {
             double o = this.sz(localPlayer.m_20189_());
             guiGraphics.m_280509_((int)n - 3, (int)o - 3, (int)n + 4, (int)o + 4, -16777216);
             guiGraphics.m_280509_((int)n - 2, (int)o - 2, (int)n + 3, (int)o + 3, -1);
+            guiGraphics.m_280262_();
             guiGraphics.m_280618_();
-            guiGraphics.m_280509_(this.mapX, this.mapY, this.mapX + Math.min(this.mapSize, 190), this.mapY + 11, -2013265920);
-            guiGraphics.m_280056_(
-                Minecraft.m_91087_().f_91062_,
-                "1 пиксель = " + (this.bpp() >= 1.0 ? (int)this.bpp() : this.bpp()) + " бл.",
-                this.mapX + 3,
-                this.mapY + 2,
-                -1,
-                false
-            );
-            if (this.inside(i, j)) {
-                String string = "X " + (int)Math.floor(this.worldX(i)) + "  Z " + (int)Math.floor(this.worldZ(j));
-                guiGraphics.m_280509_(
-                    this.mapX,
-                    this.mapY + this.mapSize - 11,
-                    this.mapX + Minecraft.m_91087_().f_91062_.m_92895_(string) + 6,
-                    this.mapY + this.mapSize,
-                    -2013265920
-                );
-                int p = this.mapX + 3;
-                guiGraphics.m_280056_(Minecraft.m_91087_().f_91062_, string, p, this.mapY + this.mapSize - 9, -1, false);
+            String scaleLabel=String.format(java.util.Locale.ROOT,"1 px = %.2f бл.",this.bpp()/this.scale());
+            int labelWidth=Math.min(this.mapWidth-8,Math.max(34,(int)Math.ceil(FieldInk.width(scaleLabel,6.6f,true))+10));
+            if(labelWidth>0){
+                AdminInk.panel(guiGraphics,this.mapX+4,this.mapY+4,labelWidth,13,AdminInk.PANEL,AdminInk.LINE);
+                AdminInk.fitted(guiGraphics,scaleLabel,this.mapX+8,this.mapY+7,labelWidth-8,6.6f,AdminInk.PAPER,true);
             }
+            if(this.inside(i,j)){
+                String coordinates="X "+(int)Math.floor(this.worldX(i))+"  Z "+(int)Math.floor(this.worldZ(j));
+                int boxWidth=Math.min(this.mapWidth-8,(int)Math.ceil(FieldInk.width(coordinates,6.6f,false))+10);
+                AdminInk.panel(guiGraphics,this.mapX+4,this.mapY+this.mapHeight-17,boxWidth,13,AdminInk.PANEL,AdminInk.LINE);
+                AdminInk.label(guiGraphics,coordinates,this.mapX+8,this.mapY+this.mapHeight-14,boxWidth-8,AdminInk.PAPER);
+            }
+            guiGraphics.m_280262_();
         }
     }
 
@@ -362,7 +372,8 @@ final class AdminMapWidget extends AbstractWidget {
 
     @Override
     public boolean m_7979_(double d, double e, int i, double f, double g) {
-        if (this.pressed && i == 0) {
+        this.layoutGeometry(this.f_93624_&&this.f_93623_);
+        if (this.f_93624_&&this.f_93623_&&this.pressed && i == 0) {
             if (Math.abs(d - this.pressX) + Math.abs(e - this.pressY) > 3.0) {
                 this.moved = true;
             }
@@ -387,7 +398,8 @@ final class AdminMapWidget extends AbstractWidget {
 
     @Override
     public boolean m_6348_(double d, double e, int i) {
-        if (this.pressed && i == 0) {
+        this.layoutGeometry(this.f_93624_&&this.f_93623_);
+        if (this.f_93624_&&this.f_93623_&&this.pressed && i == 0) {
             AdminMapWidget.Marker marker = this.pressedMarker;
             boolean bl = this.moved;
             this.pressed = false;
@@ -413,7 +425,7 @@ final class AdminMapWidget extends AbstractWidget {
         if (!this.inside(d, e)) {
             return false;
         } else {
-            this.view.zoom = Math.max(0, Math.min(ZOOMS.length - 1, this.view.zoom + (f < 0.0 ? 1 : -1)));
+            this.view.zoomBy(f<0.0?1:-1);
             return true;
         }
     }
@@ -470,6 +482,10 @@ final class AdminMapWidget extends AbstractWidget {
         double cz;
         int zoom = 2;
         boolean initialized;
+
+        void zoomBy(int steps) {
+            this.zoom=Math.max(0,Math.min(ZOOMS.length-1,this.zoom+steps));
+        }
 
         void centerOnPlayer() {
             LocalPlayer localPlayer = Minecraft.m_91087_().f_91074_;
