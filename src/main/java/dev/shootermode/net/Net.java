@@ -10,6 +10,7 @@ import dev.shootermode.survival.FieldMovement;
 import dev.shootermode.survival.RecoveryLoot;
 import dev.shootermode.survival.Reentry;
 import dev.shootermode.survival.SurvivalLaunch;
+import dev.shootermode.survival.VoluntaryReturn;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.device.RadioBroadcasts;
 import dev.shootermode.survival.journal.ExplorationJournal;
@@ -30,7 +31,7 @@ import net.minecraftforge.network.NetworkEvent.Context;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    private static final String VERSION = "33";
+    private static final String VERSION = "34";
     public static final SimpleChannel CH = NetworkRegistry.newSimpleChannel(new ResourceLocation("shootermode", "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Net() {
@@ -38,6 +39,7 @@ public final class Net {
 
     public static void init() {
         Reentry.register();
+        VoluntaryReturn.register();
         BoardTransfer.register();
         FieldMovement.register();
         LeanServer.register();
@@ -68,7 +70,8 @@ public final class Net {
         static void handle(Net.C2S c2S, Supplier<Context> supplier) {
             ServerPlayer serverPlayer = ((Context)supplier.get()).getSender();
             ((Context)supplier.get()).enqueueWork(() -> {
-                if (!Reentry.receive(serverPlayer, c2S.type, c2S.json)) {
+                if (!Reentry.receive(serverPlayer, c2S.type, c2S.json)
+                    && !VoluntaryReturn.receive(serverPlayer,c2S.type,c2S.json)) {
                     if (!BoardTransfer.receive(serverPlayer, c2S.type, c2S.json)) {
                         if (!FieldMovement.receive(serverPlayer, c2S.type, c2S.json)) {
                             if (!LeanServer.receive(serverPlayer, c2S.type, c2S.json)) {

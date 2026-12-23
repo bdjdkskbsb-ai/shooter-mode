@@ -28,7 +28,14 @@ public final class SurvivalLaunch {
             && compoundTag.m_128454_("shootermode_survival_class_pending") == worldData(serverPlayer).session;
     }
 
+    static boolean enteredCurrentSession(ServerPlayer player) {
+        CompoundTag data=persisted(player);
+        long session=worldData(player).session;
+        return session>0 && data.m_128425_(ENTERED,4) && data.m_128454_(ENTERED)==session;
+    }
+
     public static void cancel(ServerPlayer serverPlayer) {
+        VoluntaryReturn.reset(serverPlayer,"session",true);
         CompoundTag compoundTag = serverPlayer.getPersistentData();
         if (compoundTag.m_128441_("shootermode_survival_class_pending")) {
             compoundTag.m_128473_("shootermode_survival_class_pending");

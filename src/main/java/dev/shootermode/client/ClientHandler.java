@@ -51,6 +51,9 @@ public final class ClientHandler {
                                             case "journal":
                                                 DeviceClient.receiveJournal(jsonObject);
                                                 break;
+                                            case "survivalReturn":
+                                                DeviceClient.receiveReturn(jsonObject);
+                                                break;
                                             case "survivalPreview":
                                                 if (minecraft.f_91073_ != null
                                                     && SurvivalScope.overworld(minecraft.f_91073_.m_46472_())

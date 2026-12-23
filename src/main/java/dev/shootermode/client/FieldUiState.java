@@ -72,6 +72,14 @@ public final class FieldUiState {
         return bl && bl1 && l >= 0L && l <= 8000000000L && bl2 && bl3 && !bl4;
     }
 
+    /** Client presentation hint only. The server independently authorizes voluntary return. */
+    public static boolean voluntaryReturnAvailable(Minecraft minecraft) {
+        if(!activeGame(minecraft) || minecraft.f_91074_.m_6117_() || minecraft.m_91403_()==null) return false;
+        var player=minecraft.f_91074_;
+        return dev.shootermode.survival.device.FieldDeviceSlots.kind(player.m_21205_())==1
+            || dev.shootermode.survival.device.FieldDeviceSlots.kind(player.m_21206_())==1;
+    }
+
     static int packSlots(Minecraft minecraft) {
         return activeGame(minecraft) ? packSlots : 0;
     }
