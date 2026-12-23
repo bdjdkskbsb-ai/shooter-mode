@@ -1,64 +1,66 @@
 package dev.shootermode.client;
 
+/** Geometry only. Every control retains its vanilla widget and handler. */
 final class AdminPanelLayout {
-    static final int PAD = 12;
-    static final int GAP = 4;
-    static final int LINE = 21;
+    static final int PAD=10, GAP=6, LINE=24;
+    private AdminPanelLayout() { }
 
-    private AdminPanelLayout() {
-    }
-
-    static AdminPanelLayout.Header header(int i, int j, int k) {
-        int l = Math.max(1, Math.min(k, (i - 24 + 4) / 68));
-        int m = (k + l - 1) / l;
-        return new AdminPanelLayout.Header(l, m, 37 + m * 21, j - 19);
-    }
-
-    static int columnsWidth(int i, int j) {
-        return Math.max(1, (i - 24 - (j - 1) * 4) / j);
-    }
-
-    static AdminPanelLayout.Controls controls(int i, boolean bl, boolean bl1, int... j) {
-        if (j.length == 0) {
-            return new AdminPanelLayout.Controls(i, 7, 22, new int[0], new int[0], new int[0]);
-        } else {
-            int[] k = new int[j.length];
-            int[] l = new int[j.length];
-            int[] m = new int[j.length];
-            int n = 0;
-
-            for (int o = 0; o < m.length; o++) {
-                m[o] = Math.max(1, Math.min(i, j[o]));
-                n += m[o] + (o == 0 ? 0 : 4);
-            }
-
-            boolean bl2 = bl && !bl1 && i - n - 4 >= 120;
-            int p = bl2 ? i - n - 4 : i;
-            int q = bl2 ? i - n : 0;
-            int r = bl && !bl2 ? 17 : 0;
-
-            for (int s = 0; s < m.length; s++) {
-                if (q > 0 && q + m[s] > i) {
-                    q = 0;
-                    r += 21;
-                }
-
-                k[s] = q;
-                l[s] = r + 3;
-                q += m[s] + 4;
-            }
-
-            return new AdminPanelLayout.Controls(p, bl2 ? 7 : 4, r + 21 + 2, k, l, m);
+    static Header header(int w,int h,int tabs) {
+        boolean side=w>=360 && h>=210;
+        int bottom=Math.max(1,h-18);
+        if(side){
+            int navW=Math.max(70,Math.min(126,(int)Math.round(w*.145)));
+            int navY=44, step=Math.max(16,Math.min(29,(bottom-navY-13)/tabs));
+            int contentX=PAD+navW+10;
+            return new Header(true,1,tabs,67,bottom,PAD,navY,navW,step,contentX,
+                Math.max(1,w-contentX-PAD-5),44);
         }
+        int navW=Math.max(1,w-2*PAD);
+        int cols=Math.max(1,Math.min(tabs,(navW+4)/58));
+        int lines=(tabs+cols-1)/cols;
+        int titleY=35+lines*19+3;
+        return new Header(false,cols,lines,titleY+23,bottom,PAD,32,navW,19,PAD,
+            Math.max(1,w-2*PAD-5),titleY);
     }
 
-    static boolean wideMap(int i, int j) {
-        return i >= 380 && j >= 210;
+    static int columnsWidth(int width,int columns) {
+        return Math.max(1,(width-(columns-1)*4)/columns);
     }
 
-    record Controls(int labelWidth, int labelY, int height, int[] xs, int[] ys, int[] widths) {
+    static Controls controls(int width,boolean label,boolean heading,int... requested) {
+        if(requested.length==0)return new Controls(width,6,heading?22:21,new int[0],new int[0],new int[0]);
+        int[] xs=new int[requested.length],ys=new int[requested.length],widths=new int[requested.length];
+        int total=0;
+        for(int i=0;i<widths.length;i++){
+            widths[i]=Math.max(1,Math.min(width,requested[i]));
+            total+=widths[i]+(i==0?0:4);
+        }
+        boolean inline=label&&!heading&&width-total-4>=92;
+        int labelWidth=inline?width-total-4:width;
+        int x=inline?width-total:0, y=label&&!inline?14:0;
+        for(int i=0;i<widths.length;i++){
+            if(x>0 && x+widths[i]>width){x=0;y+=22;}
+            xs[i]=x;ys[i]=y+3;x+=widths[i]+4;
+        }
+        return new Controls(labelWidth,inline?7:4,y+24,xs,ys,widths);
     }
 
-    record Header(int columns, int lines, int top, int bottom) {
+    static boolean wideMap(Header frame) {
+        return frame.contentW()>=300 && frame.bottom()-frame.top()>=115;
     }
+
+    static int mapWidth(Header frame) {
+        int work=frame.contentW();
+        if(!wideMap(frame))return work;
+        // Keep 70–75% on standard/wide screens; retain a usable compact inspector.
+        return Math.max(1,Math.min((int)Math.round((work-GAP)*.735),work-GAP-84));
+    }
+
+    static int cardColumns(int contentWidth) {
+        return contentWidth>=270?3:contentWidth>=180?2:1;
+    }
+
+    record Controls(int labelWidth,int labelY,int height,int[] xs,int[] ys,int[] widths) { }
+    record Header(boolean side,int columns,int lines,int top,int bottom,int navX,int navY,int navW,int navStep,
+                  int contentX,int contentW,int titleY) { }
 }
