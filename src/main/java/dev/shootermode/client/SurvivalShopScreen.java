@@ -9,6 +9,7 @@ import dev.shootermode.net.Net;
 import dev.shootermode.survival.WarehouseGrid;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -694,7 +695,8 @@ final class SurvivalShopScreen extends SelectScreen {
         } else {
             return i >= 36 && i <= 39
                 ? offer.slot().equals("armor:" + i)
-                : i >= 9 && i < 36 || i < 9 && !offer.id().equals("pack") && (offer.kind().equals("equipment") || offer.kind().equals("devices"));
+                : i >= 9 && i < 36 || i < 9 && !offer.id().equals("pack") && FieldLoadout.accepts(i, offer.icon())
+                    && (offer.kind().equals("equipment") || offer.kind().equals("devices") || FieldLoadout.supply(offer.icon()));
         }
     }
 
@@ -715,7 +717,7 @@ final class SurvivalShopScreen extends SelectScreen {
             if (offer != null) {
                 BoardPanel boardPanel = this.panel();
 
-                for (int i : new int[]{1100, 39, 38, 37, 36, 0, 1, 2, 3, 4, 5, 6, 7, 8}) {
+                for (int i : new int[]{1100, 39, 38, 37, 36, 0, 1, 3, 4, 5, 6, 7, 8, 2}) {
                     for (BoardPanel.Box box : boardPanel.cells) {
                         if (destination(box) == i && box.stack().m_41619_() && this.acceptable(offer, box)) {
                             this.put(string, box, false);

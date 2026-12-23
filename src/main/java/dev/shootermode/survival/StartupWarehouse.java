@@ -3,6 +3,7 @@ package dev.shootermode.survival;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.survival.pack.StartupPack;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -216,7 +217,7 @@ final class StartupWarehouse {
                                                 o = offer.armorSlot();
                                                 q = o + 1;
                                             } else {
-                                                if (!offer.group().equals("equipment") && !offer.group().equals("devices")) {
+                                                if (!offer.group().equals("equipment") && !offer.group().equals("devices") && !FieldLoadout.supply(StarterShop.make(offer, 1))) {
                                                     return StartupWarehouse.Planned.no("Эту позицию положите в карманы, разгрузку, груз или рюкзак.");
                                                 }
 
@@ -287,7 +288,7 @@ final class StartupWarehouse {
                                         } else {
                                             int m = bl ? j : o;
                                             if (!bl) {
-                                                while (m < q && m < bl2.length && bl2[m]) {
+                                                while (m < q && m < bl2.length && (bl2[m] || !FieldLoadout.accepts(m, itemStack2))) {
                                                     m++;
                                                 }
                                             }
@@ -301,7 +302,7 @@ final class StartupWarehouse {
                                             }
 
                                             net.minecraft.world.inventory.Slot slot = serverPlayer.f_36095_.m_38853_(m < 9 ? 36 + m : 44 - m);
-                                            if (slot.f_40218_ != inventory
+                                            if (!FieldLoadout.accepts(m, itemStack2) || slot.f_40218_ != inventory
                                                 || slot.m_150661_() != m
                                                 || !slot.m_6659_()
                                                 || !slot.m_5857_(itemStack2)
@@ -352,7 +353,7 @@ final class StartupWarehouse {
                 for (StartupWarehouse.Slot slot : plan.slots()) {
                     if (slot.index() >= 0 && slot.index() < inventory.m_6643_() && inventory.m_8020_(slot.index()).m_41619_()) {
                         int i = slot.index();
-                        if (i >= 40) {
+                        if (i >= 40 || !FieldLoadout.accepts(i, slot.stack())) {
                             return false;
                         }
 

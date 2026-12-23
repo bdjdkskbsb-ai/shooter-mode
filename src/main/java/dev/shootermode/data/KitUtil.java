@@ -1,5 +1,9 @@
 package dev.shootermode.data;
 
+import dev.shootermode.game.GameManager;
+import dev.shootermode.survival.pack.FieldLoadout;
+import net.minecraft.server.level.ServerPlayer;
+
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +67,7 @@ public final class KitUtil {
             }
         }
 
+        if (player instanceof ServerPlayer server && GameManager.data(server) != null) FieldLoadout.arrange(server, true);
         inventory.f_35977_ = 0;
         player.f_36095_.m_38946_();
     }

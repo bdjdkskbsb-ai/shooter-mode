@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.shootermode.data.KitUtil;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -55,6 +56,15 @@ final class PersonalStock {
         int j = FieldGrid.width(itemStack, false);
         int k = FieldGrid.height(itemStack, false);
         return j >= 1 && j <= 9 && k >= 1 && k <= 9 && i >= 0 && i < 54 ? "@" + j + k + "_" + (i < 10 ? "0" : "") + i : "";
+    }
+
+    // The width and height are part of the persisted warehouse key. Keep an existing Alpha77
+    // slot until withdrawal, even on a full shelf. Newly deposited stacks always get key(stack, i).
+    private static String storedKey(ItemStack stack, int i, CompoundTag grid) {
+        String current = key(stack, i);
+        if (!FieldLoadout.gun(stack) || current.isEmpty() || grid.m_128441_(current)) return current;
+        String old = "@31" + current.substring(3);
+        return grid.m_128425_(old, 3) && WarehouseGrid.Pos.decode(grid.m_128451_(old)) != null ? old : current;
     }
 
     private static int index(String string) {
@@ -402,7 +412,7 @@ final class PersonalStock {
                 for (int n = 0; n < (i < 0 ? 36 : 1) && l > 0; n++) {
                     int o = i >= 0 ? i : (9 + n) % 36;
                     Slot slot = owned(serverPlayer, o);
-                    if (slot != null && !map2.containsKey(o) && !map1.containsKey(o)) {
+                    if (slot != null && FieldLoadout.accepts(o, itemStack) && !map2.containsKey(o) && !map1.containsKey(o)) {
                         ItemStack itemStack1 = slot.m_7993_();
                         boolean bl1 = itemStack1.m_41619_();
                         if (m == 0 != bl1 && (bl1 || ItemStack.m_150942_(itemStack1, itemStack))) {
@@ -411,6 +421,7 @@ final class PersonalStock {
                             int r = Math.min(l, p - q);
                             if (r > 0) {
                                 ItemStack itemStack2 = (bl1 ? itemStack : itemStack1).m_255036_(q + r);
+                                if (bl1 && !BoardMenu.grid(o)) itemStack2 = FieldGrid.copyTurn(itemStack2, false);
                                 if (bl1 && BoardMenu.grid(o)) {
                                     itemStack2 = FieldGrid.copyTurn(itemStack2, bl);
                                     if (!FieldGrid.stageExact(serverPlayer.m_150109_(), map2, itemStack2, o)) {
@@ -472,7 +483,7 @@ final class PersonalStock {
                             try {
                                 ItemStack itemStack = ItemStack.m_41712_(compoundTag2.m_6426_());
                                 if (PersonalStock.valid(itemStack) && PersonalStock.write(itemStack).equals(compoundTag2)) {
-                                    String string1 = PersonalStock.key(itemStack, i);
+                                    String string1 = storedKey(itemStack, i, compoundTag.m_128469_(StartupWarehouse.GRID));
                                     if (string1.isEmpty()) {
                                         this.ok = false;
                                     } else {

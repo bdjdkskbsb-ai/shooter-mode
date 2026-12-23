@@ -138,8 +138,8 @@ final class SideEquipmentRail {
         FieldInk.rect(guiGraphics,i,j,1,19,equipmentEntry.weapon()?FieldInk.OLIVE:FieldInk.SOFT);
         guiGraphics.m_280480_(equipmentEntry.stack(), i+1, j+2);
         if (!equipmentEntry.weapon()) guiGraphics.m_280370_(font,equipmentEntry.stack(),i+1,j+2);
-        String label=equipmentEntry.index()<0?"Д":Integer.toString(equipmentEntry.index()+1);
-        FieldInk.type(guiGraphics,label,i+16,j+1,5,6,FieldInk.GOLD,true);
+        String label=equipmentEntry.index()<0?"Д":PocketActions.label(equipmentEntry.index());
+        FieldInk.right(guiGraphics,label,i+21,j+1,12,5.6f,FieldInk.GOLD,true);
 }
 
     private record Cell(int x, int y) {

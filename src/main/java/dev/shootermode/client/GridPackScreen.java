@@ -1,277 +1,245 @@
 package dev.shootermode.client;
 
 import dev.shootermode.net.Net;
+import dev.shootermode.survival.pack.BoardMenu;
+import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.survival.pack.GridPackMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
+/** The B menu uses its own synchronized pack slots. Share the G panel and keep the original grid packet. */
 final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
-    private static final int PAPER = -987416;
-    private static final int MUTED = -4274505;
-    private static final int AMBER = -614066;
-    private static final int DARK = -233497833;
-    private static final int PANEL = -232773857;
-    private static final int LINE = -10984878;
-    private static final int POCKET = -7698320;
-    private static final int CARGO = -10918307;
-    private static final int EMPTY = -15327976;
-    private static final int ITEM = -13217724;
-    private static final int SELECT = -8363199;
-    private static final EquipmentSlot[] WORN = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-    private int src = -1;
-    private int rev = -1;
-    private boolean bag;
-    private boolean rotate;
-    private PackFieldLayout l;
+    private static final BoardMenu PERSONAL = new BoardMenu(0, 0, false);
+    private final Inventory inventory;
+    private BoardPanel.Box source;
+    private ItemStack initial = ItemStack.f_41583_;
+    private int revision;
+    private int mouseX, mouseY;
+    private boolean turn, picked;
+    private String notice = "";
+    private int noticeTicks;
 
-    GridPackScreen(GridPackMenu gridPackMenu, Inventory inventory, Component component) {
-        super(gridPackMenu, inventory, component);
-        this.fit(PackFieldLayout.choose(gridPackMenu.rows(), 0, 0));
+    GridPackScreen(GridPackMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title);
+        this.inventory = inventory;
     }
 
-    private void fit(PackFieldLayout packFieldLayout) {
-        this.l = packFieldLayout;
-        this.f_97726_ = this.l.width;
-        this.f_97727_ = this.l.height;
-        this.f_97731_ = this.l.height - 84;
-    }
-
-    @Override
-    protected void m_7856_() {
-        this.fit(PackFieldLayout.choose(this.f_97732_.rows(), this.f_96543_, this.f_96544_));
-        super.m_7856_();
-    }
-
-    private int left() {
-        return this.f_97735_;
-    }
-
-    private int top() {
-        return this.f_97736_;
-    }
-
-    private void label(GuiGraphics guiGraphics, String string, int i, int j, int k, int l) {
-        TerminalUi.label(guiGraphics, this.f_96547_, string, this.left() + i, this.top() + j, k, l);
-    }
-
-    private void panel(GuiGraphics guiGraphics, PackFieldLayout.Box box, int i) {
-        TerminalUi.panel(guiGraphics, this.left() + box.x(), this.top() + box.y(), box.w(), box.h(), -232773857, i);
-    }
-
-    private void region(GuiGraphics guiGraphics, PackFieldLayout.Box box, int i, String string) {
-        this.panel(guiGraphics, box, i);
-        this.label(guiGraphics, string, box.x() + 3, box.y() + 1, box.w() - 6, -4274505);
-    }
-
-    @Override
-    protected void m_7286_(GuiGraphics guiGraphics, float f, int ba, int bb) {
-        TerminalUi.panel(guiGraphics, this.left(), this.top(), this.l.width, this.l.height, -233497833, -10984878);
-        if (this.l.wide) {
-            TerminalUi.panel(guiGraphics, this.left() + 5, this.top() + 4, this.l.width - 10, 15, -232773857, -10984878);
-            this.fill(guiGraphics, 7, 6, 9, 17, -614066);
-            this.label(guiGraphics, "ПОЛЕВОЙ ИНВЕНТАРЬ  /  РЮКЗАК", 13, 7, this.l.width - 23, -987416);
-            this.region(guiGraphics, this.l.pockets, -7698320, "КАРМАНЫ");
-            this.region(guiGraphics, this.l.rig, -7698320, this.l.rig.w() < 68 ? "РАЗГР." : "РАЗГРУЗКА");
-            this.region(guiGraphics, this.l.cargo, -10918307, "ГРУЗ");
-            this.region(guiGraphics, this.l.quick, -10984878, "БЫСТРЫЕ СЛОТЫ");
-            this.panel(guiGraphics, this.l.gear, -10984878);
-            this.label(guiGraphics, "ЭКИПИРОВКА  /  ОБЗОР", this.l.gear.x() + 3, this.l.gear.y() + 1, this.l.gear.w() - 6, -4274505);
-            LocalPlayer localPlayer = this.f_96541_ == null ? null : this.f_96541_.f_91074_;
-
-            for (int i = 0; i < 5; i++) {
-                int j = this.l.gear.x() + 2 + i * this.l.step;
-                int k = this.l.gear.y() + 9;
-                this.cell(guiGraphics, j, k, this.l.step, -10984878);
-                if (localPlayer != null) {
-                    this.drawStack(guiGraphics, i < 4 ? localPlayer.m_6844_(WORN[i]) : localPlayer.m_21206_(), j + 1, k + 1);
-                }
+    private BoardPanel panel() {
+        BoardPanel.State state = BoardPanel.State.fromPack(f_97732_);
+        if (source != null) {
+            ItemStack now = BoardMenu.pack(source.id()) ? f_97732_.inPack(source.id() - BoardMenu.BAG)
+                : inventory.m_8020_(PERSONAL.raw(source.id()));
+            if (state.blocked || f_97732_.revision() != revision || !ItemStack.m_41728_(now, initial)) {
+                cancel();
+                warn("Содержимое изменилось");
             }
-
-            this.region(guiGraphics, this.l.bag, -10984878, "РЮКЗАК  /  " + this.f_97732_.packedCells() + " ЯЧЕЕК");
-            this.label(
-                guiGraphics,
-                this.rotate ? "ПОВОРОТ ВКЛЮЧЁН  ·  ПКМ ОТМЕНА" : "R  ПОВОРОТ  ·  ПКМ  ОТМЕНА",
-                8,
-                this.l.height - 16,
-                this.l.width - 16,
-                this.rotate ? -614066 : -4274505
-            );
-        } else {
-            this.label(guiGraphics, this.m_96636_().getString(), 9, 6, this.l.width - 18, -987416);
-            guiGraphics.m_280614_(
-                this.f_96547_,
-                Component.m_237115_(this.rotate ? "gui.shootermode.pack.rotated" : "gui.shootermode.pack.grid_help"),
-                this.left() + 9,
-                this.top() + 17,
-                -614066,
-                false
-            );
-            this.label(guiGraphics, "ПОЛЕВОЙ ИНВЕНТАРЬ", 9, 40 + this.l.rows * 18, this.l.width - 18, -4274505);
         }
+        return new BoardPanel(inventory.f_35978_, PERSONAL, state);
+    }
 
-        int s = this.f_97732_.packedCells();
+    private BoardPanel.Fit fit() {
+        return BoardPanel.Fit.at(f_96543_, f_96544_);
+    }
 
-        for (int t = 0; t < s; t++) {
-            this.cell(guiGraphics, this.l.bx + t % 9 * 18, this.l.by + t / 9 * 18, 18, -10984878);
+    private void cancel() {
+        source = null;
+        initial = ItemStack.f_41583_;
+        picked = false;
+        turn = false;
+    }
+
+    private void warn(String message) {
+        notice = message;
+        noticeTicks = 35;
+    }
+
+    private boolean can(BoardPanel.State state, BoardPanel.Box to) {
+        if (state.blocked || to == null || !to.editable() || source == null || f_97732_.revision() != revision) return false;
+        if (BoardMenu.pack(to.target())) {
+            return (BoardMenu.pack(source.id()) || BoardMenu.nestable(initial))
+                && state.fits(to.target(), BoardMenu.width(initial, turn), BoardMenu.height(initial, turn), source.id());
         }
+        return BoardMenu.pack(source.id()) && to.raw() >= 0 && to.raw() < 36 && to.stack().m_41619_()
+            && FieldLoadout.accepts(to.raw(), initial)
+            && (!BoardMenu.grid(to.raw()) || FieldGrid.fits(inventory, initial, to.raw(), turn, -1));
+    }
 
-        for (int u = 0; u < 36; u++) {
-            int w = this.l.ix[u];
-            int y = this.l.iy[u];
-            int lx = u < 9 ? -10984878 : (u < 21 ? -7698320 : -10918307);
-            this.cell(guiGraphics, w, y, this.l.step, !this.bag && u == this.src ? -614066 : lx);
-            if (!this.bag && u == this.src) {
-                this.fill(guiGraphics, w + 1, y + 1, w + this.l.step - 1, y + this.l.step - 1, -8363199);
-            }
+    private void submit(BoardPanel.Box to) {
+        boolean fromBag = BoardMenu.pack(source.id()), toBag = BoardMenu.pack(to.target());
+        int from = fromBag ? source.id() - BoardMenu.BAG : PERSONAL.raw(source.id());
+        int dst = toBag ? to.target() - BoardMenu.BAG : to.raw();
+        int op = fromBag ? (toBag ? 2 : 1) : 0;
+        Net.toServer("survivalPack", "{\"a\":\"grid\",\"id\":" + f_97732_.f_38840_ + ",\"rev\":" + revision
+            + ",\"op\":" + op + ",\"src\":" + from + ",\"dst\":" + dst + ",\"rot\":" + (turn ? 1 : 0) + "}");
+        cancel();
+    }
 
-            this.drawStack(guiGraphics, this.f_97732_.inInventory(u), w + 1, y + 1);
-        }
+    private void start(BoardPanel.Box from) {
+        source = from;
+        initial = from.stack().m_41777_();
+        turn = from.rotated();
+        revision = f_97732_.revision();
+        noticeTicks = 0;
+    }
 
-        for (int v = 0; v < s; v++) {
-            int x = this.f_97732_.position(v);
-            ItemStack itemStack = this.f_97732_.inPack(v);
-            if (x >= 0 && !itemStack.m_41619_()) {
-                int z = x & 63;
-                int m = 1 + (x >> 7 & 3);
-                int n = 1 + (x >> 9 & 3);
-                int o = z % 9;
-                int p = z / 9;
-                if (o + m <= 9 && p + n <= this.l.rows) {
-                    int q = this.l.bx + o * 18;
-                    int r = this.l.by + p * 18;
-                    this.fill(guiGraphics, q + 1, r + 1, q + 18 * m - 1, r + 18 * n - 1, this.bag && this.src == v ? -8363199 : -13217724);
-                    this.drawStack(guiGraphics, itemStack, q + (18 * m - 16) / 2, r + (18 * n - 16) / 2);
+    private void quick(BoardPanel board) {
+        boolean bag = BoardMenu.pack(source.id());
+        for (int pass = 0; pass < 2; pass++) {
+            for (BoardPanel.Box target : board.cells) {
+                if (bag == BoardMenu.pack(target.target())) continue;
+                if (bag) {
+                    int raw = target.raw();
+                    boolean preferred = FieldLoadout.pocket(raw) && FieldLoadout.supply(initial)
+                        || raw >= 0 && raw < 3 && FieldLoadout.weapon(initial);
+                    if (pass == 0 ? !preferred : !BoardMenu.grid(raw)) continue;
+                } else if (pass == 1) break;
+                for (int i = 0; i < 2; i++) {
+                    if (can(board.state, target)) {
+                        submit(target);
+                        return;
+                    }
+                    turn = !turn;
                 }
             }
         }
+        cancel();
+        warn("Нет подходящего места");
     }
 
-    private void fill(GuiGraphics guiGraphics, int i, int j, int k, int l, int m) {
-        guiGraphics.m_280509_(this.left() + i, this.top() + j, this.left() + k, this.top() + l, m);
-    }
-
-    private void drawStack(GuiGraphics guiGraphics, ItemStack itemStack, int i, int j) {
-        if (!itemStack.m_41619_()) {
-            guiGraphics.m_280480_(itemStack, this.left() + i, this.top() + j);
-            guiGraphics.m_280370_(this.f_96547_, itemStack, this.left() + i, this.top() + j);
-        }
-    }
-
-    private void cell(GuiGraphics guiGraphics, int i, int j, int k, int l) {
-        this.fill(guiGraphics, i, j, i + k - 1, j + k - 1, l);
-        this.fill(guiGraphics, i + 1, j + 1, i + k - 1, j + k - 1, -15327976);
-    }
-
-    @Override
-    protected void m_280003_(GuiGraphics guiGraphics, int i, int j) {
-    }
-
-    @Override
-    public void m_88315_(GuiGraphics guiGraphics, int i, int j, float f) {
-        if (this.src >= 0 && this.rev != this.f_97732_.revision()) {
-            this.src = -1;
-            this.rotate = false;
-        }
-
-        FieldInk.dim(guiGraphics);
-        super.m_88315_(guiGraphics, i, j, f);
-        if (this.src < 0) {
-            int k = this.bagAt(i, j);
-            int lx = this.l.playerAt(i - this.left(), j - this.top());
-            int m = k < 0 ? -1 : this.cover(k);
-            ItemStack itemStack = m >= 0 ? this.f_97732_.inPack(m) : (lx >= 0 ? this.f_97732_.inInventory(lx) : ItemStack.f_41583_);
-            if (!itemStack.m_41619_()) {
-                guiGraphics.m_280153_(this.f_96547_, itemStack, i, j);
-            }
-        }
-    }
-
-    private int bagAt(double d, double e) {
-        return this.l.bagAt(d - this.left(), e - this.top());
-    }
-
-    private int cover(int i) {
-        for (int j = 0; j < this.f_97732_.packedCells(); j++) {
-            int k = this.f_97732_.position(j);
-            int lx = (k & 63) % 9;
-            int m = (k & 63) / 9;
-            if (k >= 0 && !this.f_97732_.inPack(j).m_41619_() && i % 9 >= lx && i / 9 >= m && i % 9 <= lx + (k >> 7 & 3) && i / 9 <= m + (k >> 9 & 3)) {
-                return j;
-            }
-        }
-
-        return -1;
-    }
-
-    @Override
-    public boolean m_6375_(double d, double e, int i) {
-        if (i == 1 && this.src >= 0) {
-            this.src = -1;
-            this.rotate = false;
+    @Override public boolean m_6375_(double x, double y, int button) {
+        if (button != 0) {
+            cancel();
             return true;
-        } else if (i != 0) {
-            return super.m_6375_(d, e, i);
+        }
+        BoardPanel board = panel();
+        BoardPanel.Fit fit = fit();
+        BoardPanel.Box from = board.hit(fit.x(x), fit.y(y));
+        if (picked) return m_6348_(x, y, button);
+        if (!board.state.blocked && from != null && from.editable() && !from.stack().m_41619_()) {
+            start(from);
+            if (m_96638_()) quick(board);
+        }
+        return true;
+    }
+
+    @Override public boolean m_7979_(double x, double y, int button, double dx, double dy) {
+        return true;
+    }
+
+    @Override public boolean m_6348_(double x, double y, int button) {
+        BoardPanel board = panel();
+        if (source == null || button != 0) return true;
+        BoardPanel.Fit fit = fit();
+        BoardPanel.Box to = board.hit(fit.x(x), fit.y(y));
+        if (!picked && to != null && source.target() == to.target() && source.rotated() == turn) {
+            picked = true;
+        } else if (can(board.state, to)) {
+            submit(to);
         } else {
-            int j = this.bagAt(d, e);
-            int k = this.l.playerAt(d - this.left(), e - this.top());
-            if (j < 0 && k < 0) {
-                return false;
+            if (to != null && to.id() != source.id()) warn("Предмет здесь не помещается");
+            cancel();
+        }
+        return true;
+    }
+
+    @Override public boolean m_7933_(int key, int scan, int mods) {
+        if (key == GLFW.GLFW_KEY_ESCAPE || ClientBootstrap.OPEN_PACK.m_90832_(key, scan)
+                || SurvivalControls.BAG.m_90832_(key, scan) || f_96541_.f_91066_.f_92092_.m_90832_(key, scan)) {
+            if (source != null) cancel();
+            else m_7379_();
+        } else if (key == GLFW.GLFW_KEY_R) {
+            BoardPanel board = panel();
+            if (source != null) {
+                turn = !turn;
             } else {
-                if (this.src < 0 || this.rev != this.f_97732_.revision()) {
-                    this.bag = j >= 0;
-                    this.src = this.bag ? this.cover(j) : (this.f_97732_.inInventory(k).m_41619_() ? -1 : k);
-                    this.rev = this.f_97732_.revision();
-                    this.rotate = this.src >= 0 && this.bag && (this.f_97732_.position(this.src) & 64) != 0;
-                } else if (!this.bag && j < 0) {
-                    this.src = this.f_97732_.inInventory(k).m_41619_() ? -1 : k;
-                    this.rotate = false;
-                } else {
-                    int lx = this.bag ? (j >= 0 ? 2 : 1) : 0;
-                    int m = j >= 0 ? j : k;
-                    Net.toServer(
-                        "survivalPack",
-                        "{\"a\":\"grid\",\"id\":"
-                            + 19
-                            + ",\"rev\":"
-                            + this.rev
-                            + ",\"op\":"
-                            + lx
-                            + ",\"src\":"
-                            + this.src
-                            + ",\"dst\":"
-                            + m
-                            + ",\"rot\":"
-                            + (this.rotate ? 1 : 0)
-                            + "}"
-                    );
-                    this.src = -1;
-                    this.rotate = false;
+                BoardPanel.Fit fit = fit();
+                BoardPanel.Box box = board.hit(fit.x(mouseX), fit.y(mouseY));
+                if (box != null && BoardMenu.pack(box.id()) && box.width() != box.height()) {
+                    start(box);
+                    turn = !turn;
+                    BoardPanel.Icon icon = board.state.icons.get(box.id());
+                    for (BoardPanel.Box to : board.cells) {
+                        if (to.target() == icon.cell() && can(board.state, to)) {
+                            submit(to);
+                            return true;
+                        }
+                    }
+                    cancel();
+                    warn("Нет места для поворота");
                 }
-
-                return true;
             }
         }
+        return true;
     }
 
-    @Override
-    public boolean m_7933_(int i, int j, int k) {
-        if (i == 82 && this.src >= 0) {
-            this.rotate = !this.rotate;
-            return true;
-        } else {
-            return super.m_7933_(i, j, k);
+    @Override protected void m_181908_() {
+        super.m_181908_();
+        if (noticeTicks > 0) noticeTicks--;
+    }
+
+    @Override protected void m_7286_(GuiGraphics g, float partial, int x, int y) {}
+
+    @Override public void m_88315_(GuiGraphics g, int x, int y, float partial) {
+        mouseX = x;
+        mouseY = y;
+        BoardPanel board = panel();
+        BoardPanel.Fit fit = fit();
+        int localX = fit.x(x), localY = fit.y(y);
+        BoardPanel.Box hover = board.hit(localX, localY);
+        boolean valid = can(board.state, hover);
+        FieldInk.dim(g);
+        fit.start(g);
+        try {
+            board.left(g, f_96547_, localX, localY);
+            board.draw(g, f_96547_, hover, source, valid, turn);
+            FieldInk.icon(g, FieldAtlas.PACK, 225, 4, 13, FieldInk.GOLD);
+            FieldInk.head(g, m_96636_().getString(), 242, 7, 146, FieldInk.PAPER);
+            FieldInk.right(g, "9 × " + f_97732_.rows(), 434, 7, 44, 6.7f, FieldInk.OLIVE, true);
+            FieldInk.rect(g, 226, 17, 208, 1, FieldInk.LINE);
+            FieldInk.panel(g, 226, 30, 208, 112, 0x9d0c130f, FieldInk.LINE);
+            FieldInk.contours(g, 227, 31, 206, 110, 0x56657c60);
+            BoardPanel.Box show = source == null ? hover : source;
+            if (show == null || show.stack().m_41619_()) {
+                FieldInk.icon(g, FieldAtlas.SEARCH, 313, 59, 34, FieldInk.OLIVE);
+                FieldInk.center(g, "Наведите курсор на предмет", 330, 107, 193, 6.75f, FieldInk.QUIET, false);
+            } else {
+                ItemStack item = show.stack();
+                boolean rotated = source != null ? turn : show.rotated();
+                FieldItemPreview.draw(g, f_96547_, item, 231, 35, 198, 102, rotated);
+                FieldInk.type(g, item.m_41786_().getString(), 226, 150, 161, 7, FieldInk.PAPER, true);
+                FieldInk.right(g, BoardMenu.width(item, rotated) + " × " + BoardMenu.height(item, rotated),
+                    434, 150, 43, 6.7f, FieldInk.OLIVE, true);
+            }
+            FieldInk.text(g, "Перенос между рюкзаком и снаряжением", 226, 179, 208, FieldInk.QUIET);
+            FieldInk.hint(g, 226, 199, 100, "ЛКМ", "Перенести");
+            FieldInk.hint(g, 328, 199, 106, "ПКМ", "Отменить");
+            FieldInk.hint(g, 226, 217, 100, "R", "Повернуть");
+            FieldInk.hint(g, 328, 217, 106, "Shift + ЛКМ", "Быстро");
+            FieldInk.rect(g, 226, 246, 208, 1, FieldInk.LINE);
+            if (board.state.blocked) FieldInk.text(g, "Синхронизация…", 226, 260, 208, FieldInk.QUIET);
+            else if (noticeTicks > 0) FieldInk.text(g, notice, 226, 260, 208, FieldInk.ALERT);
+            else if (source != null) FieldInk.text(g, valid ? "Можно положить" : "Перенос отменится",
+                226, 260, 208, valid ? FieldInk.OLIVE : FieldInk.ALERT);
+            else if (board.state.recovery) FieldInk.text(g, "Освободите место для новой сетки", 226, 260, 208, FieldInk.GOLD);
+            else if (show != null && show.compressed(PERSONAL)) {
+                FieldInk.text(g, "Мало места. Переложите предмет", 226, 260, 208, FieldInk.GOLD);
+            }
+            FieldInk.hint(g, 226, 282, 100, "Esc", source == null ? "Закрыть" : "Отменить");
+            FieldInk.hint(g, 328, 282, 106, "Shift", "Свойства");
+            if (source != null) FieldItemPreview.cursor(g, f_96547_, initial, localX, localY, turn);
+        } finally {
+            fit.end(g);
         }
+        if (source == null && hover != null && !hover.stack().m_41619_() && m_96638_()) g.m_280153_(f_96547_, hover.stack(), x, y);
     }
 
-    // This screen projects slots independently of the inherited container rectangle.
-    // Tell Forge recipe overlays that both screen columns belong to the inventory.
     @Override public int getGuiLeft() { return 0; }
     @Override public int getGuiTop() { return 0; }
-    @Override public int getXSize() { return this.f_96543_; }
-    @Override public int getYSize() { return this.f_96544_; }
+    @Override public int getXSize() { return f_96543_; }
+    @Override public int getYSize() { return f_96544_; }
 }

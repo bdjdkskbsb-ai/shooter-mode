@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.shootermode.data.KitUtil;
 import dev.shootermode.net.Net;
+import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -473,10 +474,13 @@ public class SelectScreen extends Screen {
             int w = this.kitW - 8;
             boolean bl = i >= t && i < t + w && j >= v && j < v + 18;
             TerminalUi.panel(guiGraphics, t, v, w, 18, -14472668, bl ? -614066 : -11050922);
-            guiGraphics.m_280480_(itemStack, t + 1, v + 1);
             String string = "×" + itemStack.m_41613_();
             int p = this.f_96547_.m_92895_(string);
-            TerminalUi.label(guiGraphics, this.f_96547_, itemStack.m_41786_().getString(), t + 20, v + 5, w - p - 26, -987416);
+            int preview = FieldLoadout.gun(itemStack) ? Math.max(16, Math.min(48, w - p - 48)) : 16;
+            // Count is already aligned in its own column.
+            FieldItemPreview.draw(guiGraphics, this.f_96547_, itemStack.m_255036_(1), t + 1, v + 1, preview, 16, false);
+            TerminalUi.label(guiGraphics, this.f_96547_, itemStack.m_41786_().getString(), t + preview + 4, v + 5,
+                w - p - preview - 10, -987416);
             lineText(guiGraphics, string, t + w - p - 4, v + 5, -4274505, false);
             if (bl) {
                 this.tooltip = itemStack;
@@ -774,10 +778,10 @@ public class SelectScreen extends Screen {
                 ItemStack itemStack = (ItemStack)arrayList.get(s);
                 int t = k + 6 + s % p * b;
                 int u = n + s / p * 18;
-                guiGraphics.m_280480_(itemStack, t, u);
-                guiGraphics.m_280370_(this.f_96547_, itemStack, t, u);
-                String string1 = this.f_96547_.m_92834_(itemStack.m_41786_().getString(), b - 22);
-                lineText(guiGraphics, string1, t + 19, u + 5, -1, false);
+                int preview = FieldLoadout.gun(itemStack) ? 46 : 16;
+                FieldItemPreview.draw(guiGraphics, this.f_96547_, itemStack, t, u, preview, 16, false);
+                String string1 = this.f_96547_.m_92834_(itemStack.m_41786_().getString(), b - preview - 6);
+                lineText(guiGraphics, string1, t + preview + 3, u + 5, -1, false);
                 if (i >= t && i < t + b - 2 && j >= u && j < u + 17) {
                     this.tooltip = itemStack;
                 }

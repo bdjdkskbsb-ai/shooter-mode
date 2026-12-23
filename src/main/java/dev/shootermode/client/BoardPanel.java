@@ -4,7 +4,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.shootermode.survival.pack.BoardMenu;
+import dev.shootermode.survival.pack.CargoGrid;
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
+import dev.shootermode.survival.pack.GridPackMenu;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +42,7 @@ final class BoardPanel {
     final Inventory view;
     final BoardMenu menu;
     final BoardPanel.State state;
+    private final boolean packView;
 
     BoardPanel(Player player, BoardMenu boardMenu, BoardPanel.State state) {
         this(player, boardMenu, state, player.m_150109_());
@@ -49,15 +53,18 @@ final class BoardPanel {
         this.menu = boardMenu;
         this.state = state;
         this.view = inventory;
+        this.packView = player.f_36096_ instanceof GridPackMenu;
 
         for (int i = 0; i < 4; i++) {
             this.personal(39 - i, 10, 22 + 18 * i);
         }
 
         this.personal(40, 10, 113);
-        this.special(1101, 37, 113);
-        this.special(1102, 64, 113);
-        this.special(1100, 10, 145);
+        if (!ClientState.inMatch() && !packView) {
+            this.special(1101, 37, 113);
+            this.special(1102, 64, 113);
+            this.special(1100, 10, 145);
+        }
 
         for (int j = 0; j < 4; j++) {
             this.personal(9 + j, 110 + 18 * j, 30);
@@ -71,8 +78,11 @@ final class BoardPanel {
             this.personal(21 + l, 110 + 18 * (l % 5), 110 + 18 * (l / 5));
         }
 
-        for (int m = 0; m < 9; m++) {
-            this.personal(m, 10 + 18 * m + (m >= 3 ? 14 : 0), 181);
+        this.personal(0, 10, 174);
+        this.personal(1, 108, 174);
+        this.personal(2, 34, 143);
+        for (int pocket = 0; pocket < FieldLoadout.POCKETS; pocket++) {
+            this.personal(FieldLoadout.WEAPONS + pocket, 175 + pocket % 2 * 17, 218 + pocket / 2 * 25);
         }
 
         for (int n = 0; n < state.rows * 9; n++) {
@@ -116,11 +126,11 @@ final class BoardPanel {
         int o = this.menu.slot(i);
         boolean bl = FieldGrid.rotated(inventory, m);
         boolean bl1 = BoardMenu.grid(i) && !itemStack.m_41619_() && !FieldGrid.isOverflow(inventory, m);
-        boolean bl2 = o >= 0 && o < this.p.f_36096_.f_38839_.size() && this.p.f_36096_.m_38853_(o).m_6659_();
+        boolean bl2 = packView ? i < 36 : o >= 0 && o < this.p.f_36096_.f_38839_.size() && this.p.f_36096_.m_38853_(o).m_6659_();
         this.cells
             .add(
                 new BoardPanel.Box(
-                    n, o, i, j, k, 18, itemStack, bl1 ? FieldGrid.width(itemStack, bl) : 1, bl1 ? FieldGrid.height(itemStack, bl) : 1, i == m, bl2, bl
+                    n, o, i, j, k, FieldLoadout.pocket(i) ? 16 : 18, itemStack, bl1 ? FieldGrid.width(itemStack, bl) : 1, bl1 ? FieldGrid.height(itemStack, bl) : 1, i == m, bl2, bl
                 )
             );
     }
@@ -141,8 +151,13 @@ final class BoardPanel {
             int l = Math.min(20, 206 / this.menu.cols());
             int j = 330 - this.menu.cols() * l / 2;
 
+            CargoGrid layout = new CargoGrid(menu, p.f_36096_, -1);
             for (int k = 0; k < this.menu.cargo(); k++) {
-                this.nativeCell(k, j + k % this.menu.cols() * l, 39 + k / this.menu.cols() * l, l);
+                int id = layout.owner(k);
+                Slot slot = p.f_36096_.m_38853_(id);
+                ItemStack stack = slot.m_7993_();
+                cells.add(new Box(id, k, -1, j + k % menu.cols() * l, 39 + k / menu.cols() * l, l,
+                    stack, layout.width(k), layout.height(k), id == k, slot.m_6659_(), FieldGrid.turned(stack)));
             }
         }
     }
@@ -179,23 +194,43 @@ final class BoardPanel {
         guiGraphics.m_280262_();
         InventoryScreen.m_274545_(guiGraphics,64,90,31,64-i,60-j,this.p);
         FieldInk.type(guiGraphics,"РУКА",10,103,23,6,FieldInk.QUIET,true);
-        FieldInk.type(guiGraphics,"КПК",38,103,21,6,FieldInk.QUIET,true);
-        FieldInk.type(guiGraphics,"РАЦИЯ",63,103,36,6,FieldInk.QUIET,true);
-        String device=this.state.active==1?"КПК в руке":(this.state.active==2?"Рация в руке":FieldActions.label(0) + " КПК  " + FieldActions.label(1) + " Рация");
-        FieldInk.type(guiGraphics,device,10,134,91,6.1f,this.state.active>0?FieldInk.GOLD:FieldInk.QUIET,false);
-        FieldInk.text(guiGraphics,"Рюкзак",33,150,65,FieldInk.PAPER);
-        FieldInk.type(guiGraphics,"КАРМАНЫ",110,20,90,6.4f,FieldInk.OLIVE,true);
+        if (!ClientState.inMatch() && !packView) {
+            FieldInk.type(guiGraphics,"КПК",38,103,21,6,FieldInk.QUIET,true);
+            FieldInk.type(guiGraphics,"РАЦИЯ",63,103,36,6,FieldInk.QUIET,true);
+            String device=this.state.active==1?"КПК в руке":(this.state.active==2?"Рация в руке":FieldActions.label(0) + " КПК  " + FieldActions.label(1) + " Рация");
+            FieldInk.type(guiGraphics,device,10,134,91,6.1f,this.state.active>0?FieldInk.GOLD:FieldInk.QUIET,false);
+        } else if (packView) {
+            FieldInk.icon(guiGraphics,FieldAtlas.PACK,11,145,16,FieldInk.GOLD);
+            FieldInk.text(guiGraphics,"Рюкзак открыт",34,115,66,FieldInk.PAPER);
+            FieldInk.text(guiGraphics,"Обзор брони",34,126,66,FieldInk.QUIET);
+        } else {
+            FieldInk.text(guiGraphics,"Снаряжение",34,115,66,FieldInk.PAPER);
+            FieldInk.text(guiGraphics,"матча",34,126,66,FieldInk.QUIET);
+        }
+        FieldInk.type(guiGraphics,"ПОДСУМОК",110,20,90,6.4f,FieldInk.OLIVE,true);
         FieldInk.type(guiGraphics,"РАЗГРУЗКА",110,51,90,6.4f,FieldInk.OLIVE,true);
         FieldInk.type(guiGraphics,"ГРУЗ",110,100,90,6.4f,FieldInk.OLIVE,true);
-        for (int slot=0;slot<3;slot++)
-            FieldInk.center(guiGraphics,String.valueOf(slot+1),19+18*slot,170,14,6.5f,FieldInk.OLIVE,true);
-        FieldInk.type(guiGraphics,"БЫСТРЫЙ ДОСТУП",78,170,122,6.4f,FieldInk.OLIVE,true);
+        FieldInk.type(guiGraphics,"ОСНОВНОЕ",10,166,68,6.2f,FieldInk.OLIVE,true);
+        FieldInk.type(guiGraphics,"ВТОРОЕ",108,166,68,6.2f,FieldInk.OLIVE,true);
+        FieldInk.right(guiGraphics,PocketActions.label(0),100,166,30,6.2f,FieldInk.GOLD,true);
+        FieldInk.right(guiGraphics,PocketActions.label(1),198,166,30,6.2f,FieldInk.GOLD,true);
+        FieldInk.type(guiGraphics,"КАРМАНЫ",174,206,35,5.1f,FieldInk.OLIVE,true);
+        if (ClientState.inMatch()) {
+            FieldInk.type(guiGraphics,"В РУКЕ",10,206,150,6.75f,FieldInk.PAPER,true);
+            FieldInk.panel(guiGraphics,10,218,162,72,0x840c120e,FieldInk.LINE);
+            ItemStack held = view.m_8020_(view.f_35977_);
+            if (!held.m_41619_()) {
+                FieldItemPreview.draw(guiGraphics,font,held,14,221,154,51,false);
+                FieldInk.center(guiGraphics,held.m_41786_().getString(),91,277,151,6.75f,FieldInk.PAPER,false);
+            }
+            return;
+        }
         FieldInk.icon(guiGraphics,FieldAtlas.PACK,9,203,12,FieldInk.GOLD);
         FieldInk.type(guiGraphics,"РЮКЗАК",24,206,55,6.75f,FieldInk.PAPER,true);
         long occupied=this.state.cells.keySet().stream().filter(BoardMenu::pack).count();
-        String status=this.state.blocked?"Ошибка сетки":this.state.rev==0L?"Синхронизация":
+        String status=this.state.recovery?"Только извлечение":this.state.blocked?"Ошибка сетки":this.state.rev==0L?"Синхронизация":
             this.state.rows==0?"Не надет":occupied+" / "+this.state.rows*9;
-        FieldInk.right(guiGraphics,status,172,206,96,6.5f,this.state.blocked?FieldInk.ALERT:FieldInk.QUIET,false);
+        FieldInk.right(guiGraphics,status,166,206,89,6.5f,this.state.blocked?FieldInk.ALERT:FieldInk.QUIET,false);
         if (this.state.rows==0) {
             FieldInk.panel(guiGraphics,10,218,162,72,0x840c120e,FieldInk.LINE);
             FieldInk.icon(guiGraphics,FieldAtlas.PACK,79,232,24,0x9eb6c99c);
@@ -205,29 +240,36 @@ final class BoardPanel {
 }
 
     static void item(GuiGraphics guiGraphics, Font font, ItemStack itemStack, int i, int j, int k) {
-        if (!itemStack.m_41619_()) {
-            PoseStack poseStack = guiGraphics.m_280168_();
-            poseStack.m_85836_();
-
-            try {
-                poseStack.m_85837_(i + 1, j + 1, 0.0);
-                float f = (k - 2) / 16.0F;
-                poseStack.m_85841_(f, f, 1.0F);
-                guiGraphics.m_280480_(itemStack, 0, 0);
-                guiGraphics.m_280370_(font, itemStack, 0, 0);
-            } finally {
-                poseStack.m_85849_();
-            }
-        }
+        FieldItemPreview.draw(guiGraphics, font, itemStack, i, j, k, k, false);
     }
 
-    void draw(GuiGraphics guiGraphics, Font font, BoardPanel.Box box, BoardPanel.Box box1, boolean bl) {
+    static void highlight(GuiGraphics g, Box cell, ItemStack stack, boolean turn, boolean allowed) {
+        int w = cell.tileW(), h = cell.tileH();
+        if (allowed && (BoardMenu.grid(cell.raw) || BoardMenu.pack(cell.target) || cell.x >= RIGHT && cell.raw < 0)) {
+            w = cell.size * FieldGrid.width(stack, turn);
+            h = cell.size * FieldGrid.height(stack, turn);
+        }
+        FieldInk.rect(g,cell.x,cell.y,w,h,allowed ? 0x614d9948 : 0x709a3e34);
+        FieldInk.frame(g,cell.x,cell.y,w,h,allowed ? FieldInk.OLIVE : FieldInk.ALERT);
+    }
+
+    void draw(GuiGraphics guiGraphics, Font font, Box box, Box box1, boolean bl) {
+        draw(guiGraphics, font, box, box1, bl, box1 != null && box1.rotated);
+    }
+
+    void draw(GuiGraphics guiGraphics, Font font, Box box, Box box1, boolean bl, boolean turn) {
         for (BoardPanel.Box box2 : this.cells) {
             boolean current=box2.raw>=0 && box2.raw==this.view.f_35977_;
             int edge=current?FieldInk.GOLD:box2.editable?FieldInk.LINE:0xff394239;
             int base=current?0xff3a3323:box2.editable?FieldInk.TILE:0xda1b231e;
-            tile(guiGraphics,box2.x,box2.y,box2.size,box2.size,edge,base);
-            if (current) FieldInk.rect(guiGraphics,box2.x+4,box2.y+box2.size-2,box2.size-8,2,FieldInk.GOLD);
+            boolean mismatch=!FieldLoadout.accepts(box2.raw, box2.stack);
+            tile(guiGraphics,box2.x,box2.y,box2.tileW(),box2.tileH(),mismatch?FieldInk.ALERT:edge,base);
+            if (FieldLoadout.pocket(box2.raw)) {
+                FieldInk.center(guiGraphics,PocketActions.label(box2.raw),box2.x+8,box2.y+17,16,5.4f,FieldInk.GOLD,true);
+            } else if (box2.raw==2) {
+                FieldInk.type(guiGraphics,PocketActions.label(2),box2.x+2,box2.y+3,12,5.4f,FieldInk.GOLD,true);
+            }
+            if (current) FieldInk.rect(guiGraphics,box2.x+4,box2.y+box2.tileH()-2,box2.tileW()-8,2,FieldInk.GOLD);
             if (box2.stack.m_41619_() && box2.x<RIGHT) {
                 int glyph=switch (box2.raw) {
                     case 39 -> FieldAtlas.HELMET;
@@ -249,13 +291,18 @@ final class BoardPanel {
 
         for (BoardPanel.Box box3 : this.cells) {
             if (box3.first && !box3.stack.m_41619_()) {
-                int l = box3.size * box3.width;
-                int j = box3.size * box3.height;
-                if (l > box3.size || j > box3.size) {
+                int l = box3.tileW() * box3.width;
+                int j = box3.tileH() * box3.height;
+                if (box3.width > 1 || box3.height > 1) {
                     tile(guiGraphics, box3.x, box3.y, l, j, -10194344, -14274013);
                 }
 
-                item(guiGraphics, font, box3.stack, box3.x + (l - box3.size) / 2, box3.y + (j - box3.size) / 2, box3.size);
+                int inset = box3.raw == 2 ? 13 : 0;
+                FieldItemPreview.draw(guiGraphics, font, box3.stack, box3.x + inset, box3.y, l - inset, j, box3.rotated);
+                if (box3.compressed(this.menu)) {
+                    // A packed Alpha77 save or an external pickup can already occupy the next cell.
+                    FieldInk.rect(guiGraphics, box3.x + l - 5, box3.y + 1, 4, 4, FieldInk.ALERT);
+                }
                 if (box1 != null && box3.id == box1.id) {
                     guiGraphics.m_280509_(box3.x, box3.y, box3.x + l, box3.y + j, -1725160424);
                 }
@@ -263,14 +310,27 @@ final class BoardPanel {
         }
 
         if (box != null) {
-            int k = !box.editable ? 1350467705 : (box1 == null ? 1711256145 : (bl ? 2001514070 : -2117319876));
-            guiGraphics.m_280509_(box.x, box.y, box.x + box.size, box.y + box.size, k);
+            if (box1 != null) highlight(guiGraphics,box,box1.stack,turn,bl);
+            else {
+                Box focus = box;
+                if (!box.first) {
+                    for (Box other : cells) if (other.first && other.id == box.id && box.id >= 0) { focus = other; break; }
+                }
+                FieldInk.frame(guiGraphics,focus.x,focus.y,focus.tileW()*focus.width,focus.tileH()*focus.height,
+                    focus.editable ? FieldInk.GOLD : FieldInk.SOFT);
+            }
         }
     }
 
     record Box(int id, int target, int raw, int x, int y, int size, ItemStack stack, int width, int height, boolean first, boolean editable, boolean rotated) {
+        boolean compressed(BoardMenu menu) {
+            return (BoardMenu.grid(raw) || BoardMenu.pack(id) || menu.cargoCell(id))
+                && !stack.m_41619_() && width * height < FieldGrid.width(stack, false) * FieldGrid.height(stack, false);
+        }
+        int tileW() { return raw == 0 || raw == 1 ? 90 : raw == 2 ? 66 : size; }
+        int tileH() { return raw == 0 || raw == 1 ? 27 : raw == 2 ? 21 : size; }
         boolean hit(int i, int j) {
-            return i >= this.x && i < this.x + this.size && j >= this.y && j < this.y + this.size;
+            return i >= this.x && i < this.x + tileW() && j >= this.y && j < this.y + tileH();
         }
     }
 
@@ -309,9 +369,42 @@ final class BoardPanel {
         int rows;
         int active;
         boolean blocked;
+        boolean recovery;
         boolean reject;
         final Map<Integer, BoardPanel.Icon> icons = new HashMap<>();
         final Map<Integer, Integer> cells = new HashMap<>();
+
+        static State fromPack(GridPackMenu pack) {
+            State state = new State();
+            state.rev = pack.revision() + 1L;
+            state.rows = pack.rows();
+            for (int slot = 0; slot < pack.packedCells(); slot++) {
+                ItemStack stack = pack.inPack(slot);
+                int encoded = pack.position(slot);
+                if (stack.m_41619_() && encoded < 0) continue;
+                int anchor = encoded & 63;
+                int w = pack.span(slot), h = 1 + ((encoded >> 9) & 3);
+                if (stack.m_41619_() || encoded < 0 || anchor % 9 + w > 9 || anchor / 9 + h > state.rows) {
+                    state.blocked = true;
+                    continue;
+                }
+                int id = BoardMenu.BAG + slot, cell = BoardMenu.BAG + anchor;
+                Icon icon = new Icon(id, cell, stack, w, h, (encoded & 64) != 0);
+                if (!state.add(icon)) state.blocked = true;
+            }
+            return state;
+        }
+
+        private boolean add(Icon icon) {
+            if (BoardMenu.pack(icon.id) && FieldLoadout.gun(icon.item) && icon.w == 1 && icon.h == 1) recovery = true;
+            if (icons.putIfAbsent(icon.id, icon) != null) return false;
+            for (int y = 0; y < icon.h; y++) {
+                for (int x = 0; x < icon.w; x++) {
+                    if (cells.putIfAbsent(icon.cell + x + y * 9, icon.id) != null) return false;
+                }
+            }
+            return true;
+        }
 
         static BoardPanel.State read(JsonObject jsonObject) {
             BoardPanel.State state = new BoardPanel.State();
@@ -330,7 +423,7 @@ final class BoardPanel {
                     int k = jsonObject1.get("w").getAsInt();
                     int l = jsonObject1.get("h").getAsInt();
                     int m = jsonObject1.get("n").getAsInt();
-                    if (m <= 0 || k < 1 || l < 1 || k > 4 || l > 4 || state.icons.containsKey(i)) {
+                    if (m <= 0 || k < 1 || l < 1 || k > 5 || l > 4 || state.icons.containsKey(i)) {
                         throw new IllegalArgumentException();
                     }
 
@@ -346,15 +439,7 @@ final class BoardPanel {
                     Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(jsonObject1.get("id").getAsString()));
                     ItemStack itemStack = item == null ? BoardPanel.EMPTY : item.m_7968_().m_255036_(m);
                     BoardPanel.Icon icon = new BoardPanel.Icon(i, j, itemStack, k, l, jsonObject1.get("r").getAsBoolean());
-                    state.icons.put(i, icon);
-
-                    for (int o = 0; o < k; o++) {
-                        for (int p = 0; p < l; p++) {
-                            if (state.cells.put(j + o + p * 9, i) != null) {
-                                throw new IllegalArgumentException();
-                            }
-                        }
-                    }
+                    if (!state.add(icon)) throw new IllegalArgumentException();
                 }
 
                 return state;
@@ -363,7 +448,7 @@ final class BoardPanel {
 
         boolean fits(int i, int j, int k, int l) {
             int m = i - 1000;
-            if (m >= 0 && m < 9 * this.rows && m % 9 + j <= 9 && m / 9 + k <= this.rows) {
+            if (!blocked && !recovery && m >= 0 && m < 9 * this.rows && m % 9 + j <= 9 && m / 9 + k <= this.rows) {
                 for (int n = 0; n < j; n++) {
                     for (int o = 0; o < k; o++) {
                         int p = this.cells.getOrDefault(i + n + o * 9, -1);

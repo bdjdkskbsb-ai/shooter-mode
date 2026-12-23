@@ -103,7 +103,7 @@ final class PackGridRules {
 
     record Size(int width, int height) {
         Size(int width, int height) {
-            if (width >= 1 && width <= 4 && height >= 1 && height <= 4) {
+            if (width >= 1 && width <= 5 && height >= 1 && height <= 5) {
                 this.width = width;
                 this.height = height;
             } else {
