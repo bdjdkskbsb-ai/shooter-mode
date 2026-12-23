@@ -14,6 +14,7 @@ import dev.shootermode.survival.VoluntaryReturn;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.device.RadioBroadcasts;
 import dev.shootermode.survival.journal.ExplorationJournal;
+import dev.shootermode.survival.journal.PdaAccountServer;
 import dev.shootermode.survival.lean.LeanServer;
 import dev.shootermode.survival.npc.SurvivorDialogue;
 import dev.shootermode.survival.pack.BoardTransfer;
@@ -31,7 +32,7 @@ import net.minecraftforge.network.NetworkEvent.Context;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    private static final String VERSION = "34";
+    private static final String VERSION = "35";
     public static final SimpleChannel CH = NetworkRegistry.newSimpleChannel(new ResourceLocation("shootermode", "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Net() {
@@ -103,6 +104,9 @@ public final class Net {
                                                     break;
                                                 case "journal":
                                                     ExplorationJournal.receive(serverPlayer, jsonObject);
+                                                    break;
+                                                case "pdaAccount":
+                                                    PdaAccountServer.receive(serverPlayer, jsonObject);
                                                     break;
                                                 case "revive":
                                                     GameManager.onReviveHold(serverPlayer, jsonObject);

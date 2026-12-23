@@ -84,6 +84,7 @@ final class PdaMapScreen extends Screen {
     private ClientLevel sampled;
     private boolean dirty = true;
     final PdaChatPanel pdaChat;
+    final PdaAccountSnapshot account = new PdaAccountSnapshot();
 
     PdaMapScreen(List<SurvivalDevices.Clue> list) {
         super(tr("title"));
@@ -102,6 +103,7 @@ final class PdaMapScreen extends Screen {
 
     @Override
     protected void m_7856_() {
+        this.account.reset();
         this.w = Math.max(108, Math.min(458, this.f_96543_ - 12));
         this.h = Math.max(123, Math.min(260, this.f_96544_ - 12));
         this.x = (this.f_96543_ - this.w) / 2;
@@ -302,6 +304,7 @@ final class PdaMapScreen extends Screen {
             send(request("open"));
         }
 
+        this.account.update(this.f_96541_);
         this.pdaChat.tick();
     }
 
@@ -492,18 +495,13 @@ final class PdaMapScreen extends Screen {
         if(returningNotice){
             this.line(guiGraphics,this.returnNotice.getString(),this.x+16,this.y+12,Math.max(1,this.w-k-34),ACCENT);
         }else{
-            guiGraphics.m_280614_(this.f_96547_, this.f_96539_, this.x + 16, this.y + 12, DeviceSkin.INK, false);
+            this.accountHeader(guiGraphics,k,i,j);
         }
         if(this.returnAction==null || !this.returnAction.f_93624_){
             String string = tr(this.tab.name().toLowerCase(Locale.ROOT)).getString();
             DeviceSkin.card(guiGraphics,this.x+this.w-k-12,this.y+10,k,11,DeviceSkin.SELECTED,DeviceSkin.EDGE,3);
             guiGraphics.m_280056_(this.f_96547_, this.f_96547_.m_92834_(string, k - 10), this.x + this.w - k - 7, this.y + 12, DeviceSkin.AMBER, false);
         }
-        if (!returningNotice && !this.notice.isBlank()) {
-            int l = this.x + 21 + this.f_96547_.m_92852_(this.f_96539_);
-            this.line(guiGraphics, this.notice, l, this.y + 12, this.x + this.w - k - 18 - l, DeviceSkin.AMBER);
-        }
-
         if (this.tab == PdaMapScreen.Tab.TASKS) {
             guiGraphics.m_280614_(this.f_96547_, tr("tasks"), this.viewX + 8, this.viewY + 9, DeviceSkin.AMBER, false);
             Object object = this.task.isBlank() ? tr("tasks_empty") : Component.m_237113_(this.task);
@@ -518,6 +516,34 @@ final class PdaMapScreen extends Screen {
         }
 
         super.m_88315_(guiGraphics, i, j, f);
+    }
+
+    /** Reuses the existing top rail: no viewport/tab/footer geometry changes. */
+    private void accountHeader(GuiGraphics g, int returnWidth, int mouseX, int mouseY) {
+        int left = this.x + 16;
+        int right = this.x + this.w - returnWidth - 18;
+        int available = Math.max(1, right-left);
+        Integer balance = this.account.value(this.f_96541_);
+        String value = balance == null ? "—" : balance.toString();
+        Component fullLabel = tr("account_status", value);
+        String full = fullLabel.getString();
+        boolean hasNotice = !this.notice.isBlank();
+        String title = hasNotice ? this.notice : this.f_96539_.getString();
+        if (this.f_96547_.m_92895_(full)+8 > available) full = tr("account_status_short", value).getString();
+        // An ultra-narrow window displays a labelled badge and a complete hover value,
+        // never an ambiguous bare or truncated number.
+        if (this.f_96547_.m_92895_(full)+8 > available) full = tr("account_status_label").getString();
+        int badge = Math.min(available, this.f_96547_.m_92895_(full)+8);
+        int titleWidth = available-badge-4;
+        if (!hasNotice && this.f_96547_.m_92895_(title) > titleWidth) title = tr("account_title_short").getString();
+        if (titleWidth > 0) this.line(g,title,left,this.y+12,titleWidth,hasNotice?ACCENT:INK);
+        if (hasNotice && mouseX>=left && mouseX<left+titleWidth && mouseY>=this.y+10 && mouseY<this.y+21)
+            g.m_280557_(this.f_96547_,Component.m_237113_(this.notice),mouseX,mouseY);
+        int badgeX = right-badge;
+        DeviceSkin.card(g,badgeX,this.y+10,badge,11,DeviceSkin.SELECTED,DeviceSkin.EDGE,3);
+        this.line(g,full,badgeX+3,this.y+12,Math.max(1,badge-6),balance==null?DIM:INK);
+        if (mouseX>=badgeX && mouseX<right && mouseY>=this.y+10 && mouseY<this.y+21)
+            g.m_280557_(this.f_96547_,fullLabel,mouseX,mouseY);
     }
 
     static List<PdaMapScreen.Radiogram> readComms(JsonObject jsonObject) {
