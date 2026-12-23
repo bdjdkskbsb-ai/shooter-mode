@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.shootermode.data.Settings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -103,7 +104,7 @@ public class MapScreen extends Screen {
         Minecraft minecraft = Minecraft.m_91087_();
         LocalPlayer localPlayer = minecraft.f_91074_;
         if (localPlayer != null) {
-            this.m_280273_(guiGraphics);
+            MenuInk.dim(guiGraphics);
             this.size = Math.min(this.f_96543_ - 20, this.f_96544_ - 36);
             this.mx0 = (this.f_96543_ - this.size) / 2;
             this.my0 = 22;
@@ -112,7 +113,7 @@ public class MapScreen extends Screen {
                 this.rebuild();
             }
 
-            MatchUi.mapChrome(guiGraphics, this.mx0 - 2, this.my0 - 2, this.mx0 + this.size + 2, this.my0 + this.size + 2, -16777216);
+            MenuInk.panel(guiGraphics,this.mx0-2,this.my0-2,this.size+4,this.size+4,MenuInk.PANEL,MenuInk.LINE);
             guiGraphics.m_280588_(this.mx0, this.my0, this.mx0 + this.size, this.my0 + this.size);
             guiGraphics.m_280411_(location, this.mx0, this.my0, this.size, this.size, 0.0F, 0.0F, 256, 256, 256, 256);
             double d = 100.0;
@@ -222,7 +223,7 @@ public class MapScreen extends Screen {
             guiGraphics.m_280509_((int)s - 2, (int)t - 2, (int)s + 3, (int)t + 3, -1);
             guiGraphics.m_280618_();
             guiGraphics.m_280056_(this.f_96547_, "С", this.mx0 + this.size / 2 - 2, this.my0 + 2, -1, true);
-            MatchUi.mapText(
+            mapText(
                 guiGraphics,
                 this.f_96547_,
                 "Карта — масштаб 1 пиксель = "
@@ -242,7 +243,7 @@ public class MapScreen extends Screen {
             String string = i >= this.mx0 && i < this.mx0 + this.size && j >= this.my0 && j < this.my0 + this.size
                 ? "X " + (int)Math.floor(y) + "  Z " + (int)Math.floor(ba) + "    "
                 : "";
-            MatchUi.mapText(
+            mapText(
                 guiGraphics,
                 this.f_96547_,
                 string + "ЛКМ-тянуть — двигать · колесо — масштаб · пробел — к себе · M/Esc — закрыть",
@@ -250,6 +251,24 @@ public class MapScreen extends Screen {
                 this.my0 + this.size + 6,
                 -5592406
             );
+        }
+    }
+
+    /** Screen-local neutral chrome; preserve the existing map captions and fallback. */
+    private static void mapText(GuiGraphics g,Font font,String string,int i,int j,int ignored) {
+        int k=2*i;
+        if(j==6) {
+            MenuInk.panel(g,4,2,k-8,17,MenuInk.PANEL,MenuInk.LINE);
+            MenuInk.label(g,font,string.replace("Карта — масштаб","КАРТА МАТЧА  /  масштаб")
+                .replace("1 пиксель = ","1 px = "),12,j,k-24,MenuInk.PAPER);
+        } else {
+            MenuInk.panel(g,4,j-2,k-8,13,MenuInk.PANEL,MenuInk.LINE);
+            if(font.m_92895_(string)>k-24) {
+                int l=string.indexOf("ЛКМ-");
+                String prefix=l<0?"":string.substring(0,l);
+                string=prefix+"ЛКМ: двигать · Колесо: масштаб · Пробел: центр · Esc: выход";
+            }
+            MenuInk.label(g,font,string,12,j,k-24,MenuInk.QUIET);
         }
     }
 
