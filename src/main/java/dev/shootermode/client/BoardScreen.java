@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -567,7 +568,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
             try {
                 boardPanel.left(guiGraphics, font, k, l, this.personalField);
-                if (!this.personalField) this.header(guiGraphics);
+                if (!this.personalField) this.header(guiGraphics, boardPanel);
                 boardPanel.draw(guiGraphics, font, box, this.drag, this.can(box), this.turn);
                 this.progress(guiGraphics, boardPanel);
                 if (this.personalField) {
@@ -672,7 +673,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         }
     }
 
-    private void header(GuiGraphics g) {
+    private void header(GuiGraphics g, BoardPanel panel) {
         boolean own=this.menu.personal();
         int symbol=own?FieldAtlas.PACK:this.menu.vehicle()?FieldAtlas.CHEST:FieldAtlas.SEARCH;
         String title=own?"СНАРЯЖЕНИЕ":this.menu.vehicle()?"ОТСЕК":"ОБЫСК";
@@ -688,9 +689,18 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             return;
         }
         int opened=this.revealed(), total=this.menu.cargo(), found=0;
-        // The summary is derived only from rows whose search has already completed.
-        for (int slot=0;slot<opened;slot++) {
-            if (!this.f_97732_.m_38853_(slot).m_7993_().m_41619_()) found++;
+        // Native chests/barrels count exactly the items shown by the already-masked
+        // panel, not a raw anchor whose larger footprint still crosses a hidden row.
+        if (this.f_97732_.getClass() == ChestMenu.class && this.survey()) {
+            for (BoardPanel.Box cell : panel.cells) {
+                if (cell.first() && this.menu.cargoCell(cell.target()) && cell.id() == cell.target()
+                    && !cell.stack().m_41619_()) found++;
+            }
+        } else {
+            // Preserve the existing count in other container contexts.
+            for (int slot=0;slot<opened;slot++) {
+                if (!this.f_97732_.m_38853_(slot).m_7993_().m_41619_()) found++;
+            }
         }
         boolean busy=opened<total;
         InventoryInk.right(g,this.title.getString(),434,7,128,6.8f,InventoryInk.QUIET,false);

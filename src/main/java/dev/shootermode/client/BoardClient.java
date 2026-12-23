@@ -27,7 +27,11 @@ public final class BoardClient {
     public static boolean route(Opening opening) {
         Minecraft minecraft = Minecraft.m_91087_();
         Screen screen = opening.getNewScreen();
-        if (screen != null && minecraft.f_91074_ != null && FieldUiState.enabled(minecraft)
+        // F8 changes the HUD/personal-interface preference, not whether ordinary
+        // live Survival containers must be searched. Keep the existing menu/fit checks.
+        if (screen != null && minecraft.f_91074_ != null
+                && (FieldUiState.enabled(minecraft)
+                    || screen.getClass() == ContainerScreen.class && FieldUiState.activeGame(minecraft))
                 && (!ClientState.inMatch() || "ALIVE".equals(ClientState.status()) && !"ENDING".equals(ClientState.str("st")))) {
             Class class_ = screen.getClass();
             boolean bl = class_ == InventoryScreen.class || class_ == FieldInventoryScreen.class;
