@@ -99,6 +99,9 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
     private long boardUntil;
     private boolean restoredHome;
     private boolean modeActive;
+    private SurvivorAgenda agenda;
+    private boolean nearby;
+    private long nextPresenceCheck;
     private int nextModeCheck;
     private int nextKitCheck;
     private SurvivorNpc.BoardingStatus boardingStatus = SurvivorNpc.BoardingStatus.IDLE;
@@ -403,14 +406,14 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
                     }
                 }
             );
-        this.f_21345_.m_25352_(6, new SurvivorRoute(this));
+        this.f_21345_.m_25352_(7, new SurvivorRoute(this));
         this.f_21345_
             .m_25352_(
                 7,
                 new WaterAvoidingRandomStrollGoal(this, 0.88) {
                     @Override
                     public boolean m_8036_() {
-                        return !SurvivorNpc.this.routeLeader()
+                        return !SurvivorNpc.this.modeActive
                             && SurvivorNpc.this.loadedPartyLeader == null
                             && SurvivorNpc.this.boardTarget == null
                             && SurvivalScope.overworld(SurvivorNpc.this.m_9236_().m_46472_())
@@ -419,7 +422,7 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
 
                     @Override
                     public boolean m_8045_() {
-                        return !SurvivorNpc.this.routeLeader()
+                        return !SurvivorNpc.this.modeActive
                             && SurvivorNpc.this.loadedPartyLeader == null
                             && SurvivorNpc.this.boardTarget == null
                             && SurvivalScope.overworld(SurvivorNpc.this.m_9236_().m_46472_())
@@ -1022,7 +1025,8 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
                     }
                 }
 
-                this.tickParty(serverLevel1);
+                this.updatePresence(serverLevel1);
+                if (!this.modeActive || this.nearby) this.tickParty(serverLevel1);
                 if (this.modeActive && this.faction() == SurvivorNpcTypes.Faction.MILITARY && Math.floorMod((long)this.f_19797_ + this.m_19879_(), 120L) == 0L) {
                     SurvivorOutpost.offerAtVillage(serverLevel1, this);
                 }
@@ -1076,6 +1080,72 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
         }
     }
 
+    @Override
+    public void m_7380_(CompoundTag tag) {
+        super.m_7380_(tag);
+        if (agenda != null) tag.m_128365_(SurvivorAgenda.KEY, agenda.save());
+    }
+
+    @Override
+    public void m_7378_(CompoundTag tag) {
+        super.m_7378_(tag);
+        agenda = tag.m_128425_(SurvivorAgenda.KEY, 10)
+            ? SurvivorAgenda.read(tag.m_128469_(SurvivorAgenda.KEY), this.m_20148_()) : null;
+        nextPresenceCheck = 0;
+        nearby = false;
+    }
+
+    @Override
+    protected void m_7472_(DamageSource source, int looting, boolean recentlyHit) {
+        super.m_7472_(source, looting, recentlyHit);
+        if (agenda != null) agenda.pack.drop(this);
+    }
+
+    SurvivorAgenda agenda() {
+        if (agenda == null) {
+            agenda = new SurvivorAgenda(this.m_20148_());
+            SurvivorRoute.importJourney(this, agenda);
+        }
+        return agenda;
+    }
+
+    private void updatePresence(ServerLevel level) {
+        if (!modeActive) {
+            nearby = false;
+            nextPresenceCheck = 0;
+            return;
+        }
+        long now = level.m_46467_();
+        if (now >= nextPresenceCheck) {
+            nearby = level.m_45914_(this.m_20185_(), this.m_20186_(), this.m_20189_(), SurvivorAgenda.RANGE);
+            nextPresenceCheck = now + (nearby ? 20 : 80) + Math.floorMod(this.m_19879_(), 7);
+        }
+        if (nearby && Math.floorMod(now + this.m_19879_(), 20) == 0) {
+            SurvivorAgenda state = agenda();
+            state.advance();
+            if (SurvivorCamp.resting(this)) {
+                state.rest();
+                if (state.seconds > 0) state.seconds--;
+            }
+        }
+    }
+
+    boolean routineReady() {
+        return modeActive && nearby && partySocialIdle() && this.m_9236_() instanceof ServerLevel level
+            && SurvivalEvents.activeIn(level);
+    }
+
+    SurvivorNpc partyLeader() {
+        return canRegroup() ? loadedPartyLeader : null;
+    }
+
+    boolean companionOf(SurvivorNpc other) {
+        if (this == other || this.hostile() != other.hostile() || !this.routineReady() || !other.routineReady()) return false;
+        SurvivorNpc mine = partyLeader();
+        SurvivorNpc theirs = other.partyLeader();
+        return mine == other || theirs == this || mine != null && mine == theirs;
+    }
+
     boolean routeLeader() {
         return this.modeActive
             && this.followersInRange > 0
@@ -1084,7 +1154,7 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
     }
 
     boolean routeIdle() {
-        return this.routeLeader() && this.m_6084_() && !this.m_20159_() && this.boardTarget == null && this.m_5448_() == null;
+        return this.routeLeader() && this.routineReady();
     }
 
     BlockPos routeHome() {
@@ -1092,7 +1162,7 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
     }
 
     private boolean canRegroup() {
-        return this.modeActive
+        return this.modeActive && this.nearby
             && this.m_6084_()
             && !this.m_20159_()
             && this.boardTarget == null
