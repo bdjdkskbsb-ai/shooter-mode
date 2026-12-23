@@ -196,46 +196,46 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
         int localX = fit.x(x), localY = fit.y(y);
         BoardPanel.Box hover = board.hit(localX, localY);
         boolean valid = can(board.state, hover);
-        FieldInk.dim(g);
+        InventoryInk.dim(g);
         fit.start(g);
         try {
             board.left(g, f_96547_, localX, localY);
             board.draw(g, f_96547_, hover, source, valid, turn);
-            FieldInk.icon(g, FieldAtlas.PACK, 225, 4, 13, FieldInk.GOLD);
-            FieldInk.head(g, m_96636_().getString(), 242, 7, 146, FieldInk.PAPER);
-            FieldInk.right(g, "9 × " + f_97732_.rows(), 434, 7, 44, 6.7f, FieldInk.OLIVE, true);
-            FieldInk.rect(g, 226, 17, 208, 1, FieldInk.LINE);
-            FieldInk.panel(g, 226, 30, 208, 112, 0x9d0c130f, FieldInk.LINE);
-            FieldInk.contours(g, 227, 31, 206, 110, 0x56657c60);
+            InventoryInk.icon(g, FieldAtlas.PACK, 225, 4, 13, InventoryInk.GOLD);
+            InventoryInk.head(g, m_96636_().getString(), 242, 7, 146, InventoryInk.PAPER);
+            InventoryInk.right(g, "9 × " + f_97732_.rows(), 434, 7, 44, 6.7f, InventoryInk.OLIVE, true);
+            InventoryInk.rect(g, 226, 17, 208, 1, InventoryInk.LINE);
+            InventoryInk.panel(g, 226, 30, 208, 112, 0x9d0c130f, InventoryInk.LINE);
+            InventoryInk.contours(g, 227, 31, 206, 110, 0x56657c60);
             BoardPanel.Box show = source == null ? hover : source;
             if (show == null || show.stack().m_41619_()) {
-                FieldInk.icon(g, FieldAtlas.SEARCH, 313, 59, 34, FieldInk.OLIVE);
-                FieldInk.center(g, "Наведите курсор на предмет", 330, 107, 193, 6.75f, FieldInk.QUIET, false);
+                InventoryInk.icon(g, FieldAtlas.SEARCH, 313, 59, 34, InventoryInk.OLIVE);
+                InventoryInk.center(g, "Наведите курсор на предмет", 330, 107, 193, 6.75f, InventoryInk.QUIET, false);
             } else {
                 ItemStack item = show.stack();
                 boolean rotated = source != null ? turn : show.rotated();
-                FieldItemPreview.draw(g, f_96547_, item, 231, 35, 198, 102, rotated);
-                FieldInk.type(g, item.m_41786_().getString(), 226, 150, 161, 7, FieldInk.PAPER, true);
-                FieldInk.right(g, BoardMenu.width(item, rotated) + " × " + BoardMenu.height(item, rotated),
-                    434, 150, 43, 6.7f, FieldInk.OLIVE, true);
+                InventoryInk.draw(g, f_96547_, item, 231, 35, 198, 102, rotated);
+                InventoryInk.type(g, item.m_41786_().getString(), 226, 150, 161, 7, InventoryInk.PAPER, true);
+                InventoryInk.right(g, BoardMenu.width(item, rotated) + " × " + BoardMenu.height(item, rotated),
+                    434, 150, 43, 6.7f, InventoryInk.OLIVE, true);
             }
-            FieldInk.text(g, "Перенос предметов между ячейками", 226, 179, 208, FieldInk.QUIET);
-            FieldInk.hint(g, 226, 199, 100, "ЛКМ", "Перенести");
-            FieldInk.hint(g, 328, 199, 106, "ПКМ", "Отменить");
-            FieldInk.hint(g, 226, 217, 100, "R", "Повернуть");
-            FieldInk.hint(g, 328, 217, 106, "Shift + ЛКМ", "Быстро");
-            FieldInk.rect(g, 226, 246, 208, 1, FieldInk.LINE);
-            if (board.state.blocked) FieldInk.text(g, "Синхронизация…", 226, 260, 208, FieldInk.QUIET);
-            else if (noticeTicks > 0) FieldInk.text(g, notice, 226, 260, 208, FieldInk.ALERT);
-            else if (source != null) FieldInk.text(g, valid ? "Можно положить" : "Перенос отменится",
-                226, 260, 208, valid ? FieldInk.OLIVE : FieldInk.ALERT);
-            else if (board.state.recovery) FieldInk.text(g, "Освободите место для новой сетки", 226, 260, 208, FieldInk.GOLD);
+            InventoryInk.text(g, "Перенос предметов между ячейками", 226, 179, 208, InventoryInk.QUIET);
+            InventoryInk.hint(g, 226, 199, 100, "ЛКМ", "Перенести");
+            InventoryInk.hint(g, 328, 199, 106, "ПКМ", "Отменить");
+            InventoryInk.hint(g, 226, 217, 100, "R", "Повернуть");
+            InventoryInk.hint(g, 328, 217, 106, "Shift + ЛКМ", "Быстро");
+            InventoryInk.rect(g, 226, 246, 208, 1, InventoryInk.LINE);
+            if (board.state.blocked) InventoryInk.text(g, "Синхронизация…", 226, 260, 208, InventoryInk.QUIET);
+            else if (noticeTicks > 0) InventoryInk.text(g, notice, 226, 260, 208, InventoryInk.ALERT);
+            else if (source != null) InventoryInk.text(g, valid ? "Можно положить" : "Перенос отменится",
+                226, 260, 208, valid ? InventoryInk.VALID : InventoryInk.ALERT);
+            else if (board.state.recovery) InventoryInk.text(g, "Освободите место для новой сетки", 226, 260, 208, InventoryInk.GOLD);
             else if (show != null && show.compressed(PERSONAL)) {
-                FieldInk.text(g, "Мало места. Переложите предмет", 226, 260, 208, FieldInk.GOLD);
+                InventoryInk.text(g, "Мало места. Переложите предмет", 226, 260, 208, InventoryInk.GOLD);
             }
-            FieldInk.hint(g, 226, 282, 100, "Esc", source == null ? "Закрыть" : "Отменить");
-            FieldInk.hint(g, 328, 282, 106, "Shift", "Свойства");
-            if (source != null) FieldItemPreview.cursor(g, f_96547_, initial, localX, localY, turn);
+            InventoryInk.hint(g, 226, 282, 100, "Esc", source == null ? "Закрыть" : "Отменить");
+            InventoryInk.hint(g, 328, 282, 106, "Shift", "Свойства");
+            if (source != null) InventoryInk.cursor(g, f_96547_, initial, localX, localY, turn);
         } finally {
             fit.end(g);
         }

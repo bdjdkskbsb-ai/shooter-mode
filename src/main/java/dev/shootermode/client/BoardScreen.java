@@ -108,10 +108,10 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             boolean active=this.state.rev>0 && cell.target()<first+this.menu.cols();
             int size=Math.min(cell.size()-4,11);
             float pad=(cell.size()-size)/2f;
-            FieldInk.icon(guiGraphics,active?FieldAtlas.SEARCH:FieldAtlas.LOCK,cell.x()+pad,cell.y()+pad,
-                          size,active?FieldInk.GOLD:0xff697869);
-            if (active) FieldInk.rect(guiGraphics,cell.x()+2,cell.y()+cell.size()-3,
-                         (cell.size()-4)*(this.searched%5+1)/5,1,FieldInk.GOLD);
+            InventoryInk.icon(guiGraphics,active?FieldAtlas.SEARCH:FieldAtlas.LOCK,cell.x()+pad,cell.y()+pad,
+                          size,active?InventoryInk.GOLD:0xff697869);
+            if (active) InventoryInk.rect(guiGraphics,cell.x()+2,cell.y()+cell.size()-3,
+                         (cell.size()-4)*(this.searched%5+1)/5,1,InventoryInk.GOLD);
         }
 }
 
@@ -556,7 +556,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             int l = fit.y(this.my);
             BoardPanel.Box box = boardPanel.hit(k, l);
             ItemStack itemStack = this.f_97732_.m_142621_();
-            FieldInk.dim(guiGraphics);
+            InventoryInk.dim(guiGraphics);
             fit.start(guiGraphics);
 
             try {
@@ -580,13 +580,13 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 }
 
                 if (this.drag != null) {
-                    FieldItemPreview.cursor(guiGraphics, font, this.drag.stack(), k, l, this.turn);
+                    InventoryInk.cursor(guiGraphics, font, this.drag.stack(), k, l, this.turn);
                     boolean bl = box != null && BoardMenu.pack(box.target());
                     int p = bl ? BoardMenu.width(this.drag.stack(), this.turn) : FieldGrid.width(this.drag.stack(), this.turn);
                     int q = bl ? BoardMenu.height(this.drag.stack(), this.turn) : FieldGrid.height(this.drag.stack(), this.turn);
                     BoardPanel.label(guiGraphics, font, p + "×" + q, k + (FieldLoadout.gun(this.drag.stack()) ? p * 9 + 2 : 10), l - 6, 32, -19887);
                 } else if (!itemStack.m_41619_()) {
-                    FieldItemPreview.cursor(guiGraphics, font, itemStack, k, l, FieldGrid.turned(itemStack));
+                    InventoryInk.cursor(guiGraphics, font, itemStack, k, l, FieldGrid.turned(itemStack));
                 }
             } finally {
                 fit.end(guiGraphics);
@@ -603,15 +603,15 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         boolean own=this.menu.personal();
         int symbol=own?FieldAtlas.PACK:this.menu.vehicle()?FieldAtlas.CHEST:FieldAtlas.SEARCH;
         String title=own?"СНАРЯЖЕНИЕ":this.menu.vehicle()?"ОТСЕК":"ОБЫСК";
-        FieldInk.icon(g,symbol,225,4,13,FieldInk.GOLD);
-        FieldInk.head(g,title,242,7,130,FieldInk.PAPER);
-        FieldInk.rect(g,226,17,208,1,0x73536052);
+        InventoryInk.icon(g,symbol,225,4,13,InventoryInk.GOLD);
+        InventoryInk.head(g,title,242,7,130,InventoryInk.PAPER);
+        InventoryInk.rect(g,226,17,208,1,0x73536052);
         if (own) {
-            FieldInk.panel(g,225,29,210,134,0x95101814,FieldInk.LINE);
-            FieldInk.icon(g,FieldAtlas.PACK,318,47,24,FieldInk.OLIVE);
-            FieldInk.center(g,"ВЫЛАЗКА",330,77,190,7.5f,FieldInk.PAPER,true);
-            FieldInk.center(g,"Торговля доступна до выхода в мир",330,94,190,6.6f,FieldInk.QUIET,false);
-            FieldInk.center(g,"Переносите вещи между секциями",330,109,194,6.5f,FieldInk.QUIET,false);
+            InventoryInk.panel(g,225,29,210,134,0x95101814,InventoryInk.LINE);
+            InventoryInk.icon(g,FieldAtlas.PACK,318,47,24,InventoryInk.OLIVE);
+            InventoryInk.center(g,"ВЫЛАЗКА",330,77,190,7.5f,InventoryInk.PAPER,true);
+            InventoryInk.center(g,"Торговля доступна до выхода в мир",330,94,190,6.6f,InventoryInk.QUIET,false);
+            InventoryInk.center(g,"Переносите вещи между секциями",330,109,194,6.5f,InventoryInk.QUIET,false);
             return;
         }
         int opened=this.revealed(), total=this.menu.cargo(), found=0;
@@ -620,24 +620,24 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             if (!this.f_97732_.m_38853_(slot).m_7993_().m_41619_()) found++;
         }
         boolean busy=opened<total;
-        FieldInk.right(g,this.title.getString(),434,7,128,6.8f,FieldInk.QUIET,false);
+        InventoryInk.right(g,this.title.getString(),434,7,128,6.8f,InventoryInk.QUIET,false);
         String status=busy?(this.state.rev==0L?"Ожидание данных":"Ряд "+(opened/this.menu.cols()+1)+" / "+this.menu.rows()):
             this.menu.vehicle()?"Доступно":found==0?"Пусто":"Обследовано";
-        FieldInk.text(g,status,226,22,116,busy?FieldInk.GOLD:FieldInk.OLIVE);
-        FieldInk.right(g,(this.menu.vehicle()?"Занято  ":"Найдено  ")+found,434,22,90,6.8f,FieldInk.PAPER,true);
-        FieldInk.rect(g,226,33,208,2,FieldInk.LINE);
-        FieldInk.rect(g,226,33,208*opened/Math.max(total,1),2,busy?FieldInk.GOLD:FieldInk.OLIVE);
+        InventoryInk.text(g,status,226,22,116,busy?InventoryInk.GOLD:InventoryInk.OLIVE);
+        InventoryInk.right(g,(this.menu.vehicle()?"Занято  ":"Найдено  ")+found,434,22,90,6.8f,InventoryInk.PAPER,true);
+        InventoryInk.rect(g,226,33,208,2,InventoryInk.LINE);
+        InventoryInk.rect(g,226,33,208*opened/Math.max(total,1),2,busy?InventoryInk.GOLD:InventoryInk.OLIVE);
     }
 
     private void inspect(GuiGraphics g, BoardPanel.Box cell) {
-        FieldInk.panel(g,225,172,210,33,0xb0111813,FieldInk.LINE);
+        InventoryInk.panel(g,225,172,210,33,0xb0111813,InventoryInk.LINE);
         boolean full=cell!=null && !cell.stack().m_41619_();
         if (full) {
             boolean gun = FieldLoadout.gun(cell.stack());
             int preview = gun ? 82 : 22;
-            FieldItemPreview.draw(g,this.f_96547_,cell.stack(),228,174,preview,29,false);
+            InventoryInk.draw(g,this.f_96547_,cell.stack(),228,174,preview,29,false);
             int textX = 234 + preview;
-            FieldInk.head(g,cell.stack().m_41786_().getString(),textX,179,428-textX,FieldInk.PAPER);
+            InventoryInk.head(g,cell.stack().m_41786_().getString(),textX,179,428-textX,InventoryInk.PAPER);
             int w = gun ? FieldGrid.width(cell.stack(), cell.rotated()) : cell.width();
             int h = gun ? FieldGrid.height(cell.stack(), cell.rotated()) : cell.height();
             String line=cell.stack().m_41613_()+" шт.   ·   "+w+" × "+h;
@@ -646,24 +646,24 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 line = "Нужно место   " + FieldGrid.width(cell.stack(), cell.rotated()) + " × "
                     + FieldGrid.height(cell.stack(), cell.rotated());
             }
-            FieldInk.text(g,line,textX,192,428-textX,cell.compressed(menu) ? FieldInk.GOLD : FieldInk.QUIET);
+            InventoryInk.text(g,line,textX,192,428-textX,cell.compressed(menu) ? InventoryInk.GOLD : InventoryInk.QUIET);
         } else if (cell != null && FieldLoadout.pocket(cell.raw())) {
-            FieldInk.icon(g,FieldAtlas.HEALTH,233,179,18,FieldInk.OLIVE);
-            FieldInk.head(g,"Карман   ·   "+PocketActions.label(cell.raw()),257,179,170,FieldInk.PAPER);
-            FieldInk.text(g,"Пластина, аптечка или граната",257,192,172,FieldInk.QUIET);
+            InventoryInk.icon(g,FieldAtlas.HEALTH,233,179,18,InventoryInk.OLIVE);
+            InventoryInk.head(g,"Карман   ·   "+PocketActions.label(cell.raw()),257,179,170,InventoryInk.PAPER);
+            InventoryInk.text(g,"Пластина, аптечка или граната",257,192,172,InventoryInk.QUIET);
         } else {
             boolean hidden=cell!=null && this.concealed(cell.target());
-            FieldInk.icon(g,hidden?FieldAtlas.LOCK:FieldAtlas.SEARCH,233,179,18,FieldInk.SOFT);
-            FieldInk.text(g,hidden?"Идёт обыск ряда":"Наведите курсор на предмет",258,185,168,FieldInk.QUIET);
+            InventoryInk.icon(g,hidden?FieldAtlas.LOCK:FieldAtlas.SEARCH,233,179,18,InventoryInk.SOFT);
+            InventoryInk.text(g,hidden?"Идёт обыск ряда":"Наведите курсор на предмет",258,185,168,InventoryInk.QUIET);
         }
-        FieldInk.hint(g,226,213,97,"ЛКМ","Перенести");
-        FieldInk.hint(g,328,213,107,"ПКМ","Разделить");
-        FieldInk.hint(g,226,231,97,"R","Повернуть");
-        FieldInk.hint(g,328,231,107,"Shift + ЛКМ","Быстро");
-        FieldInk.rect(g,226,253,208,1,FieldInk.LINE);
-        FieldInk.hint(g,226,282,100,"Esc",this.drag!=null?"Отменить":"Закрыть");
+        InventoryInk.hint(g,226,213,97,"ЛКМ","Перенести");
+        InventoryInk.hint(g,328,213,107,"ПКМ","Разделить");
+        InventoryInk.hint(g,226,231,97,"R","Повернуть");
+        InventoryInk.hint(g,328,231,107,"Shift + ЛКМ","Быстро");
+        InventoryInk.rect(g,226,253,208,1,InventoryInk.LINE);
+        InventoryInk.hint(g,226,282,100,"Esc",this.drag!=null?"Отменить":"Закрыть");
         if (full && this.drag == null && FieldLoadout.gun(cell.stack())) {
-            FieldInk.hint(g,328,282,106,"Shift","Свойства");
+            InventoryInk.hint(g,328,282,106,"Shift","Свойства");
         }
     }
 

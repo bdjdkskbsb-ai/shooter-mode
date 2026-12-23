@@ -420,6 +420,8 @@ final class SurvivalShopScreen extends SelectScreen {
         this.searchInput = new EditBox(this.f_96547_,229,50,202,15,Component.m_237113_("Поиск товара"));
         this.searchInput.m_94199_(64);
         this.searchInput.m_94182_(false);
+        this.searchInput.m_94202_(InventoryInk.PAPER);
+        this.searchInput.m_94205_(InventoryInk.QUIET);
         this.searchInput.m_94144_(this.search);
         this.searchInput.m_94151_(text -> {
             this.search = text;
@@ -430,6 +432,8 @@ final class SurvivalShopScreen extends SelectScreen {
         this.cashInput.m_94199_(5);
         this.cashInput.m_94153_(text -> text.isEmpty() || text.chars().allMatch(c -> c >= '0' && c <= '9'));
         this.cashInput.m_94182_(false);
+        this.cashInput.m_94202_(InventoryInk.PAPER);
+        this.cashInput.m_94205_(InventoryInk.QUIET);
         this.cashInput.m_94144_("1");
         this.cashInput.m_94151_(text -> this.economy.clearConfirmation());
     }
@@ -1549,7 +1553,7 @@ final class SurvivalShopScreen extends SelectScreen {
         this.mouseX = i;
         this.mouseY = j;
         if (Minecraft.m_91087_().f_91074_ != null) {
-            FieldInk.dim(guiGraphics);
+            InventoryInk.dim(guiGraphics);
             BoardPanel.Fit fit = this.fit();
             fit.start(guiGraphics);
             ItemStack itemStack = BoardPanel.EMPTY;
