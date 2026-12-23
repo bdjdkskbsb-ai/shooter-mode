@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.96
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.96) · [PR №22](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/22).
+
+- В активном Survival быстрый перенос больше не добавляет материалы в обычный верстак, оставшийся открытым при активации режима. Готовый результат и раньше был запрещён, получение прежних материалов сохранено.
+- 281/281 фактических проверок (69 одиночных, 187 LAN, 25 после перезапуска двух клиентов); обычный крафт вне режима, запрет обычного крафта в поле, материалы и контейнеры сохранены. Повторная сборка побайтно совпала. Полный профиль владельца и рецепты сторонних модов не проверены.
+
+`shootermode-0.2.1-survival-alpha.96.jar` · 3 325 022 байта
+
+SHA-256 `2cc8d0212e3e8241ca8a3d71de8863c0c5fd7c2cc7697a9b25ce61a235a1e941`
+
 # 0.2.1-survival-alpha.95
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.95) · [PR №21](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/21).
