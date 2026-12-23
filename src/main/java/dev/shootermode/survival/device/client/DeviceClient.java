@@ -36,6 +36,11 @@ public final class DeviceClient {
         if(Minecraft.m_91087_().f_91080_ instanceof PdaReturnScreen screen) screen.receive(reply);
     }
 
+    public static void receiveAccount(JsonObject reply) {
+        Minecraft mc = Minecraft.m_91087_();
+        if (mc.f_91080_ instanceof PdaMapScreen screen) screen.account.receive(mc, reply);
+    }
+
     public static void receiveJournal(JsonObject jsonObject) {
         if (!PdaChatPanel.receiveJournal(jsonObject)) {
             PdaHandRenderer.receiveJournal(jsonObject);

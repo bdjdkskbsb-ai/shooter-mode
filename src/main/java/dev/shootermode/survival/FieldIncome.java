@@ -11,7 +11,8 @@ public final class FieldIncome {
     private FieldIncome() {
     }
 
-    static boolean allowed(ServerPlayer serverPlayer) {
+    /** Shared read-only field eligibility; does not award or modify the account. */
+    public static boolean allowed(ServerPlayer serverPlayer) {
         return serverPlayer != null
             && serverPlayer.m_6084_()
             && !serverPlayer.m_213877_()

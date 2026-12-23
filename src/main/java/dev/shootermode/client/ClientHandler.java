@@ -51,6 +51,9 @@ public final class ClientHandler {
                                             case "journal":
                                                 DeviceClient.receiveJournal(jsonObject);
                                                 break;
+                                            case "pdaAccount":
+                                                DeviceClient.receiveAccount(jsonObject);
+                                                break;
                                             case "survivalReturn":
                                                 DeviceClient.receiveReturn(jsonObject);
                                                 break;
