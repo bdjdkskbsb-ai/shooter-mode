@@ -38,7 +38,19 @@ public final class StarterShop {
         offer("knife", "minecraft:stone_sword", "equipment", 70, 1, 1),
         offer("pack", "shootermode:field_pack", "equipment", 240, 1, 1),
         offer("pda", "shootermode:pda", "devices", 150, 1, 1),
-        offer("radio", "shootermode:radio", "devices", 130, 1, 1)
+        offer("radio", "shootermode:radio", "devices", 130, 1, 1),
+        // Static ordinary virtual goods: stable IDs also remain known when an optional mod is absent.
+        offer("battery", "superbwarfare:battery", "energy", 120, 2, 1),
+        offer("battery-small", "superbwarfare:small_battery_pack", "energy", 60, 4, 1),
+        offer("battery-medium", "superbwarfare:medium_battery_pack", "energy", 120, 3, 1),
+        offer("battery-large", "superbwarfare:large_battery_pack", "energy", 220, 2, 1),
+        offer("plate", "superbwarfare:armor_plate", "protection", 80, 4, 1),
+        offer("apple", "minecraft:apple", "provisions", 25, 5, 1),
+        offer("carrot", "minecraft:carrot", "provisions", 20, 6, 1),
+        offer("baked-potato", "minecraft:baked_potato", "provisions", 25, 5, 1),
+        offer("cooked-chicken", "minecraft:cooked_chicken", "provisions", 45, 4, 1),
+        offer("cooked-pork", "minecraft:cooked_porkchop", "provisions", 50, 4, 1),
+        offer("cooked-cod", "minecraft:cooked_cod", "provisions", 40, 4, 1)
     );
 
     // Keep all definitions for existing warehouse stock, withdrawals and trade quotes.

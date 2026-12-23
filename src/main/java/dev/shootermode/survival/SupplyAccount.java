@@ -154,6 +154,11 @@ final class SupplyAccount {
                     l += (long)offer.price() * i;
                 }
 
+                // Keep the existing persisted/client catalog-row bound even when
+                // the available catalog contains more distinct ordinary goods.
+                if (linkedHashMap.size() > StartupWarehouse.MAX_ROWS) {
+                    return "На складе уже 18 видов купленных товаров. Освободите позицию.";
+                }
                 int k = balance(compoundTag);
                 if (l > 0L && l <= k) {
                     var map = StartupWarehouse.placements(compoundTag, linkedHashMap);

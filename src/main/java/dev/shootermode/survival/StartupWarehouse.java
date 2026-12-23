@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 final class StartupWarehouse {
     private static final String STOCK = "shootermode_survival_warehouse_v1";
     static final String GRID = "shootermode_survival_warehouse_grid_v1";
-    private static final int MAX_ROWS = 18;
+    static final int MAX_ROWS = 18;
 
     private StartupWarehouse() {
     }
@@ -139,7 +139,7 @@ final class StartupWarehouse {
         JsonElement jsonElement = jsonObject.get("take");
         if (jsonElement != null && jsonElement.isJsonObject()) {
             JsonObject jsonObject1 = jsonElement.getAsJsonObject();
-            if (jsonObject1.size() > 18) {
+            if (jsonObject1.size() > MAX_ROWS) {
                 return StartupWarehouse.Planned.no("Слишком много позиций к выдаче.");
             } else {
                 Inventory inventory = serverPlayer.m_150109_();

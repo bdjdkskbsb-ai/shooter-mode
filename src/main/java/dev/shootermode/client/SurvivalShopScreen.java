@@ -32,7 +32,7 @@ import net.minecraft.world.item.ItemStack;
 final class SurvivalShopScreen extends SelectScreen {
     static final int CATALOG_LIMIT = 80;
     static final int LINE_H = 25;
-    static final String[] TABS = new String[]{"ВСЁ", "СНАРЯЖ.", "ЗАЩИТА", "ПРИПАСЫ", "СВЯЗЬ"};
+    static final String[] TABS = new String[]{"ВСЁ", "СНАРЯЖ.", "ЗАЩИТА", "ПРИПАСЫ", "СВЯЗЬ", "МЕДИЦИНА", "ЭНЕРГИЯ"};
     enum Section { BUY, CART, STOCK, SELL, ACCOUNT }
     Section section = Section.BUY;
     final PreparationEconomy economy = new PreparationEconomy();
@@ -132,11 +132,15 @@ final class SurvivalShopScreen extends SelectScreen {
         }
     }
 
-    private static int group(String string) {
+    private static int group(String id,String string) {
+        // Preserve the server's published supplies descriptor for the existing medical offer.
+        if ("med".equals(id) && "supplies".equals(string)) return 5;
         return switch (string) {
             case "protection" -> 2;
-            case "supplies" -> 3;
+            case "supplies", "provisions" -> 3;
             case "devices" -> 4;
+            case "medicine" -> 5;
+            case "energy" -> 6;
             default -> 1;
         };
     }
@@ -149,7 +153,7 @@ final class SurvivalShopScreen extends SelectScreen {
         JsonElement jsonElement1 = jsonObject.get("kitClaimed");
         this.claimed = jsonElement1 != null && jsonElement1.isJsonPrimitive() && jsonElement1.getAsJsonPrimitive().isBoolean() && jsonElement1.getAsBoolean();
         this.limit = number(jsonObject, "budget", -1, 0, 10000000);
-        this.coherent = this.limit >= 0 && jsonElement != null && jsonElement.isJsonArray() && jsonElement.getAsJsonArray().size() <= 80;
+        this.coherent = this.limit >= 0 && jsonElement != null && jsonElement.isJsonArray() && jsonElement.getAsJsonArray().size() <= CATALOG_LIMIT;
         if (!this.coherent) {
             this.limit = 0;
             this.status = "Каталог недоступен. Вернитесь назад и откройте его снова.";
@@ -252,7 +256,7 @@ final class SurvivalShopScreen extends SelectScreen {
                                 string2,
                                 i,
                                 j,
-                                group(value(jsonObject1, "group", "equipment", 32)),
+                                group(string,value(jsonObject1, "group", "equipment", 32)),
                                 itemStack,
                                 number(jsonObject1, "units", 1, 1, 999),
                                 string4,
@@ -715,8 +719,26 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     boolean economyTab() { return this.section == Section.SELL || this.section == Section.ACCOUNT; }
-    int catalogTop() { return this.cart ? 50 : 88; }
-    int catalogRows() { return this.cart ? 8 : 6; }
+    int catalogTop() { return this.cart ? 50 : 106; }
+    int catalogRows() { return this.cart ? 8 : 5; }
+
+    /** Category chips have one shared logical rectangle for rendering and input. */
+    static int categoryX(int index) {
+        int col=index<4?index:index-4, count=index<4?4:3;
+        return 226+208*col/count;
+    }
+    static int categoryY(int index) { return index<4?67:85; }
+    static int categoryWidth(int index) {
+        int col=index<4?index:index-4, count=index<4?4:3;
+        return 208*(col+1)/count-208*col/count-2;
+    }
+    static int categoryAt(int x,int y) {
+        for(int i=0;i<TABS.length;i++){
+            int left=categoryX(i), top=categoryY(i);
+            if(x>=left && x<left+categoryWidth(i) && y>=top && y<top+16)return i;
+        }
+        return -1;
+    }
     boolean economyReady() { return this.economy.enabled && this.askedAt == 0L && this.coherent
         && !this.quote.isEmpty() && this.plan.isEmpty() && this.proposed == null && !this.locked; }
     boolean hasPlan() { return !this.plan.isEmpty() || this.proposed != null; }
@@ -1284,10 +1306,13 @@ final class SurvivalShopScreen extends SelectScreen {
                     this.economyClick(j,k,i);
                     return true;
                 }
-                if (this.section==Section.BUY && j>=226 && j<434 && k>=67 && k<83) {
-                    this.category=Math.min(4,(j-226)/42);
-                    this.catalogOffset=this.focus=0;
-                    this.armed=false;
+                if (this.section==Section.BUY && j>=226 && j<434 && k>=67 && k<101) {
+                    int category=categoryAt(j,k);
+                    if(category>=0){
+                        this.category=category;
+                        this.catalogOffset=this.focus=0;
+                        this.armed=false;
+                    }
                     return true;
                 }
                 if (!this.store && j < 216) {
