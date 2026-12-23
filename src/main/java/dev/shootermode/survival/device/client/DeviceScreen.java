@@ -16,10 +16,10 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 
 abstract class DeviceScreen extends Screen {
-    private static final int BORDER = -11246224;
-    private static final int INK = -987418;
-    private static final int DIM = -3421503;
-    private static final int ACCENT = -5710593;
+    private static final int BORDER = DeviceSkin.TRACK;
+    private static final int INK = DeviceSkin.INK;
+    private static final int DIM = DeviceSkin.MUTED;
+    private static final int ACCENT = DeviceSkin.ICE;
     protected int left;
     protected int top;
     protected int panelWidth;
@@ -54,9 +54,9 @@ abstract class DeviceScreen extends Screen {
         DeviceSkin.panel(guiGraphics, this.left, this.top, this.panelWidth, this.panelHeight, true);
         DeviceSkin.topRail(guiGraphics, this.left + 10, this.top + 8, this.panelWidth - 20, true);
         DeviceSkin.well(guiGraphics, this.left + 7, this.top + 26, this.panelWidth - 14, this.panelHeight - this.footerHeight() - 26, true);
-        guiGraphics.m_280614_(this.f_96547_, this.f_96539_, this.left + 16, this.top + 12, -987418, false);
-        guiGraphics.m_280509_(this.left + this.panelWidth - 34, this.top + 10, this.left + this.panelWidth - 12, this.top + 21, -14270383);
-        guiGraphics.m_280056_(this.f_96547_, "RX", this.left + this.panelWidth - 28, this.top + 12, -5710593, false);
+        guiGraphics.m_280614_(this.f_96547_, this.f_96539_, this.left + 16, this.top + 12, DeviceSkin.INK, false);
+        DeviceSkin.card(guiGraphics,this.left+this.panelWidth-34,this.top+10,22,11,DeviceSkin.SELECTED,DeviceSkin.EDGE,3);
+        guiGraphics.m_280056_(this.f_96547_, "RX", this.left + this.panelWidth - 28, this.top + 12, DeviceSkin.ICE, false);
         this.drawDisplay(guiGraphics);
         super.m_88315_(guiGraphics, i, j, f);
     }
@@ -81,16 +81,16 @@ abstract class DeviceScreen extends Screen {
         this.scroll = Math.min(this.scroll, this.maxScroll);
 
         for (int k = 0; k < j && this.scroll + k < list.size(); k++) {
-            guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(this.scroll + k), this.left + 12, i + k * 10, -987418, false);
+            guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(this.scroll + k), this.left + 12, i + k * 10, DeviceSkin.INK, false);
         }
 
         if (this.maxScroll > 0) {
             int l = this.top + this.panelHeight - this.footerHeight() - 4;
             if (l > i + 6) {
                 int m = this.left + this.panelWidth - 12;
-                guiGraphics.m_280509_(m, i, m + 1, l, -11246224);
+                guiGraphics.m_280509_(m, i, m + 1, l, DeviceSkin.TRACK);
                 int n = i + (l - i - 5) * this.scroll / this.maxScroll;
-                guiGraphics.m_280509_(m, n, m + 2, n + 5, -5710593);
+                guiGraphics.m_280509_(m, n, m + 2, n + 5, DeviceSkin.ICE);
             }
         }
     }
@@ -158,8 +158,8 @@ abstract class DeviceScreen extends Screen {
                 this.paragraph(guiGraphics, tr("empty_pda"), this.top + 34);
             } else {
                 SurvivalDevices.Clue clue = this.messages.get(this.index);
-                this.print(guiGraphics, tr("message_index", this.index + 1, this.messages.size()), this.top + 34, -3421503);
-                this.print(guiGraphics, Component.m_237113_(clue.title()).m_130940_(ChatFormatting.BOLD), this.top + 47, -5710593);
+                this.print(guiGraphics, tr("message_index", this.index + 1, this.messages.size()), this.top + 34, DeviceSkin.MUTED);
+                this.print(guiGraphics, Component.m_237113_(clue.title()).m_130940_(ChatFormatting.BOLD), this.top + 47, DeviceSkin.ICE);
                 this.paragraph(guiGraphics, Component.m_237113_(clue.body()), this.top + 61);
             }
         }
@@ -395,12 +395,12 @@ abstract class DeviceScreen extends Screen {
 
         @Override
         protected void drawDisplay(GuiGraphics guiGraphics) {
-            this.print(guiGraphics, tr("channel_frequency", this.channel, this.tune / 10 + "." + this.tune % 10), this.top + 33, -5710593);
+            this.print(guiGraphics, tr("channel_frequency", this.channel, this.tune / 10 + "." + this.tune % 10), this.top + 33, DeviceSkin.ICE);
             int i = this.left + 12;
             int j = this.panelWidth - 24;
             int k = this.top + 45;
-            guiGraphics.m_280509_(i, k, i + j, k + 3, -11246224);
-            guiGraphics.m_280509_(i, k, i + j * this.strength / 100, k + 3, -5710593);
+            guiGraphics.m_280509_(i, k, i + j, k + 3, DeviceSkin.TRACK);
+            guiGraphics.m_280509_(i, k, i + j * this.strength / 100, k + 3, DeviceSkin.ICE);
             String string = this.quality;
 
             this.print(guiGraphics, tr(switch (string) {
@@ -408,7 +408,7 @@ abstract class DeviceScreen extends Screen {
                 case "good" -> "good";
                 case "weak" -> "weak";
                 default -> "static";
-            }), this.top + 52, -3421503);
+            }), this.top + 52, DeviceSkin.MUTED);
             MutableComponent mutableComponent = tr(this.listenStatus.isEmpty() ? this.status : this.listenStatus).m_6881_();
             if (!this.transcript.isEmpty()) {
                 mutableComponent.m_130946_("\n\n").m_7220_(Component.m_237113_(this.transcript));

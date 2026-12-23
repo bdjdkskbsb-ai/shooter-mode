@@ -28,9 +28,9 @@ import net.minecraft.util.FormattedCharSequence;
 
 final class PdaMapScreen extends Screen {
     private static final int ATLAS = 128;
-    private static final int INK = -987418;
-    private static final int DIM = -3421503;
-    private static final int ACCENT = -799875;
+    private static final int INK = DeviceSkin.INK;
+    private static final int DIM = DeviceSkin.MUTED;
+    private static final int ACCENT = DeviceSkin.AMBER;
     private static DynamicTexture texture;
     private static ResourceLocation textureId;
     private final List<SurvivalDevices.Clue> local;
@@ -492,22 +492,22 @@ final class PdaMapScreen extends Screen {
         if(returningNotice){
             this.line(guiGraphics,this.returnNotice.getString(),this.x+16,this.y+12,Math.max(1,this.w-k-34),ACCENT);
         }else{
-            guiGraphics.m_280614_(this.f_96547_, this.f_96539_, this.x + 16, this.y + 12, -987418, false);
+            guiGraphics.m_280614_(this.f_96547_, this.f_96539_, this.x + 16, this.y + 12, DeviceSkin.INK, false);
         }
         if(this.returnAction==null || !this.returnAction.f_93624_){
             String string = tr(this.tab.name().toLowerCase(Locale.ROOT)).getString();
-            guiGraphics.m_280509_(this.x + this.w - k - 12, this.y + 10, this.x + this.w - 12, this.y + 21, -12960714);
-            guiGraphics.m_280056_(this.f_96547_, this.f_96547_.m_92834_(string, k - 10), this.x + this.w - k - 7, this.y + 12, -799875, false);
+            DeviceSkin.card(guiGraphics,this.x+this.w-k-12,this.y+10,k,11,DeviceSkin.SELECTED,DeviceSkin.EDGE,3);
+            guiGraphics.m_280056_(this.f_96547_, this.f_96547_.m_92834_(string, k - 10), this.x + this.w - k - 7, this.y + 12, DeviceSkin.AMBER, false);
         }
         if (!returningNotice && !this.notice.isBlank()) {
             int l = this.x + 21 + this.f_96547_.m_92852_(this.f_96539_);
-            this.line(guiGraphics, this.notice, l, this.y + 12, this.x + this.w - k - 18 - l, -799875);
+            this.line(guiGraphics, this.notice, l, this.y + 12, this.x + this.w - k - 18 - l, DeviceSkin.AMBER);
         }
 
         if (this.tab == PdaMapScreen.Tab.TASKS) {
-            guiGraphics.m_280614_(this.f_96547_, tr("tasks"), this.viewX + 8, this.viewY + 9, -799875, false);
+            guiGraphics.m_280614_(this.f_96547_, tr("tasks"), this.viewX + 8, this.viewY + 9, DeviceSkin.AMBER, false);
             Object object = this.task.isBlank() ? tr("tasks_empty") : Component.m_237113_(this.task);
-            guiGraphics.m_280554_(this.f_96547_, (FormattedText)object, this.viewX + 8, this.viewY + 26, Math.max(12, this.viewW - 16), -987418);
+            guiGraphics.m_280554_(this.f_96547_, (FormattedText)object, this.viewX + 8, this.viewY + 26, Math.max(12, this.viewW - 16), DeviceSkin.INK);
         } else if (this.tab == PdaMapScreen.Tab.COMMS) {
             this.renderComms(guiGraphics);
         } else {
@@ -624,13 +624,13 @@ final class PdaMapScreen extends Screen {
                 try {
                     if (radiogram != null) {
                         String string = this.commIndex + 1 + " / " + (this.transmissions.size() + this.local.size());
-                        this.line(guiGraphics, string, i, j, l, -3421503);
+                        this.line(guiGraphics, string, i, j, l, DeviceSkin.MUTED);
                         String string1 = radiogram.label().isBlank() ? tr("comms").getString() : radiogram.label();
-                        this.line(guiGraphics, string1, i, j + 12, l, -799875);
+                        this.line(guiGraphics, string1, i, j + 12, l, DeviceSkin.AMBER);
                         int m = j + 24;
                         boolean bl = k - m >= 33;
                         if (bl && radiogram.channel() != null && radiogram.frequency() != null) {
-                            this.line(guiGraphics, tr("comms_station", radiogram.channel(), frequency(radiogram.frequency())).getString(), i, m, l, -3421503);
+                            this.line(guiGraphics, tr("comms_station", radiogram.channel(), frequency(radiogram.frequency())).getString(), i, m, l, DeviceSkin.MUTED);
                             m += 11;
                         }
 
@@ -638,7 +638,7 @@ final class PdaMapScreen extends Screen {
                             long n = (radiogram.received() % 24000L + 6000L) % 24000L;
                             long o = n * 3600L;
                             String string2 = String.format(Locale.ROOT, "%02d:%02d", o / 3600000L, o / 60000L % 60L);
-                            this.line(guiGraphics, tr("comms_time", 1L + radiogram.received() / 24000L, string2).getString(), i, m, l, -3421503);
+                            this.line(guiGraphics, tr("comms_time", 1L + radiogram.received() / 24000L, string2).getString(), i, m, l, DeviceSkin.MUTED);
                             m += 12;
                         }
 
@@ -651,14 +651,14 @@ final class PdaMapScreen extends Screen {
                         this.commTextOffset = Math.min(this.commTextOffset, Math.max(0, list.size() - p));
 
                         for (int q = 0; q < p && this.commTextOffset + q < list.size(); q++) {
-                            guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(this.commTextOffset + q), i, m + q * 10, -987418, false);
+                            guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(this.commTextOffset + q), i, m + q * 10, DeviceSkin.INK, false);
                         }
 
                         scrollbar(guiGraphics, this.viewX + this.viewW - 3, m, k, p, list.size(), this.commTextOffset);
                         return;
                     }
 
-                    guiGraphics.m_280554_(this.f_96547_, tr("comms_empty"), i, j, l, -3421503);
+                    guiGraphics.m_280554_(this.f_96547_, tr("comms_empty"), i, j, l, DeviceSkin.MUTED);
                 } finally {
                     guiGraphics.m_280618_();
                 }
@@ -791,7 +791,7 @@ final class PdaMapScreen extends Screen {
                     v,
                     this.y + this.h - 20,
                     this.viewX + this.viewW - v,
-                    -3421503
+                    DeviceSkin.MUTED
                 );
             }
         }
@@ -1008,7 +1008,7 @@ final class PdaMapScreen extends Screen {
             guiGraphics.m_280588_(j, i, j + k, l);
 
             try {
-                guiGraphics.m_280509_(j, i, j + k, l, -920508895);
+                guiGraphics.m_280509_(j, i, j + k, l, DeviceSkin.WELL);
                 int m = this.rowsVisible();
                 this.first = Math.max(0, Math.min(this.first, this.drawnRows.size() - m));
 
@@ -1016,15 +1016,15 @@ final class PdaMapScreen extends Screen {
                     PdaMapScreen.Row row = this.drawnRows.get(n);
                     int o = i + (n - this.first) * 12;
                     if (this.selected.equals(row.id())) {
-                        guiGraphics.m_280509_(j, o, j + k, o + 12, -12895694);
+                        guiGraphics.m_280509_(j, o, j + k, o + 12, DeviceSkin.SELECTED);
                     }
 
-                    this.line(guiGraphics, row.title(), j + 3, o + 2, k - 8, this.selected.equals(row.id()) ? -799875 : -987418);
+                    this.line(guiGraphics, row.title(), j + 3, o + 2, k - 8, this.selected.equals(row.id()) ? DeviceSkin.AMBER : DeviceSkin.INK);
                 }
 
                 int q = this.detailsY();
                 if (m > 0) {
-                    guiGraphics.m_280509_(j, q, j + k, q + 1, -11315378);
+                    guiGraphics.m_280509_(j, q, j + k, q + 1, DeviceSkin.EDGE);
                 }
 
                 scrollbar(guiGraphics, j + k - 2, i, q, m, this.drawnRows.size(), this.first);
@@ -1045,7 +1045,7 @@ final class PdaMapScreen extends Screen {
                 this.detailOffset = Math.max(0, Math.min(this.detailOffset, list.size() - r));
 
                 for (int p = 0; p < r && p + this.detailOffset < list.size(); p++) {
-                    guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(p + this.detailOffset), j + 3, q + 4 + p * 10, -3421503, false);
+                    guiGraphics.m_280649_(this.f_96547_, (FormattedCharSequence)list.get(p + this.detailOffset), j + 3, q + 4 + p * 10, DeviceSkin.MUTED, false);
                 }
 
                 scrollbar(guiGraphics, j + k - 2, q + 3, l - 2, r, list.size(), this.detailOffset);
@@ -1060,8 +1060,8 @@ final class PdaMapScreen extends Screen {
         if (o >= 5 && l > 0 && l < m) {
             int p = Math.max(4, o * l / m);
             int q = j + (o - p) * n / (m - l);
-            guiGraphics.m_280509_(i, j, i + 1, k, -12629952);
-            guiGraphics.m_280509_(i, q, i + 1, q + p, -7825274);
+            guiGraphics.m_280509_(i, j, i + 1, k, DeviceSkin.TRACK);
+            guiGraphics.m_280509_(i, q, i + 1, q + p, DeviceSkin.MUTED);
         }
     }
 

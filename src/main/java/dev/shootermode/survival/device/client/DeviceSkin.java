@@ -6,67 +6,63 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Button.OnPress;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-
+/** Shared screen-only device chrome; existing native controls retain their bounds and state. */
 final class DeviceSkin {
-    private static final ResourceLocation ATLAS = new ResourceLocation("shootermode", "textures/gui/pda_bezel.png");
-    private static final ResourceLocation RECEIVER = new ResourceLocation("shootermode", "textures/gui/radio_bezel.png");
-    static final int INK = -987418;
-    static final int MUTED = -3421503;
-    static final int AMBER = -799875;
-    static final int ICE = -5710593;
+    static final int INK=0xffeeeeef;
+    static final int MUTED=0xffb6b9bf;
+    static final int AMBER=INK;
+    static final int ICE=0xffd0d2d6;
+    static final int EDGE=0xff4b4d51;
+    static final int WELL=0xff151618;
+    static final int CONTROL=0xff232528;
+    static final int SELECTED=0xff393c40;
+    static final int TRACK=0xff505359;
 
-    private DeviceSkin() {
+    private DeviceSkin() {}
+
+    private static void rect(GuiGraphics g,int x,int y,int w,int h,int color) {
+        if(w>0 && h>0)g.m_280509_(x,y,x+w,y+h,color);
     }
 
-    static void panel(GuiGraphics guiGraphics, int i, int j, int k, int l, boolean bl) {
-        if (k > 0 && l > 0) {
-            guiGraphics.m_280509_(i - 3, j - 1, i + k + 3, j + l + 3, -436207616);
-            ResourceLocation resourceLocation = bl ? RECEIVER : ATLAS;
-            int m = Math.min(9, k / 3);
-            int n = Math.min(9, l / 3);
-            int[] o = new int[]{i, i + m, i + k - m, i + k};
-            int[] p = new int[]{j, j + n, j + l - n, j + l};
-            int[] q = new int[]{0, 17, 239, 256};
-
-            for (int r = 0; r < 3; r++) {
-                for (int s = 0; s < 3; s++) {
-                    guiGraphics.m_280411_(
-                        resourceLocation, o[r], p[s], o[r + 1] - o[r], p[s + 1] - p[s], q[r], q[s], q[r + 1] - q[r], q[s + 1] - q[s], 256, 256
-                    );
-                }
-            }
-
-            guiGraphics.m_280637_(i + 4, j + 4, k - 8, l - 8, -9933719);
-            guiGraphics.m_280637_(i + 6, j + 6, k - 12, l - 12, -15592172);
-            rivet(guiGraphics, i + 7, j + 7);
-            rivet(guiGraphics, i + k - 8, j + 7);
-            rivet(guiGraphics, i + 7, j + l - 8);
-            rivet(guiGraphics, i + k - 8, j + l - 8);
+    // Same crisp, small logical-radius geometry as the graphite admin and inventory cards.
+    private static void round(GuiGraphics g,int x,int y,int w,int h,int radius,int color) {
+        if(w<1 || h<1)return;
+        int r=Math.max(0,Math.min(radius,Math.min(w,h)/2));
+        if(r==0){rect(g,x,y,w,h,color);return;}
+        rect(g,x,y+r,w,h-2*r,color);
+        for(int i=0;i<r;i++){
+            int inset=(int)Math.ceil(r-Math.sqrt(Math.max(0d,r*(double)r-(r-i-.5)*(r-i-.5))));
+            rect(g,x+inset,y+i,w-2*inset,1,color);
+            rect(g,x+inset,y+h-1-i,w-2*inset,1,color);
         }
     }
 
-    private static void rivet(GuiGraphics guiGraphics, int i, int j) {
-        guiGraphics.m_280509_(i - 1, j - 1, i + 2, j + 2, -15131621);
-        guiGraphics.m_280509_(i - 1, j - 1, i + 1, j, -5130577);
-        guiGraphics.m_280509_(i, j + 1, i + 2, j + 2, -10920617);
+    static void card(GuiGraphics g,int x,int y,int w,int h,int fill,int edge,int radius) {
+        round(g,x,y,w,h,radius,edge);
+        if(w>2 && h>2)round(g,x+1,y+1,w-2,h-2,Math.max(0,radius-1),fill);
     }
 
-    static void well(GuiGraphics guiGraphics, int i, int j, int k, int l, boolean bl) {
-        if (k > 0 && l > 0) {
-            guiGraphics.m_280509_(i - 1, j - 1, i + k + 1, j + l + 1, -16184565);
-            guiGraphics.m_280509_(i, j, i + k, j + l, bl ? -15523026 : -15263208);
-            guiGraphics.m_280509_(i, j, i + k, j + 1, bl ? -12492424 : -11513012);
-            guiGraphics.m_280509_(i, j + l - 1, i + k, j + l, -13354955);
+    static void panel(GuiGraphics g,int i,int j,int k,int l,boolean radio) {
+        if(k<=0 || l<=0)return;
+        round(g,i-3,j-1,k+6,l+4,7,0xa0000000);
+        card(g,i,j,k,l,0xff101113,EDGE,6);
+        if(k>=20 && l>=20){
+            rect(g,i+6,j+5,4,1,0xff777b81);
+            rect(g,i+k-10,j+5,4,1,0xff777b81);
+            rect(g,i+6,j+l-6,4,1,0xff777b81);
+            rect(g,i+k-10,j+l-6,4,1,0xff777b81);
         }
     }
 
-    static void topRail(GuiGraphics guiGraphics, int i, int j, int k, boolean bl) {
-        if (k > 0) {
-            guiGraphics.m_280509_(i, j, i + k, j + 15, -636086249);
-            guiGraphics.m_280509_(i, j + 14, i + k, j + 15, -10131103);
-            guiGraphics.m_280509_(i + 1, j + 2, i + 2, j + 13, bl ? -7943699 : -2441075);
-        }
+    static void well(GuiGraphics g,int i,int j,int k,int l,boolean radio) {
+        if(k<=0 || l<=0)return;
+        card(g,i-1,j-1,k+2,l+2,WELL,EDGE,3);
+    }
+
+    static void topRail(GuiGraphics g,int i,int j,int k,boolean radio) {
+        if(k<=0)return;
+        card(g,i,j,k,15,CONTROL,EDGE,4);
+        rect(g,i+2,j+4,1,7,0xffd0d2d6);
     }
 
     static Button tab(Component component, OnPress onPress, int i, int j, int k, int l) {
@@ -93,17 +89,18 @@ final class DeviceSkin {
             int l = this.m_93694_();
             boolean bl = this.tab && !this.f_93623_;
             boolean bl1 = this.f_93623_ && this.m_198029_();
-            guiGraphics.m_280509_(i, j, i + k, j + l, -15657966);
-            guiGraphics.m_280509_(i + 1, j + 1, i + k - 1, j + l - 1, bl ? -12500937 : (bl1 ? -12828096 : -14210263));
-            guiGraphics.m_280509_(i + 1, j + 1, i + k - 1, j + 2, bl ? -2837128 : (bl1 ? -6375509 : -10919331));
-            if (this.tab) {
-                guiGraphics.m_280509_(i + 3, j + (l - 4) / 2, i + 5, j + (l + 4) / 2, bl ? -865664 : -9603473);
+            int fill=bl?INK:bl1?SELECTED:CONTROL;
+            int edge=bl?INK:bl1?0xff84888f:EDGE;
+            int text=bl?0xff101113:this.f_93623_?INK:0xff85888d;
+            card(guiGraphics,i,j,k,l,fill,edge,Math.min(4,l/3));
+            if(this.tab){
+                rect(guiGraphics,i+3,j+(l-4)/2,2,4,bl?0xff101113:0xff8b8e94);
             }
 
             Font font = Minecraft.m_91087_().f_91062_;
             String string = font.m_92834_(this.m_6035_().getString(), Math.max(0, k - (this.tab ? 12 : 5)));
             int m = this.tab ? i + 8 : i + (k - font.m_92895_(string)) / 2;
-            guiGraphics.m_280056_(font, string, m, j + (l - 9) / 2 + 1, bl ? -799875 : (this.f_93623_ ? -987418 : -8222076), false);
+            guiGraphics.m_280056_(font, string, m, j + (l - 9) / 2 + 1, text, false);
         }
     }
 }
