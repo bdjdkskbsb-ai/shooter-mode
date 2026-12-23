@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
-final class StarterShop {
+public final class StarterShop {
     static final int BUDGET = 1200;
     private static final int MAX_LINES = 16;
     private static final String SBW = "superbwarfare:";
@@ -40,6 +40,12 @@ final class StarterShop {
         offer("pda", "shootermode:pda", "devices", 150, 1, 1),
         offer("radio", "shootermode:radio", "devices", 130, 1, 1)
     );
+
+    // Keep all definitions for existing warehouse stock, withdrawals and trade quotes.
+    // The CAPS item displayed as Identification Tape uses the offer ID "wrap".
+    public static boolean purchasable(String id) {
+        return !"wrap".equals(id) && !"light".equals(id) && !"knife".equals(id);
+    }
 
     private StarterShop() {
     }
@@ -102,12 +108,14 @@ final class StarterShop {
         return OFFERS;
     }
 
-    static void describe(JsonObject jsonObject, boolean bl) {
+    static void describe(JsonObject jsonObject, boolean bl, JsonObject stock) {
         jsonObject.addProperty("budget", bl ? 0 : 1200);
         JsonArray jsonArray = new JsonArray();
         var map = available();
 
         for (StarterShop.Offer offer : map.values()) {
+            // Older stock still needs its item descriptor to remain visible and withdrawable.
+            if (!purchasable(offer.id()) && !stock.has(offer.id())) continue;
             ItemStack itemStack = make(offer, offer.units());
             JsonObject jsonObject1 = new JsonObject();
             jsonObject1.addProperty("id", offer.id());
@@ -175,7 +183,7 @@ final class StarterShop {
 
         for (Entry entry : jsonObject.entrySet()) {
             StarterShop.Offer offer = (StarterShop.Offer)map.get(entry.getKey());
-            if (offer == null) {
+            if (offer == null || !purchasable(offer.id())) {
                 return StarterShop.Result.reject("Позиция больше недоступна. Обновите список закупки.");
             }
 

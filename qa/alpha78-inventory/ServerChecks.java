@@ -149,6 +149,11 @@ public final class ServerChecks {
         if (!Boolean.getBoolean("shootermode.inventoryQA") || !(e.getEntity() instanceof ServerPlayer owner)
                 || !"InventoryQA".equals(owner.m_36316_().getName())) return;
         checks = 0;
+        for (String id : new String[]{"wrap", "light", "knife"})
+            check(!dev.shootermode.survival.StarterShop.purchasable(id), "warehouse only " + id);
+        for (String id : new String[]{"field-r","field-s","side","ammo-r","ammo-s","pro-head","pro-torso",
+                "pro-legs","pro-feet","med","bread","ration","pack","pda","radio"})
+            check(dev.shootermode.survival.StarterShop.purchasable(id), "retained offer " + id);
         cells(owner);
         for (int rows : new int[]{3, 4}) {
             transfers(owner, rows);

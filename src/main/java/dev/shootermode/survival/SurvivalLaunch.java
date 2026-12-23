@@ -206,8 +206,8 @@ public final class SurvivalLaunch {
         CompoundTag compoundTag = persisted(serverPlayer);
         boolean bl = compoundTag.m_128471_("shootermode_survival_class_claimed");
         jsonObject.addProperty("kitClaimed", bl);
-        StarterShop.describe(jsonObject, bl);
         StartupWarehouse.addStock(jsonObject, compoundTag);
+        StarterShop.describe(jsonObject, bl, jsonObject.getAsJsonObject("stock"));
         StartupPack.describe(serverPlayer, jsonObject);
         SupplyAccount.quote(serverPlayer, compoundTag, jsonObject);
         jsonObject.addProperty("protectedPrep", Reentry.guarded(serverPlayer));
