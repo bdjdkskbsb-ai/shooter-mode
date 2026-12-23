@@ -25,7 +25,7 @@ public final class CurrencyItems {
     }
 
     /** Do not turn arbitrary tagged or oversized stacks into account credit. */
-    static boolean exact(ItemStack stack) {
+    public static boolean exact(ItemStack stack) {
         int count = stack.m_41613_();
         return count >= 1 && count <= STACK && !stack.m_41619_()
             && stack.m_150930_(BANKNOTE.get())

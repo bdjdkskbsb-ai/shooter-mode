@@ -55,6 +55,52 @@ public final class StartupPack {
         }
     }
 
+    /** Actual worn item, never the projected warehouse purchase. */
+    public static ItemStack worn(ServerPlayer player) {
+        return FieldPacks.startupCurrent(player).m_41777_();
+    }
+
+    public static boolean canWear(ItemStack stack) {
+        int capacity = FieldPacks.capacity(stack);
+        return (capacity == 27 || capacity == 36) && stack.m_41613_() == 1
+            && PackGridSession.readable(stack,capacity/9);
+    }
+
+    /** Commit the worn identity with the same persisted root as the prepared
+     * equipment transaction. No nested contents are reserialized separately. */
+    public static boolean replaceActual(ServerPlayer player, CompoundTag expected,
+            ItemStack replacement, CompoundTag before, CompoundTag next) {
+        final String rootKey="PlayerPersisted", wornKey="ShooterModeWornPack";
+        FieldPacks.Worn worn = FieldPacks.state(player);
+        ItemStack old = worn.worn;
+        CompoundTag oldTag = old.m_41619_() ? new CompoundTag() : old.m_41739_(new CompoundTag());
+        if (!expected.equals(oldTag) || !before.m_128469_(wornKey).equals(expected)
+                || !before.equals(player.getPersistentData().m_128469_(rootKey))
+                || (!replacement.m_41619_() && !canWear(replacement))) return false;
+        CompoundTag candidate = next.m_6426_();
+        ItemStack copy = replacement.m_41777_();
+        if (replacement.m_41619_()) candidate.m_128473_(wornKey);
+        else {
+            CompoundTag exact = replacement.m_41739_(new CompoundTag());
+            if (!exact.equals(copy.m_41739_(new CompoundTag()))) return false;
+            candidate.m_128365_(wornKey,exact);
+        }
+        boolean committed=false;
+        try {
+            worn.worn=copy;
+            player.getPersistentData().m_128365_(rootKey,candidate);
+            committed=candidate.equals(player.getPersistentData().m_128469_(rootKey));
+            return committed;
+        } catch (RuntimeException failure) {
+            return false;
+        } finally {
+            if (!committed) {
+                worn.worn=old;
+                player.getPersistentData().m_128365_(rootKey,before.m_6426_());
+            }
+        }
+    }
+
     public static StartupPack.Plan prepare(ServerPlayer serverPlayer, ItemStack itemStack, List<ItemStack> list) {
         if (list != null && list.size() <= 36) {
             ItemStack itemStack1 = FieldPacks.startupCurrent(serverPlayer);

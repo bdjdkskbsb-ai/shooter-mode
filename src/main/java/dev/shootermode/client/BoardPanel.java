@@ -191,8 +191,17 @@ final class BoardPanel {
         if (!ClientState.inMatch() && !packView) {
             FieldInk.type(guiGraphics,"КПК",38,103,21,6,FieldInk.QUIET,true);
             FieldInk.type(guiGraphics,"РАЦИЯ",63,103,36,6,FieldInk.QUIET,true);
-            String device=this.state.active==1?"КПК в руке":(this.state.active==2?"Рация в руке":FieldActions.label(0) + " КПК  " + FieldActions.label(1) + " Рация");
-            FieldInk.type(guiGraphics,device,10,134,91,6.1f,this.state.active>0?FieldInk.GOLD:FieldInk.QUIET,false);
+            for(int index=0;index<2;index++){
+                int x=35+index*27;
+                int color=this.state.active==index+1?FieldInk.GOLD:FieldInk.QUIET;
+                String primary=FieldActions.devicePrimary(index), secondary=FieldActions.deviceSecondary(index);
+                float cap=Math.min(5.3f,5.3f*25f/Math.max(1f,FieldInk.width(primary,5.3f,true)));
+                FieldInk.center(guiGraphics,primary,x+11,131.8f,26,cap,color,true);
+                if(!secondary.isEmpty()){
+                    float secondaryCap=Math.min(4.5f,4.5f*25f/Math.max(1f,FieldInk.width(secondary,4.5f,false)));
+                    FieldInk.center(guiGraphics,secondary,x+11,137.2f,26,secondaryCap,color,false);
+                }
+            }
         } else if (packView) {
             FieldInk.icon(guiGraphics,FieldAtlas.PACK,11,145,16,FieldInk.GOLD);
             FieldInk.text(guiGraphics,"Рюкзак открыт",34,115,66,FieldInk.PAPER);

@@ -7,6 +7,7 @@ import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.PrepPackSale;
+import dev.shootermode.survival.pack.StartupPack;
 import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -433,6 +434,99 @@ final class PersonalStock {
             }
             player.f_36095_.m_38946_();
             FieldDeviceSlots.sync(player);
+        }
+    }
+
+    /** Move one exact existing native or stored pack into/out of its actual
+     * worn slot. Catalog purchases remain on the existing preview path. */
+    static String packMove(ServerPlayer player, JsonObject op, CompoundTag root, Snapshot snapshot) {
+        if (SurvivalLaunch.devicePrepProblem(player) != null || player.f_36096_ != player.f_36095_
+                || !player.f_36095_.m_142621_().m_41619_() || player.m_6117_()
+                || !snapshot.equals(snapshot(player,root))) return STALE;
+        if (!op.keySet().equals(Set.of("from","to","at","turn"))) return LOCK;
+        JsonElement f=op.get("from"), t=op.get("to");
+        if (!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isString()
+                || !t.isJsonPrimitive() || !t.getAsJsonPrimitive().isString()) return LOCK;
+        String from=f.getAsString(),to=t.getAsString();
+        int at=number(op,"at",108),turn=number(op,"turn",1);
+        boolean equip=to.equals("worn"), remove=from.equals("worn");
+        if (equip==remove || at<0 || turn<0 || from.length()>64 || to.length()>64) return LOCK;
+        String other=equip?from:to;
+        int raw=other.startsWith("$") && other.substring(1).matches("[0-9]|[1-3][0-9]|40")
+            ? Integer.parseInt(other.substring(1)):-1;
+        if (raw>=36 && raw!=40) return LOCK;
+        Inventory inventory=player.m_150109_();
+        ItemStack before=raw>=0?inventory.m_8020_(raw).m_41777_():NONE;
+        ItemStack after=before, old=StartupPack.worn(player), replacement=NONE;
+        CompoundTag next=root.m_6426_();
+        if (equip && !old.m_41619_() || remove && old.m_41619_()) return LOCK;
+        if (raw>=0) {
+            if (at!=0) return LOCK;
+            Slot slot=raw==40 ? null : owned(player,raw);
+            if (raw!=40 && slot==null) return LOCK;
+            if (equip) {
+                if (!StartupPack.canWear(before) || raw!=40 && !slot.m_8010_(player)) return LOCK;
+                replacement=before;
+                after=NONE;
+            } else {
+                if (!before.m_41619_()) return FULL;
+                after=old;
+                if (raw!=40 && (!FieldLoadout.accepts(raw,after) || !slot.m_5857_(after)
+                        || slot.m_5866_(after)<1 || BoardMenu.grid(raw)
+                        && !FieldGrid.stageExact(inventory,new LinkedHashMap<>(),after,raw))) return FULL;
+            }
+        } else {
+            Shelf shelf=new Shelf(root);
+            Map<String,Integer> stock=StartupWarehouse.read(root);
+            Map<String,WarehouseGrid.Pos> positions=new LinkedHashMap<>(StartupWarehouse.placements(root,stock));
+            if (!shelf.ok || positions.size()!=stock.size()+shelf.items.size() || !WarehouseGrid.valid(positions)) return LOCK;
+            if (equip) {
+                ItemStack moving=shelf.items.get(other);
+                if (moving==null || !StartupPack.canWear(moving) || positions.get(other).encode()!=at
+                        || !removeSale(next,other,moving,1)) return LOCK;
+                replacement=moving;
+                positions.remove(other);
+            } else {
+                if (!other.equals("warehouse")) return LOCK;
+                String key=shelf.free(old);
+                if (key.isEmpty()) return FULL;
+                WarehouseGrid.Pos pos=WarehouseGrid.Pos.decode(at);
+                if (pos==null) {
+                    for(int i=1;i<=108;i++) {
+                        positions.put(key,WarehouseGrid.Pos.decode(i));
+                        if(WarehouseGrid.valid(positions)) {pos=positions.get(key);break;}
+                    }
+                }
+                if(pos==null) return FULL;
+                positions.put(key,pos);
+                if(!WarehouseGrid.valid(positions)) return FULL;
+                CompoundTag items=next.m_128469_(KEY).m_6426_();
+                items.m_128365_(Integer.toString(index(key)),write(old));
+                next.m_128365_(KEY,items);
+            }
+            CompoundTag grid=next.m_128469_(StartupWarehouse.GRID).m_6426_();
+            for(String id:StartupWarehouse.placements(root,stock).keySet()) if(!positions.containsKey(id)) grid.m_128473_(id);
+            positions.forEach((id,pos)->grid.m_128405_(id,pos.encode()));
+            next.m_128365_(StartupWarehouse.GRID,grid);
+            if(!new Shelf(next).ok || !positions.equals(StartupWarehouse.placements(next,stock))) return LOCK;
+        }
+        if(!snapshot.equals(snapshot(player,player.getPersistentData().m_128469_(ROOT)))
+                || !root.equals(player.getPersistentData().m_128469_(ROOT))) return STALE;
+        boolean committed=false;
+        try {
+            if(raw>=0) {
+                inventory.m_6836_(raw,after.m_41777_());
+                if(!same(after,inventory.m_8020_(raw))) return STALE;
+            }
+            if(!StartupPack.replaceActual(player,snapshot.pack(),replacement,root,next)) return LOCK;
+            committed=true;
+            return "";
+        } catch(RuntimeException failure) {
+            return LOCK;
+        } finally {
+            if(!committed && raw>=0) inventory.m_6836_(raw,before);
+            inventory.m_6596_();
+            player.f_36095_.m_38946_();
         }
     }
 

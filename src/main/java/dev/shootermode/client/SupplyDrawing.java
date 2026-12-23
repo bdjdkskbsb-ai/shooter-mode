@@ -128,7 +128,7 @@ final class SupplyDrawing {
                 if (!survivalShopScreen.drag.isEmpty()) {
                     BoardPanel.label(guiGraphics, font, "В руке", 312, 200, 48, -19887);
                 } else {
-                    button(guiGraphics, font, 367, 194, 67, (SurvivalShopScreen.nativeId(survivalShopScreen.selected) || SurvivalShopScreen.deviceId(survivalShopScreen.selected)) ? "На склад" : "Взять", true);
+                    button(guiGraphics, font, 367, 194, 67, (SurvivalShopScreen.nativeId(survivalShopScreen.selected) || SurvivalShopScreen.equipmentId(survivalShopScreen.selected)) ? "На склад" : "Взять", true);
                 }
             }
 

@@ -220,6 +220,15 @@ public final class PdaHandRenderer {
         return localPlayer != null && (isPda(localPlayer.m_21205_()) || isPda(localPlayer.m_21206_()));
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void primaryDevicePresentation(RenderHandEvent event) {
+        Minecraft mc=Minecraft.m_91087_();
+        LocalPlayer player=mc.f_91074_;
+        if(player!=null && mc.m_91288_()==player && FieldUiState.deviceHandsEnabled(mc)
+            && FieldUiState.devicePresentation(player) && !MantleRender.ownsHands(player)
+            && event.getHand()==InteractionHand.MAIN_HAND) event.setCanceled(true);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void render(RenderHandEvent renderHandEvent) {
         Minecraft minecraft = Minecraft.m_91087_();
@@ -252,7 +261,8 @@ public final class PdaHandRenderer {
                 }
             } else if (minecraft.m_91290_().m_114382_(localPlayer) instanceof PlayerRenderer playerRenderer) {
                 renderHandEvent.setCanceled(true);
-                boolean bl1 = localPlayer.m_21120_(bl ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND).m_41619_();
+                boolean bl1 = localPlayer.m_21120_(bl ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND).m_41619_()
+                    || !bl && FieldUiState.deviceHandsEnabled(minecraft) && FieldUiState.devicePresentation(localPlayer);
                 HumanoidArm humanoidArm = bl ? localPlayer.m_5737_() : localPlayer.m_5737_().m_20828_();
                 PoseStack poseStack = renderHandEvent.getPoseStack();
                 MultiBufferSource multiBufferSource = renderHandEvent.getMultiBufferSource();

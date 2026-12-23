@@ -123,14 +123,19 @@ public final class SurvivalLaunch {
             ? null : "Откройте разрешённое меню подготовки перед вылазкой.";
     }
 
-    /** Device transfers are ordinary inventory preparation, including legitimate first join. */
+    /** Equipment transfer during preparation is separate from monetary authority.
+     * An admin may prepare a class in Creative before enabling Survival. */
     static String devicePrepProblem(ServerPlayer player) {
         if (player == null || !player.m_6084_() || player.m_213877_()
-            || player.f_8941_.m_9290_() != GameType.SURVIVAL
             || !SurvivalScope.overworld(player.m_9236_().m_46472_())
             || GameManager.active() || MapRestore.restoring()) return "Устройства доступны в меню подготовки живого игрока.";
-        if (SurvivalEvents.activeIn(player.m_284548_())) return pending(player) ? null : "Подготовка уже завершена.";
-        return player.m_20310_(2) && SurvivalEvents.menuStartProblem(player) == null ? null : "Откройте меню подготовки.";
+        GameType mode = player.f_8941_.m_9290_();
+        if (SurvivalEvents.activeIn(player.m_284548_())) {
+            return mode == GameType.SURVIVAL && pending(player) ? null : "Подготовка уже завершена.";
+        }
+        return (mode == GameType.SURVIVAL || mode == GameType.CREATIVE)
+            && player.m_20310_(2) && SurvivalEvents.menuStartProblem(player) == null
+            ? null : "Откройте меню подготовки.";
     }
 
     static long economySession(ServerPlayer player) {
@@ -144,7 +149,7 @@ public final class SurvivalLaunch {
     private static void arrange(ServerPlayer serverPlayer, JsonObject jsonObject) {
         if (jsonObject.has("sale") || jsonObject.has("cash")) {
             warehouse(serverPlayer, SupplyAccount.economy(serverPlayer, jsonObject, persisted(serverPlayer)));
-        } else if (jsonObject.has("deviceMove")) {
+        } else if (jsonObject.has("deviceMove") || jsonObject.has("packMove")) {
             warehouse(serverPlayer, SupplyAccount.deviceMove(serverPlayer, jsonObject, persisted(serverPlayer)));
         } else if (jsonObject.has("exchange")) {
             warehouse(serverPlayer, SupplyAccount.exchange(serverPlayer, jsonObject, persisted(serverPlayer)));

@@ -1,5 +1,6 @@
 package dev.shootermode.survival.device;
 
+import dev.shootermode.survival.CurrencyItems;
 import dev.shootermode.survival.pack.FieldPacks;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -30,6 +31,7 @@ public final class DeviceCreativeTab {
             buildCreativeModeTabContentsEvent.accept(SurvivalDevices.RADIO);
             buildCreativeModeTabContentsEvent.accept(FieldPacks.FIELD);
             buildCreativeModeTabContentsEvent.accept(FieldPacks.EXPEDITION);
+            buildCreativeModeTabContentsEvent.accept(CurrencyItems.BANKNOTE);
         }
     }
 

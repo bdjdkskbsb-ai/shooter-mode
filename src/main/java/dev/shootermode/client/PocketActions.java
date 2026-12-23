@@ -63,6 +63,9 @@ public final class PocketActions {
         var inventory = mc.f_91074_.m_150109_();
         var stack = inventory.m_8020_(raw);
         if (stack.m_41619_() || !FieldLoadout.accepts(raw, stack)) return false;
+        // Even a reselect of the same original slot must leave device presentation.
+        // Send idempotent stow also during fast pending device selection.
+        if (!ClientState.inMatch()) dev.shootermode.net.Net.toServer("fieldDevices","stow");
         inventory.f_35977_ = raw;
         return true;
     }

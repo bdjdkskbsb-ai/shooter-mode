@@ -141,11 +141,17 @@ final class FieldFlow {
         if (!panel && !field) return;
         ResourceLocation id = event.getOverlay().id();
         boolean nativeWeapon = panel && "superbwarfare".equals(id.m_135827_()) && WEAPON.contains(id.m_135815_());
+        // The primary remains physically in its slot, but its item-specific HUD must
+        // not claim to be active while the exact device is presented. Armor/status stay.
+        boolean deviceMainOverlay=field && FieldUiState.devicePresentation(mc.f_91074_)
+            && "superbwarfare".equals(id.m_135827_()) &&
+            ("superbwarfare_ammo_bar".equals(id.m_135815_()) || "superbwarfare_ammo_count".equals(id.m_135815_())
+                || "superbwarfare_cross_hair".equals(id.m_135815_()));
         boolean hideChat = CHAT_PANEL.id().equals(id) && !(s instanceof ChatScreen);
         var g=event.getGuiGraphics();
         boolean status=field && FieldVitals.replaces(mc,g.m_280182_(),g.m_280206_()) &&
             (AIR_LEVEL.id().equals(id) || POTION_ICONS.id().equals(id));
-        if (status || hideChat || nativeWeapon || SCOREBOARD.id().equals(id) ||
+        if (status || hideChat || nativeWeapon || deviceMainOverlay || SCOREBOARD.id().equals(id) ||
             (CROSSHAIR.id().equals(id) && (!mc.f_91066_.f_92063_ || panel)) ||
             (panel && PANEL.contains(id))) event.setCanceled(true);
     }

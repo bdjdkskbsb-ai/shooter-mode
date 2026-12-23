@@ -14,7 +14,8 @@
     "FieldKeyLabels",
     "PocketRadialInput",
     "PlayerLeanModel",
-    "PlayerMantleModel"
+    "PlayerMantleModel",
+    "DeviceHeldLayer"
   ],
   "injectors": {
     "defaultRequire": 1
