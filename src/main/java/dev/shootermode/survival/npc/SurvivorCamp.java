@@ -71,7 +71,7 @@ final class SurvivorCamp extends Goal {
 
     @Override
     public boolean m_8036_() {
-        if (this.npc.routeIdle() && this.npc.m_9236_() instanceof ServerLevel serverLevel) {
+        if (this.npc.routeIdle() && this.npc.agenda().mayCamp() && this.npc.m_9236_() instanceof ServerLevel serverLevel) {
             long l = serverLevel.m_46467_();
             if (this.nextSearch < 0L) {
                 this.nextSearch = l + 180L + this.npc.m_217043_().m_188503_(221);
@@ -128,6 +128,7 @@ final class SurvivorCamp extends Goal {
         this.restUntil = 0L;
         this.leaving = false;
         this.arriveBy = l + 220L;
+        this.npc.agenda().plan(SurvivorAgenda.Purpose.RETURN, SurvivorAgenda.Activity.HOME, this.target, null, 11);
         this.nextSafetyCheck = l;
         if (this.path == null) {
             this.arrive(l);
@@ -226,6 +227,8 @@ final class SurvivorCamp extends Goal {
     private void arrive(long l) {
         this.npc.m_21573_().m_26573_();
         RESTING.put(this.npc, this.target);
+        this.npc.agenda().camp = this.target.m_7949_();
+        this.npc.agenda().plan(SurvivorAgenda.Purpose.RECOVER, SurvivorAgenda.Activity.CAMP, this.target, null, 18);
         this.restUntil = l + 360L;
     }
 
@@ -233,6 +236,8 @@ final class SurvivorCamp extends Goal {
     public void m_8041_() {
         long l = this.npc.m_9236_().m_46467_();
         RESTING.remove(this.npc);
+        // Keep a suspended camp on the agenda when the player leaves or starts a dialogue.
+        if (this.npc.agenda().activity == SurvivorAgenda.Activity.CAMP && l >= this.restUntil) this.npc.agenda().pause(1);
         this.npc.m_21573_().m_26573_();
         this.npc.getPersistentData().m_128356_("shootermode_camp_retry_after", l + (this.restUntil > 0L ? 1200 : 240) + this.npc.m_217043_().m_188503_(401));
         this.target = null;
@@ -270,7 +275,7 @@ final class SurvivorCamp extends Goal {
             && serverLevel.m_143340_(blockPos);
     }
 
-    private static boolean loadedPath(ServerLevel serverLevel, Path path) {
+    static boolean loadedPath(ServerLevel serverLevel, Path path) {
         if (path != null && path.m_77403_()) {
             for (int i = 0; i < path.m_77398_(); i++) {
                 if (!available(serverLevel, path.m_77375_(i).m_77288_())) {
@@ -315,7 +320,7 @@ final class SurvivorCamp extends Goal {
         }
     }
 
-    private static boolean canStand(ServerLevel serverLevel, BlockPos blockPos) {
+    static boolean canStand(ServerLevel serverLevel, BlockPos blockPos) {
         if (available(serverLevel, blockPos) && blockPos.m_123342_() > serverLevel.m_141937_() && blockPos.m_123342_() + 2 < serverLevel.m_151558_()) {
             BlockPos blockPos1 = blockPos.m_7495_();
             BlockState blockState = serverLevel.m_8055_(blockPos1);

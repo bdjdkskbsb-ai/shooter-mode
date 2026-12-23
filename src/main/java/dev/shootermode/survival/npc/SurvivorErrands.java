@@ -284,6 +284,7 @@ public final class SurvivorErrands {
             if (string.equals("talk")) {
                 if (compoundTag.m_128403_("speaker") && uUID.equals(compoundTag.m_128342_("speaker")) && compoundTag.m_128454_("talkUntil") > l) {
                     compoundTag.m_128473_("speaker");
+                    consumer.accept(survivorNpc.agenda().report());
                     if (survivorNpc.currentPartySize() > 1) {
                         consumer.accept(switch (survivorNpc.faction()) {
                             case MILITARY -> "Обходим окрестности, затем возвращаемся.";
@@ -343,11 +344,14 @@ public final class SurvivorErrands {
 
                         if (itemStack1.m_150930_(request.item())) {
                             int j = Math.min(k, itemStack1.m_41613_());
-                            itemStack1.m_41774_(j);
+                            ItemStack delivered = itemStack1.m_41620_(j);
+                            survivorNpc.agenda().pack.accept(delivered, j);
                             k -= j;
                         }
                     }
 
+                    survivorNpc.agenda().deliveries++;
+                    survivorNpc.agenda().reward(2);
                     serverPlayer.m_150109_().m_6596_();
                     cancel(compoundTag);
                     compoundTag.m_128356_("cooldown", l + 24000L);
