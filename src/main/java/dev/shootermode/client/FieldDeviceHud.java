@@ -78,8 +78,23 @@ final class FieldDeviceHud {
         }
     }
 
-    /** Preserve the original Alt+1/2 device gesture without stealing a user's Alt binding.
-     * The old alias is available only while its device keeps the new [ / ] default. */
+    /** Preserve Alt+1/2 alongside independent remaps, without stealing a user's Alt binding. */
+    static boolean aliasAvailable(Minecraft mc,int kind) {
+        int code=GLFW.GLFW_KEY_1+kind-1;
+        KeyMapping device=kind==1?FieldActions.PDA:FieldActions.RADIO;
+        for(KeyMapping mapping:mc.f_91066_.f_92059_) {
+            if(mapping==device) continue;
+            if(mapping.getKeyModifier()==KeyModifier.ALT && mapping.getKey().m_84868_()==InputConstants.Type.KEYSYM
+                && mapping.getKey().m_84873_()==code) return false;
+        }
+        // When remapped to this exact Alias, the registered key path owns input.
+        return true;
+    }
+    static boolean registeredAlias(int kind) {
+        KeyMapping device=kind==1?FieldActions.PDA:FieldActions.RADIO;
+        return device.getKeyModifier()==KeyModifier.ALT && device.getKey().m_84868_()==InputConstants.Type.KEYSYM
+            && device.getKey().m_84873_()==GLFW.GLFW_KEY_1+kind-1;
+    }
     private static void legacyKey(Key event) {
         Minecraft mc = Minecraft.m_91087_();
         track(mc);
@@ -90,14 +105,7 @@ final class FieldDeviceHud {
                 || !active(mc) || !SurvivalControls.ready(mc) || mc.f_91074_.m_6117_()
                 || !mc.f_91074_.f_36095_.m_142621_().m_41619_()) return;
         int kind = code - GLFW.GLFW_KEY_1 + 1;
-        KeyMapping device = kind == 1 ? FieldActions.PDA : FieldActions.RADIO;
-        int defaultCode = kind == 1 ? GLFW.GLFW_KEY_LEFT_BRACKET : GLFW.GLFW_KEY_RIGHT_BRACKET;
-        if (device.getKeyModifier() != KeyModifier.NONE || device.getKey().m_84873_() != defaultCode
-                || device.getKey().m_84868_() != InputConstants.Type.KEYSYM) return;
-        for (KeyMapping mapping : mc.f_91066_.f_92059_) {
-            if (mapping.getKeyModifier() == KeyModifier.ALT && mapping.getKey().m_84868_() == InputConstants.Type.KEYSYM
-                    && mapping.getKey().m_84873_() == code) return;
-        }
+        if (!aliasAvailable(mc,kind)) return;
         // Forge's event arrives in the keyboard callback; drain again at START for mappings queued afterward.
         pendingLegacySlots |= 1 << (kind - 1);
         drainLegacySlot(mc, code);
@@ -113,6 +121,11 @@ final class FieldDeviceHud {
     }
 
     private static void drainLegacySlot(Minecraft mc, int code) {
+        int kind=code-GLFW.GLFW_KEY_1+1;
+        if(registeredAlias(kind)){
+            KeyMapping device=kind==1?FieldActions.PDA:FieldActions.RADIO;
+            while(device.m_90859_()) { }
+        }
         for (KeyMapping mapping : mc.f_91066_.f_92059_) {
             if (mapping.getKeyModifier() != KeyModifier.NONE || mapping.getKey().m_84868_() != InputConstants.Type.KEYSYM
                     || mapping.getKey().m_84873_() != code) continue;
@@ -130,7 +143,7 @@ final class FieldDeviceHud {
     }
 
     static void routeUse(Minecraft minecraft, InteractionKeyMappingTriggered interactionKeyMappingTriggered, boolean bl) {
-        if (bl && active(minecraft) && interactionKeyMappingTriggered.isUseItem()) {
+        if (active(minecraft) && interactionKeyMappingTriggered.isUseItem()) {
             ItemStack itemStack = minecraft.f_91074_.m_21206_();
             if (FieldDeviceSlots.kind(itemStack) != 0) {
                 interactionKeyMappingTriggered.setSwingHand(false);
@@ -170,7 +183,9 @@ final class FieldDeviceHud {
                 int ink=equipped?FieldInk.GOLD:FieldInk.OLIVE;
                 FieldInk.rect(guiGraphics,x,l,61,17,0xc9161e18);
                 FieldInk.icon(guiGraphics,m==1?FieldAtlas.PDA:FieldAtlas.RADIO,x+3,l+2,13,ink);
-                FieldInk.type(guiGraphics,FieldActions.label(m - 1),x+20,l+5,38,6.5f,ink,true);
+                FieldInk.type(guiGraphics,FieldActions.devicePrimary(m - 1),x+20,l+2,38,5.7f,ink,true);
+                String secondary=FieldActions.deviceSecondary(m-1);
+                if(!secondary.isEmpty()) FieldInk.type(guiGraphics,secondary,x+20,l+9,38,5.1f,ink,false);
                 x+=65;
             }
         }

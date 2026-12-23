@@ -48,7 +48,10 @@ public final class SurvivorSupplies {
             || !(event.getEntity() instanceof Animal || event.getEntity() instanceof Monster || event.getEntity() instanceof SurvivorNpc)
             || event.getSource().m_7639_() instanceof Player || !SurvivalEvents.activeIn(level)) return;
         for (ItemEntity drop : event.getDrops()) {
-            if (SurvivorSatchel.kind(drop.m_32055_()) != Kind.NONE) {
+            // Physical NPC death items are reserved for the imminent public bag,
+            // not re-acquired by nearby NPCs before the end-of-tick transfer.
+            if (!drop.getPersistentData().m_128403_(NpcDeathLoot.SOURCE)
+                    && SurvivorSatchel.kind(drop.m_32055_()) != Kind.NONE) {
                 drop.getPersistentData().m_128405_(OFFER, drop.m_32055_().m_41613_());
             }
         }

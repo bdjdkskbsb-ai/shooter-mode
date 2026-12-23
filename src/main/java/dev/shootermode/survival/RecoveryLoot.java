@@ -1,6 +1,8 @@
 package dev.shootermode.survival;
 
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.npc.NpcDeathLoot;
+import dev.shootermode.survival.npc.SurvivorNpc;
 import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.survival.pack.FieldPacks;
 import java.util.HashSet;
@@ -48,6 +50,7 @@ public final class RecoveryLoot {
     public static final String NAME = "Рюкзак · ПКМ";
     static final String OWNER = "ShooterLostOwnerV1";
     static final String ITEMS = "ShooterLostItemsV1";
+    public static final String NPC = "ShooterNpcLootV1";
     private static final Map<ServerLevel, Map<UUID, RecoveryLoot.Candidate>> pending = new WeakHashMap<>();
     private static final Set<UUID> busy = new HashSet<>();
     private static final Set<UUID> claimants = new HashSet<>();
@@ -65,35 +68,28 @@ public final class RecoveryLoot {
         iEventBus.addListener(EventPriority.LOWEST, RecoveryLoot::joined);
     }
 
-    static void capture(LivingDropsEvent livingDropsEvent) {
-        if (!livingDropsEvent.isCanceled()
-            && livingDropsEvent.getEntity() instanceof ServerPlayer serverPlayer
-            && Reentry.inScope(serverPlayer)
-            && !Reentry.guarded(serverPlayer)
-            && !serverPlayer.m_284548_().m_46469_().m_46207_(GameRules.f_46133_)) {
-            // The worn pack lives outside vanilla inventory. Feed its one exact
-            // stack into the same ordinary drop/recovery-bag path before capture.
-            FieldPacks.collectDeathDrop(serverPlayer, livingDropsEvent.getDrops());
-            LinkedHashMap linkedHashMap = new LinkedHashMap();
-
-            for (ItemEntity itemEntity : livingDropsEvent.getDrops()) {
-                if (itemEntity != null && itemEntity.getClass() == ItemEntity.class) {
-                    linkedHashMap.putIfAbsent(itemEntity.m_20148_(), itemEntity);
-                }
+    static void capture(LivingDropsEvent event) {
+        if (event.isCanceled() || !(event.getEntity().m_9236_() instanceof ServerLevel level)) return;
+        Entity source = event.getEntity();
+        boolean npc = source instanceof SurvivorNpc && SurvivalEvents.activeIn(level)
+            && level.m_46469_().m_46207_(GameRules.f_46135_);
+        if (!npc) {
+            if (!(source instanceof ServerPlayer player) || !Reentry.inScope(player)
+                    || Reentry.guarded(player) || level.m_46469_().m_46207_(GameRules.f_46133_)) return;
+            // Worn pack belongs to the existing normal player death pipeline.
+            FieldPacks.collectDeathDrop(player, event.getDrops());
+        }
+        LinkedHashMap<UUID, ItemEntity> drops = new LinkedHashMap<>();
+        for (ItemEntity item : event.getDrops()) {
+            if (item != null && item.getClass() == ItemEntity.class
+                    && (!npc || NpcDeathLoot.matches(item, source.m_20148_()))) {
+                drops.putIfAbsent(item.m_20148_(), item);
             }
-
-            if (!linkedHashMap.isEmpty()) {
-                RecoveryLoot.Candidate candidate = new RecoveryLoot.Candidate(
-                    livingDropsEvent,
-                    serverPlayer.m_20148_(),
-                    serverPlayer.m_20185_(),
-                    serverPlayer.m_20186_(),
-                    serverPlayer.m_20189_(),
-                    serverPlayer.m_20183_(),
-                    List.copyOf(linkedHashMap.values())
-                );
-                pending.computeIfAbsent(serverPlayer.m_284548_(), serverLevel -> new LinkedHashMap<>()).putIfAbsent(candidate.owner, candidate);
-            }
+        }
+        if (!drops.isEmpty()) {
+            Candidate candidate = new Candidate(event, source.m_20148_(), source.m_20185_(), source.m_20186_(),
+                source.m_20189_(), source.m_20183_(), List.copyOf(drops.values()), npc);
+            pending.computeIfAbsent(level, key -> new LinkedHashMap<>()).putIfAbsent(candidate.owner, candidate);
         }
     }
 
@@ -150,11 +146,13 @@ public final class RecoveryLoot {
                 interaction.m_6593_(Component.m_237113_("Рюкзак · ПКМ"));
                 CompoundTag compoundTag1 = interaction.getPersistentData();
                 compoundTag1.m_128362_("ShooterLostOwnerV1", candidate.owner);
+                if (candidate.npc) compoundTag1.m_128379_(NPC,true);
                 ListTag listTag = new ListTag();
                 compoundTag1.m_128365_("ShooterLostItemsV1", listTag);
                 if (serverLevel.m_7967_(interaction) && serverLevel.m_8791_(interaction.m_20148_()) == interaction && !interaction.m_213877_()) {
                     for (ItemEntity itemEntity : candidate.drops) {
-                        if (present(serverLevel, itemEntity) && !interaction.m_213877_()) {
+                        if (present(serverLevel, itemEntity) && !interaction.m_213877_()
+                                && (!candidate.npc || NpcDeathLoot.matches(itemEntity,candidate.owner))) {
                             CompoundTag compoundTag = encode(itemEntity.m_32055_());
                             if (compoundTag != null && present(serverLevel, itemEntity)) {
                                 itemEntity.m_146870_();
@@ -167,7 +165,7 @@ public final class RecoveryLoot {
 
                     if (listTag.isEmpty()) {
                         interaction.m_146870_();
-                    } else {
+                    } else if (!candidate.npc) {
                         RecoveryMarks.of(serverLevel).note(interaction.m_20148_(), candidate.owner, candidate.pos);
                     }
                 }
@@ -184,7 +182,8 @@ public final class RecoveryLoot {
     private static void joined(EntityJoinLevelEvent entityJoinLevelEvent) {
         if (!entityJoinLevelEvent.isCanceled() && entityJoinLevelEvent.getLevel() instanceof ServerLevel serverLevel && bag(entityJoinLevelEvent.getEntity())) {
             Entity entity = entityJoinLevelEvent.getEntity();
-            if (entity.getPersistentData().m_128423_("ShooterLostItemsV1") instanceof ListTag listTag && !listTag.isEmpty()) {
+            if (!entity.getPersistentData().m_128471_(NPC)
+                    && entity.getPersistentData().m_128423_("ShooterLostItemsV1") instanceof ListTag listTag && !listTag.isEmpty()) {
                 RecoveryMarks.of(serverLevel).note(entity.m_20148_(), entity.getPersistentData().m_128342_("ShooterLostOwnerV1"), entity.m_20183_());
             }
         }
@@ -413,6 +412,6 @@ public final class RecoveryLoot {
         return i;
     }
 
-    private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops) {
+    private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops, boolean npc) {
     }
 }

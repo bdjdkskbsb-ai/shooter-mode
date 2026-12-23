@@ -35,6 +35,18 @@ final class FieldActions {
         return PhysicalKeys.label(ACTIONS[index]);
     }
 
+    static String devicePrimary(int index) {
+        return FieldDeviceHud.aliasAvailable(Minecraft.m_91087_(),index+1) ? "Alt+"+(index+1) : label(index);
+    }
+    static String deviceSecondary(int index) {
+        if(!FieldDeviceHud.aliasAvailable(Minecraft.m_91087_(),index+1)||FieldDeviceHud.registeredAlias(index+1)) return "";
+        return ACTIONS[index].m_90862_() ? "" : label(index);
+    }
+    static String deviceHint(int index) {
+        String secondary=deviceSecondary(index);
+        return devicePrimary(index)+(secondary.isEmpty()?"":" / "+secondary);
+    }
+
     static boolean vanillaHotbar(Minecraft mc, KeyMapping other) {
         for (KeyMapping vanilla : mc.f_91066_.f_92056_) if (vanilla == other) return true;
         return false;

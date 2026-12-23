@@ -1097,8 +1097,16 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
 
     @Override
     protected void m_7472_(DamageSource source, int looting, boolean recentlyHit) {
-        super.m_7472_(source, looting, recentlyHit);
-        if (agenda != null) agenda.pack.drop(this);
+        if (this.m_9236_() instanceof ServerLevel level && SurvivalEvents.activeIn(level)) {
+            // Mob's default custom death drop randomly selects/damages equipped
+            // items. In field survival move the actual slots once, without
+            // duplicating the live hand from any cached kit data.
+            NpcDeathLoot.equipment(this);
+            if (agenda != null) agenda.pack.drop(this, true);
+        } else {
+            super.m_7472_(source, looting, recentlyHit);
+            if (agenda != null) agenda.pack.drop(this, false);
+        }
     }
 
     SurvivorAgenda agenda() {

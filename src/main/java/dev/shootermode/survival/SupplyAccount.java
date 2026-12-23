@@ -104,10 +104,13 @@ final class SupplyAccount {
             || !snapshot.equals(PersonalStock.snapshot(player, persisted))
             || id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString() || !quote.id.equals(id.getAsString()))
             return "Данные изменились. Обновите подготовку.";
-        if (!Set.of("a", "stage", "quote", "waves", "breach", "deviceMove").containsAll(request.keySet())) return "Выберите одну операцию.";
-        JsonElement operation = request.get("deviceMove");
-        if (operation == null || !operation.isJsonObject()) return "Недопустимый перенос устройства.";
-        return PersonalStock.deviceMove(player, operation.getAsJsonObject(), persisted, snapshot);
+        boolean pack = request.has("packMove");
+        String operationKey = pack ? "packMove" : "deviceMove";
+        if (!Set.of("a", "stage", "quote", "waves", "breach", operationKey).containsAll(request.keySet())) return "Выберите одну операцию.";
+        JsonElement operation = request.get(operationKey);
+        if (operation == null || !operation.isJsonObject()) return "Недопустимый перенос снаряжения.";
+        return pack ? PersonalStock.packMove(player, operation.getAsJsonObject(), persisted, snapshot)
+            : PersonalStock.deviceMove(player, operation.getAsJsonObject(), persisted, snapshot);
     }
 
     static String exchange(ServerPlayer serverPlayer, JsonObject jsonObject, CompoundTag compoundTag) {

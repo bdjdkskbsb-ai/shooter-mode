@@ -85,6 +85,15 @@ public final class FieldUiState {
         return minecraft.f_91080_ == null && minecraft.m_91302_() && activeGame(minecraft) && enabled(minecraft);
     }
 
+    /** Read-only presentation scope for the exact offhand device, including remote players. */
+    public static boolean devicePresentation(net.minecraft.world.entity.LivingEntity entity) {
+        Minecraft mc=Minecraft.m_91087_();
+        return entity instanceof net.minecraft.client.player.AbstractClientPlayer player
+            && player.m_6084_() && !player.m_5833_() && !player.m_7500_() && !player.m_6117_()
+            && activeGame(mc) && enabled(mc)
+            && dev.shootermode.survival.device.FieldDeviceSlots.kind(player.m_21206_()) != 0;
+    }
+
     static void toggle(Minecraft minecraft) {
         useField = !useField;
 

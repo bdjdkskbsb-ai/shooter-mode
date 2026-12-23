@@ -109,6 +109,16 @@ public final class FieldDeviceSlots {
         }
     }
 
+    /** Select a normal inventory slot without moving that slot's contents. */
+    static boolean stow(Inventory inventory, CompoundTag data) {
+        ItemStack held=inventory.m_8020_(OFFHAND);
+        int device=kind(held);
+        if(device==0 || !load(data,device).m_41619_()) return false;
+        put(data,device,held);
+        inventory.m_6836_(OFFHAND,ItemStack.f_41583_);
+        return true;
+    }
+
     static boolean returnToBelt(Inventory inventory, CompoundTag compoundTag, int i) {
         ItemStack itemStack = load(compoundTag, i);
         if (kind(itemStack) != i) {
@@ -140,6 +150,7 @@ public final class FieldDeviceSlots {
                 case "2" -> 2;
                 case "return1" -> 3;
                 case "return2" -> 4;
+                case "stow" -> 5;
                 case "sync" -> 0;
                 default -> -1;
             };
@@ -149,14 +160,14 @@ public final class FieldDeviceSlots {
                 CompoundTag compoundTag = serverPlayer.getPersistentData();
                 long m = serverPlayer.m_284548_().m_46467_();
                 long l = compoundTag.m_128454_("ShooterFieldDeviceNext");
-                if (b > 0 && m < l && l - m <= 3L) {
+                if (b > 0 && b != 5 && m < l && l - m <= 3L) {
                     return true;
                 } else {
-                    if (b > 0) compoundTag.m_128356_("ShooterFieldDeviceNext", m + 3L);
+                    if (b > 0 && b != 5) compoundTag.m_128356_("ShooterFieldDeviceNext", m + 3L);
                     if (b > 0
                         && !serverPlayer.m_6117_()
                         && serverPlayer.f_36095_.m_142621_().m_41619_()
-                        && (b <= 2 ? select(serverPlayer.m_150109_(), compoundTag, b) : returnToBelt(serverPlayer.m_150109_(), compoundTag, b - 2))) {
+                        && (b <= 2 ? select(serverPlayer.m_150109_(), compoundTag, b) : b == 5 ? stow(serverPlayer.m_150109_(),compoundTag) : returnToBelt(serverPlayer.m_150109_(), compoundTag, b - 2))) {
                         serverPlayer.f_36095_.m_38946_();
                     }
 

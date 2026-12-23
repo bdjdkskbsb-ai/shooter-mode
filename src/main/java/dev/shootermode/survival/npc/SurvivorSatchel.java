@@ -1,6 +1,7 @@
 package dev.shootermode.survival.npc;
 
 import dev.shootermode.data.Settings;
+import dev.shootermode.survival.CurrencyItems;
 import java.util.Arrays;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
@@ -38,7 +39,9 @@ final class SurvivorSatchel {
         if (stack.m_41619_()) return Kind.NONE;
         Item item = stack.m_41720_();
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
-        if (id == null || !"minecraft".equals(id.m_135827_()) || Settings.bannedItems.contains(id.toString())) return Kind.NONE;
+        if (id == null || Settings.bannedItems.contains(id.toString())) return Kind.NONE;
+        if (CurrencyItems.exact(stack)) return Kind.TREASURE;
+        if (!"minecraft".equals(id.m_135827_())) return Kind.NONE;
         if (item == Items.f_42436_) return Kind.MEDICINE; // golden apple
         if (item == Items.f_42589_ && stack.m_41783_() != null && !stack.m_41783_().m_128441_("CustomPotionEffects")
             && (PotionUtils.m_43579_(stack) == Potions.f_43623_ || PotionUtils.m_43579_(stack) == Potions.f_43581_)) {
@@ -156,9 +159,12 @@ final class SurvivorSatchel {
         return false;
     }
 
-    void drop(SurvivorNpc npc) {
+    void drop(SurvivorNpc npc, boolean publicBag) {
         for (int i = 0; i < slots.length; i++) {
-            if (!slots[i].m_41619_()) {
+            if (slots[i].m_41619_()) continue;
+            if (publicBag) {
+                if (NpcDeathLoot.emit(npc, slots[i])) slots[i] = ItemStack.f_41583_;
+            } else {
                 npc.m_19983_(slots[i]);
                 slots[i] = ItemStack.f_41583_;
             }

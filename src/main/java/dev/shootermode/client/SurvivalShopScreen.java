@@ -12,6 +12,7 @@ import dev.shootermode.survival.WarehouseGrid;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.FieldLoadout;
+import dev.shootermode.survival.pack.FieldPacks;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -76,6 +77,7 @@ final class SurvivalShopScreen extends SelectScreen {
     boolean turned;
     boolean medical;
     boolean protectedPrep;
+    boolean equipmentPrep;
     int missing = -1;
     int units = 1;
     int mouseX;
@@ -398,6 +400,7 @@ final class SurvivalShopScreen extends SelectScreen {
         this.medical = jsonObject.has("medical") && jsonObject.get("medical").getAsBoolean();
         this.missing = number(jsonObject, "ammoWarning", -1, 0, 36);
         this.protectedPrep = jsonObject.has("protectedPrep") && jsonObject.get("protectedPrep").getAsBoolean();
+        this.equipmentPrep = jsonObject.has("devicePrepEnabled") && jsonObject.get("devicePrepEnabled").getAsBoolean();
         if (!this.positions.containsKey(this.selected)) {
             this.selected = this.positions.keySet().stream().findFirst().orElse("");
         }
@@ -512,7 +515,7 @@ final class SurvivalShopScreen extends SelectScreen {
             }
         } else {
             this.read(jsonObject);
-            this.status = ("exchange".equals(string) || "deviceMove".equals(string)) ? "Перенос выполнен" : "";
+            this.status = ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string)) ? "Перенос выполнен" : "";
             if ("sale".equals(string) || "cash".equals(string)) {
                 this.status = "sale".equals(string) ? "Продажа выполнена" : "Счёт обновлён";
                 this.plan.clear();
@@ -922,13 +925,14 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void shift(String string) {
-        if (deviceId(string)) {
+        if (equipmentId(string)) {
             this.moveDevice(string,"warehouse",0,false);
             return;
         }
         if ("$40".equals(string)) {
             int k=FieldDeviceSlots.kind(this.actual(string));
             if (k>0) this.moveDevice(string,"d"+k,0,false);
+            else if (packStack(this.actual(string))) this.moveDevice(string,"worn",0,false);
             return;
         }
         if (!nativeId(string) && !this.stored.containsKey(string)) {
@@ -992,8 +996,19 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     static boolean deviceId(String id) { return "d1".equals(id) || "d2".equals(id); }
+    static boolean equipmentId(String id) { return deviceId(id) || "worn".equals(id); }
+    private static boolean packStack(ItemStack item) {
+        return !item.m_41619_() && item.m_41613_()==1
+            && (item.m_150930_(FieldPacks.FIELD.get()) || item.m_150930_(FieldPacks.EXPEDITION.get()));
+    }
     private static String deviceTarget(BoardPanel.Box box) {
         return box == null ? "" : box.target()==1101 ? "d1" : box.target()==1102 ? "d2" : "";
+    }
+    private String equipmentTarget(BoardPanel.Box box) {
+        // Leave the catalog pack on the existing planned-purchase route.
+        if (box!=null && box.target()==1100 && (nativeId(this.drag) || this.stored.containsKey(this.drag) || equipmentId(this.drag)))
+            return "worn";
+        return deviceTarget(box);
     }
     private static boolean shelfPoint(int x,int y) { return x>=235 && x<415 && y>=49 && y<169; }
 
@@ -1005,29 +1020,35 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     boolean deviceDragRoute(BoardPanel.Box box) {
-        return deviceId(this.drag) || !deviceTarget(box).isEmpty() || "$40".equals(this.drag);
+        return equipmentId(this.drag) || !equipmentTarget(box).isEmpty() || "$40".equals(this.drag);
     }
 
     private boolean deviceReady() {
-        return this.askedAt==0L && !this.locked && !this.quote.isEmpty() &&
+        return this.equipmentPrep && this.askedAt==0L && !this.locked && !this.quote.isEmpty() &&
             this.plan.isEmpty() && this.proposed==null && !this.fromPlan;
     }
 
     boolean deviceCanTo(BoardPanel panel,BoardPanel.Box box,int x,int y) {
         if (!this.deviceReady()) return false;
-        int kind=FieldDeviceSlots.kind(this.movingDevice(this.drag));
-        if (kind==0) return false;
-        String target=deviceTarget(box);
+        ItemStack moving=this.movingDevice(this.drag);
+        int kind=FieldDeviceSlots.kind(moving);
+        String target=equipmentTarget(box);
+        boolean pack="worn".equals(this.drag) || "worn".equals(target);
+        if (pack ? !packStack(moving) : kind==0) return false;
+        if ("worn".equals(target)) {
+            return !equipmentId(this.drag) && box.editable() && box.stack().m_41619_()
+                && (nativeId(this.drag) || this.stored.containsKey(this.drag));
+        }
         if (!target.isEmpty()) {
-            return !deviceId(this.drag) && box.editable() && box.stack().m_41619_() &&
+            return !equipmentId(this.drag) && box.editable() && box.stack().m_41619_() &&
                 target.equals("d"+kind) && (this.state.active!=kind || "$40".equals(this.drag));
         }
-        if (!deviceId(this.drag)) return false;
+        if (!equipmentId(this.drag)) return false;
         if (shelfPoint(x,y)) return SupplyDrawing.at(this.positions,x,y).isEmpty();
         if (box==null || !box.editable() || !box.stack().m_41619_()) return false;
         int raw=box.raw();
-        return raw==40 || raw>=0 && raw<36 && FieldLoadout.accepts(raw,this.movingDevice(this.drag)) &&
-            (!BoardMenu.grid(raw) || FieldGrid.fits(panel.view,this.movingDevice(this.drag),raw,this.turned,-1));
+        return raw==40 || raw>=0 && raw<36 && FieldLoadout.accepts(raw,moving) &&
+            (!BoardMenu.grid(raw) || FieldGrid.fits(panel.view,moving,raw,this.turned,-1));
     }
 
     private void moveDevice(String from,String to,int at,boolean turn) {
@@ -1042,8 +1063,9 @@ final class SurvivalShopScreen extends SelectScreen {
         op.addProperty("turn",turn ? 1 : 0);
         JsonObject req=this.request("warehouse");
         req.addProperty("quote",this.quote);
-        req.add("deviceMove",op);
-        this.send("deviceMove",req);
+        String operationKey = "worn".equals(from) || "worn".equals(to) ? "packMove" : "deviceMove";
+        req.add(operationKey,op);
+        this.send(operationKey,req);
     }
 
     private static int raw(String string) {
@@ -1051,8 +1073,8 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     ItemStack actual(String string) {
-        if (deviceId(string)) {
-            int cell=string.equals("d1") ? 1101 : 1102;
+        if (equipmentId(string)) {
+            int cell=string.equals("worn") ? 1100 : string.equals("d1") ? 1101 : 1102;
             BoardPanel.Icon icon=this.state.icons.get(this.state.cells.getOrDefault(cell,cell));
             return icon==null ? BoardPanel.EMPTY : icon.item();
         }
@@ -1157,7 +1179,7 @@ final class SurvivalShopScreen extends SelectScreen {
                         this.status="Недоступная ячейка устройства";
                         return;
                     }
-                    String target=deviceTarget(deviceBox);
+                    String target=equipmentTarget(deviceBox);
                     if (!target.isEmpty()) {
                         WarehouseGrid.Pos source=this.positions.get(this.drag);
                         this.moveDevice(this.drag,target,source==null ? 0 : source.encode(),false);
@@ -1325,8 +1347,8 @@ final class SurvivalShopScreen extends SelectScreen {
                             string = this.proposal(box1);
                             this.fromPlan = !string.isEmpty();
                             if (!this.fromPlan && box1 != null && !box1.stack().m_41619_()) {
-                                String device=deviceTarget(box1);
-                                int l = box1.raw()==40 && FieldDeviceSlots.kind(box1.stack())>0 ? 40 : owner(box1);
+                                String device=box1.target()==1100 ? "worn" : deviceTarget(box1);
+                                int l = box1.raw()==40 && (FieldDeviceSlots.kind(box1.stack())>0 || packStack(box1.stack())) ? 40 : owner(box1);
                                 if (!device.isEmpty() && box1.editable()) {
                                     string=device;
                                 } else if (l < 0) {
@@ -1341,11 +1363,11 @@ final class SurvivalShopScreen extends SelectScreen {
                         if (string.isEmpty()) {
                             return true;
                         } else {
-                            if (!string.equals(this.selected) || nativeId(string) || deviceId(string) || this.stored.containsKey(string) || this.fromPlan) {
+                            if (!string.equals(this.selected) || nativeId(string) || equipmentId(string) || this.stored.containsKey(string) || this.fromPlan) {
                                 this.select(string);
                             }
 
-                            boolean bl = nativeId(string) || deviceId(string) || this.stored.containsKey(string);
+                            boolean bl = nativeId(string) || equipmentId(string) || this.stored.containsKey(string);
                             if (i == 1 && !bl) {
                                 this.undo(string);
                                 return true;
@@ -1373,7 +1395,7 @@ final class SurvivalShopScreen extends SelectScreen {
                                     this.held = this.actual(string).m_41777_();
                                     this.turned = this.fromPlan
                                         ? this.plan.get(string).turn()
-                                        : (deviceId(string) ? false : nativeId(string) ? FieldGrid.turned(this.held) : this.positions.get(string).rotated());
+                                        : (equipmentId(string) ? false : nativeId(string) ? FieldGrid.turned(this.held) : this.positions.get(string).rotated());
                                     return true;
                                 }
                             }
