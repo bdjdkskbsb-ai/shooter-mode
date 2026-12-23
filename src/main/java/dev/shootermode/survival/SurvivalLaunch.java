@@ -109,12 +109,44 @@ public final class SurvivalLaunch {
         }
     }
 
+    /** A quote alone does not grant trading rights. A player already roaming can call
+     * /shootersurvivalenter in some legacy worlds, so ordinary pending is not protected preparation. */
+    static String economyProblem(ServerPlayer player) {
+        if (player == null || !player.m_6084_() || player.m_213877_()
+            || player.f_8941_.m_9290_() != GameType.SURVIVAL
+            || !SurvivalScope.overworld(player.m_9236_().m_46472_())
+            || GameManager.active() || MapRestore.restoring()) return "Счёт и продажа доступны только живому игроку при подготовке.";
+        if (SurvivalEvents.activeIn(player.m_284548_())) {
+            return pending(player) && Reentry.guarded(player) ? null : "Продажа и обмен наличных доступны только до вылазки.";
+        }
+        return player.m_20310_(2) && SurvivalEvents.menuStartProblem(player) == null
+            ? null : "Откройте разрешённое меню подготовки перед вылазкой.";
+    }
+
+    /** Device transfers are ordinary inventory preparation, including legitimate first join. */
+    static String devicePrepProblem(ServerPlayer player) {
+        if (player == null || !player.m_6084_() || player.m_213877_()
+            || player.f_8941_.m_9290_() != GameType.SURVIVAL
+            || !SurvivalScope.overworld(player.m_9236_().m_46472_())
+            || GameManager.active() || MapRestore.restoring()) return "Устройства доступны в меню подготовки живого игрока.";
+        if (SurvivalEvents.activeIn(player.m_284548_())) return pending(player) ? null : "Подготовка уже завершена.";
+        return player.m_20310_(2) && SurvivalEvents.menuStartProblem(player) == null ? null : "Откройте меню подготовки.";
+    }
+
+    static long economySession(ServerPlayer player) {
+        return worldData(player).session;
+    }
+
     private static void purchase(ServerPlayer serverPlayer, JsonObject jsonObject) {
         warehouse(serverPlayer, SupplyAccount.purchase(serverPlayer, jsonObject, persisted(serverPlayer)));
     }
 
     private static void arrange(ServerPlayer serverPlayer, JsonObject jsonObject) {
-        if (jsonObject.has("exchange")) {
+        if (jsonObject.has("sale") || jsonObject.has("cash")) {
+            warehouse(serverPlayer, SupplyAccount.economy(serverPlayer, jsonObject, persisted(serverPlayer)));
+        } else if (jsonObject.has("deviceMove")) {
+            warehouse(serverPlayer, SupplyAccount.deviceMove(serverPlayer, jsonObject, persisted(serverPlayer)));
+        } else if (jsonObject.has("exchange")) {
             warehouse(serverPlayer, SupplyAccount.exchange(serverPlayer, jsonObject, persisted(serverPlayer)));
         } else if (!jsonObject.has("take")) {
             warehouse(serverPlayer, StartupWarehouse.move(serverPlayer, jsonObject, persisted(serverPlayer)));

@@ -28,33 +28,13 @@ public final class FieldIncome {
         return SupplyAccount.balance(saved(serverPlayer));
     }
 
-    static int room(ServerPlayer serverPlayer) {
-        return Math.min(50, 99999 - balance(serverPlayer));
-    }
-
     public static String offer(String string, ServerPlayer serverPlayer) {
-        if (!allowed(serverPlayer)) {
-            return string;
-        } else {
-            int i = room(serverPlayer);
-            return string + (i > 0 ? " и " + i + " кредитов" : " · баланс полон");
-        }
+        return allowed(serverPlayer) ? string + " и " + PAY + " наличными" : string;
     }
 
     public static String complete(String string, ServerPlayer serverPlayer) {
-        if (!allowed(serverPlayer)) {
-            return string;
-        } else {
-            int i = room(serverPlayer);
-            int j = balance(serverPlayer);
-            if (i == 0) {
-                return string + " Баланс полон.";
-            } else {
-                CompoundTag compoundTag = saved(serverPlayer).m_6426_();
-                compoundTag.m_128405_("shootermode_survival_credit_v2", j + i);
-                serverPlayer.getPersistentData().m_128365_("PlayerPersisted", compoundTag);
-                return string + " Оплата +" + i + " · Баланс " + (j + i) + ".";
-            }
-        }
+        if (!allowed(serverPlayer)) return string;
+        CashAccount.grant(serverPlayer, PAY);
+        return string + " Оплата +" + PAY + " наличными.";
     }
 }

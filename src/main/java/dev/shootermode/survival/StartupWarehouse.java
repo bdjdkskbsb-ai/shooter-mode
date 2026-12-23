@@ -217,7 +217,10 @@ final class StartupWarehouse {
                                                 o = offer.armorSlot();
                                                 q = o + 1;
                                             } else {
-                                                if (!offer.group().equals("equipment") && !offer.group().equals("devices") && !FieldLoadout.supply(StarterShop.make(offer, 1))) {
+                                                ItemStack offered = StarterShop.make(offer, 1);
+                                                boolean explicitPocket = bl && FieldLoadout.pocket(j) && FieldLoadout.accepts(j, offered);
+                                                if (!offer.group().equals("equipment") && !offer.group().equals("devices")
+                                                        && !FieldLoadout.supply(offered) && !explicitPocket) {
                                                     return StartupWarehouse.Planned.no("Эту позицию положите в карманы, разгрузку, груз или рюкзак.");
                                                 }
 

@@ -235,6 +235,22 @@ final class PackGridSession {
         }
     }
 
+    boolean saleReady() { return !recovery && live(); }
+
+    /** Sale on a detached pack only: preserve the anchor and rotation of a remaining stack. */
+    boolean removeForSale(int index, int n) {
+        if (recovery || !live() || !validSlot(index) || n < 1) return false;
+        ItemStack stack = items.get(index);
+        if (stack.m_41619_() || n > stack.m_41613_()) return false;
+        NonNullList<ItemStack> next = copyItems();
+        boolean all = n == stack.m_41613_();
+        next.set(index, all ? ItemStack.f_41583_ : stack.m_255036_(stack.m_41613_() - n));
+        List<PackGridRules.Entry> positions = all
+            ? layout.stream().filter(entry -> !entry.id().equals(PackGridLayout.id(index))).toList()
+            : layout;
+        return commit(next, positions);
+    }
+
     private NonNullList<ItemStack> copyItems() {
         NonNullList nonNullList = NonNullList.m_122780_(this.items.size(), ItemStack.f_41583_);
 

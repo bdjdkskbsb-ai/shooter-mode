@@ -3,6 +3,7 @@ package dev.shootermode.survival.pack;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.shootermode.survival.SurvivalEvents;
+import java.util.Collection;
 import java.util.List;
 import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
@@ -13,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.Item;
@@ -163,6 +165,45 @@ public final class FieldPacks {
             } catch (RuntimeException runtimeException) {
                 worn.worn = itemStack;
                 return false;
+            }
+        }
+    }
+
+    /** Add the worn stack to the ordinary in-raid death drop transaction. The
+     * stack itself owns its complete contents and layout; never unpack it into
+     * a second set of drops. Called by RecoveryLoot after its scope/rule checks. */
+    public static boolean collectDeathDrop(ServerPlayer player, Collection<ItemEntity> drops) {
+        FieldPacks.Worn worn = state(player);
+        ItemStack original = worn.worn;
+        if (capacity(original) == 0 || original.m_41613_() != 1) return false;
+        CompoundTag root = player.getPersistentData().m_128469_("PlayerPersisted").m_6426_();
+        ItemEntity drop = null;
+        boolean added = false;
+        boolean committed = false;
+        try {
+            CompoundTag exact = original.m_41739_(new CompoundTag());
+            ItemStack copy = ItemStack.m_41712_(exact.m_6426_());
+            if (!exact.equals(copy.m_41739_(new CompoundTag()))) return false;
+            drop = new ItemEntity(player.m_284548_(), player.m_20185_(), player.m_20186_() + .2,
+                player.m_20189_(), copy);
+            drop.m_32060_();
+            if (!(added = drops.add(drop))) return false;
+            // Invalidate any still-open pack session and remove only the pack
+            // key from the persisted root before the respawn clone is created.
+            worn.worn = ItemStack.f_41583_;
+            persist(player, worn);
+            CompoundTag expected = root.m_6426_();
+            expected.m_128473_(STORAGE);
+            if (!expected.equals(player.getPersistentData().m_128469_("PlayerPersisted"))) return false;
+            committed = true;
+            return true;
+        } catch (RuntimeException failure) {
+            return false;
+        } finally {
+            if (!committed && added) {
+                drops.remove(drop);
+                worn.worn = original;
+                player.getPersistentData().m_128365_("PlayerPersisted", root);
             }
         }
     }

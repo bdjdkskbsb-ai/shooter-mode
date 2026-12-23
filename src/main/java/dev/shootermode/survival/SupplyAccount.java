@@ -9,6 +9,7 @@ import dev.shootermode.survival.pack.StartupPack;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.nbt.CompoundTag;
@@ -32,12 +33,20 @@ final class SupplyAccount {
     }
 
     static void quote(ServerPlayer serverPlayer, CompoundTag compoundTag, JsonObject jsonObject) {
-        SupplyAccount.Quote quote = new SupplyAccount.Quote(UUID.randomUUID().toString(), balance(compoundTag), Map.copyOf(StartupWarehouse.read(compoundTag)));
+        String problem = SurvivalLaunch.economyProblem(serverPlayer);
+        SupplyAccount.Quote quote = new SupplyAccount.Quote(UUID.randomUUID().toString(), balance(compoundTag), Map.copyOf(StartupWarehouse.read(compoundTag)),
+            problem == null, SurvivalLaunch.devicePrepProblem(serverPlayer) == null,
+            SurvivalLaunch.economySession(serverPlayer), SurvivalEvents.activeIn(serverPlayer.m_284548_()));
         slots.put(serverPlayer, PersonalStock.snapshot(serverPlayer, compoundTag));
         quotes.put(serverPlayer, quote);
         jsonObject.addProperty("quote", quote.id);
         jsonObject.addProperty("budget", quote.balance);
         jsonObject.addProperty("kitClaimed", quote.balance == 0);
+        jsonObject.addProperty("economyEnabled", quote.economy);
+        jsonObject.addProperty("devicePrepEnabled", quote.device);
+        jsonObject.addProperty("economyProblem", problem == null ? "" : problem);
+        CashAccount.describe(serverPlayer, compoundTag, jsonObject);
+        PrepSale.describe(serverPlayer, compoundTag, jsonObject);
         JsonObject jsonObject1 = new JsonObject();
         jsonObject1.addProperty("rev", 1);
         BoardTransfer.describe(serverPlayer, jsonObject1);
@@ -55,6 +64,50 @@ final class SupplyAccount {
             && quote.id.equals(jsonElement.getAsString())
             && quote.balance == balance(compoundTag)
             && quote.stock.equals(StartupWarehouse.read(compoundTag));
+    }
+
+    /** Sale/cash use a single server-side quote and a snapshot of all actual sources. */
+    static String economy(ServerPlayer player, JsonObject request, CompoundTag persisted) {
+        Quote quote = quotes.remove(player);
+        PersonalStock.Snapshot snapshot = slots.remove(player);
+        String problem = SurvivalLaunch.economyProblem(player);
+        if (problem != null) return problem;
+        if (quote == null || snapshot == null || !quote.economy
+            || quote.session != SurvivalLaunch.economySession(player)
+            || quote.active != SurvivalEvents.activeIn(player.m_284548_())
+            || quote.balance != balance(persisted) || !quote.stock.equals(StartupWarehouse.read(persisted))
+            || !snapshot.equals(PersonalStock.snapshot(player, persisted))) return "Данные изменились. Обновите подготовку.";
+        JsonElement id = request.get("quote");
+        if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString() || !quote.id.equals(id.getAsString()))
+            return "Данные изменились. Обновите подготовку.";
+        boolean sale = request.has("sale"), cash = request.has("cash");
+        if (sale == cash || !Set.of("a", "stage", "quote", "waves", "breach", "sale", "cash").containsAll(request.keySet()))
+            return "Выберите одну операцию.";
+        JsonElement operation = request.get(sale ? "sale" : "cash");
+        if (operation == null || !operation.isJsonObject()) return "Недопустимая операция.";
+        if (player.f_36096_ != player.f_36095_ || !player.f_36095_.m_142621_().m_41619_() || player.m_6117_())
+            return "Закройте другой контейнер и освободите курсор.";
+        return sale ? PrepSale.sell(player, operation.getAsJsonObject(), persisted, snapshot)
+            : CashAccount.exchange(player, operation.getAsJsonObject(), persisted, snapshot);
+    }
+
+    static String deviceMove(ServerPlayer player, JsonObject request, CompoundTag persisted) {
+        Quote quote = quotes.remove(player);
+        PersonalStock.Snapshot snapshot = slots.remove(player);
+        String problem = SurvivalLaunch.devicePrepProblem(player);
+        if (problem != null) return problem;
+        JsonElement id = request.get("quote");
+        if (quote == null || snapshot == null || !quote.device
+            || quote.session != SurvivalLaunch.economySession(player)
+            || quote.active != SurvivalEvents.activeIn(player.m_284548_())
+            || quote.balance != balance(persisted) || !quote.stock.equals(StartupWarehouse.read(persisted))
+            || !snapshot.equals(PersonalStock.snapshot(player, persisted))
+            || id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString() || !quote.id.equals(id.getAsString()))
+            return "Данные изменились. Обновите подготовку.";
+        if (!Set.of("a", "stage", "quote", "waves", "breach", "deviceMove").containsAll(request.keySet())) return "Выберите одну операцию.";
+        JsonElement operation = request.get("deviceMove");
+        if (operation == null || !operation.isJsonObject()) return "Недопустимый перенос устройства.";
+        return PersonalStock.deviceMove(player, operation.getAsJsonObject(), persisted, snapshot);
     }
 
     static String exchange(ServerPlayer serverPlayer, JsonObject jsonObject, CompoundTag compoundTag) {
@@ -147,6 +200,6 @@ final class SupplyAccount {
         Readiness.describe(serverPlayer, jsonObject, plan);
     }
 
-    private record Quote(String id, int balance, Map<String, Integer> stock) {
+    private record Quote(String id, int balance, Map<String, Integer> stock, boolean economy, boolean device, long session, boolean active) {
     }
 }

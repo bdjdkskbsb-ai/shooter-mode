@@ -80,6 +80,11 @@ public final class FieldUiState {
         return useField && FieldHud.visuals(minecraft);
     }
 
+    /** Scope a canceled-hand compatibility draw to the live Survival field interface only. */
+    public static boolean deviceHandsEnabled(Minecraft minecraft) {
+        return minecraft.f_91080_ == null && minecraft.m_91302_() && activeGame(minecraft) && enabled(minecraft);
+    }
+
     static void toggle(Minecraft minecraft) {
         useField = !useField;
 

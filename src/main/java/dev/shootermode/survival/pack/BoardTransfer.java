@@ -5,7 +5,6 @@ import com.google.gson.JsonObject;
 import dev.shootermode.game.GameManager;
 import dev.shootermode.game.PlayerData;
 import dev.shootermode.net.Net;
-import dev.shootermode.survival.FieldTrade;
 import dev.shootermode.survival.SurvivalEvents;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import java.lang.ref.WeakReference;
@@ -137,7 +136,6 @@ public final class BoardTransfer {
             jsonObject.add("items", new JsonArray());
         } else {
             describe(serverPlayer, jsonObject);
-            FieldTrade.describe(serverPlayer, jsonObject, ticket.revision);
         }
         jsonObject.addProperty("reject", bl);
         tickets.put(serverPlayer, ticket);
@@ -158,7 +156,6 @@ public final class BoardTransfer {
         } else if ("close".equals(string1)) {
             tickets.remove(serverPlayer);
             frames.remove(serverPlayer);
-            FieldTrade.clear(serverPlayer);
             return true;
         } else {
             AbstractContainerMenu abstractContainerMenu = serverPlayer.f_36096_;
@@ -195,20 +192,16 @@ public final class BoardTransfer {
                                     || (!abstractContainerMenu.m_142621_().m_41619_()
                                         && (ticket.pvp || bl1 || !strings[1].equals(Integer.toString(DeviceTransfers.CURSOR))))
                                     || ticket.pvp != match(serverPlayer)
-                                    || (ticket.pvp && bl1)
+                                    || bl1  // Field sales are retired; a legacy sell packet always fails closed.
                                     || (!ticket.pvp && (FieldPacks.startupCurrent(serverPlayer) != ticket.pack
                                         || !same(ticket.pack, ticket.snapshot)))
-                                    || (
-                                        bl1
-                                            ? !sell(serverPlayer, boardMenu, ticket, Integer.parseInt(strings[2]), Integer.parseInt(strings[3]))
-                                            : !move(
-                                                serverPlayer,
-                                                boardMenu,
-                                                ticket,
-                                                Integer.parseInt(strings[1]),
-                                                Integer.parseInt(strings[2]),
-                                                strings[3].equals("1")
-                                            )
+                                    || !move(
+                                        serverPlayer,
+                                        boardMenu,
+                                        ticket,
+                                        Integer.parseInt(strings[1]),
+                                        Integer.parseInt(strings[2]),
+                                        strings[3].equals("1")
                                     );
                                 abstractContainerMenu.m_38946_();
                             }
@@ -222,14 +215,6 @@ public final class BoardTransfer {
                 return true;
             }
         }
-    }
-
-    private static boolean sell(ServerPlayer serverPlayer, BoardMenu boardMenu, BoardTransfer.Ticket ticket, int i, int j) {
-        return boardMenu.personal()
-            && i >= 9
-            && i <= 44
-            && checked(serverPlayer, boardMenu, ticket, i)
-            && FieldTrade.sell(serverPlayer, boardMenu, ticket.revision, i, j, ticket.slots[i]);
     }
 
     private static boolean checked(ServerPlayer serverPlayer, BoardMenu boardMenu, BoardTransfer.Ticket ticket, int i) {

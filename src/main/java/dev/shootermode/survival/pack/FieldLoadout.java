@@ -79,7 +79,9 @@ public final class FieldLoadout {
     /** Existing mismatches can always be taken out. Only validate the destination of a new placement. */
     public static boolean accepts(int raw, ItemStack stack) {
         if (raw < 0 || raw >= WEAPONS + POCKETS || stack.m_41619_()) return true;
-        if (pocket(raw)) return supply(stack);
+        // Pockets are physical single cells, not a medical/ammunition whitelist.
+        // Keep supply() solely for preferential auto-arrangement of old kits.
+        if (pocket(raw)) return FieldGrid.width(stack, false) == 1 && FieldGrid.height(stack, false) == 1;
         if (raw == 2) return !supply(stack) && (!gun(stack) || gunSize(stack).width() <= 2);
         return weapon(stack);
     }

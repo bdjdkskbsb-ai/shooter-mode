@@ -8,6 +8,7 @@ import dev.shootermode.data.Settings;
 import dev.shootermode.game.GameEvents;
 import dev.shootermode.game.MapRestore;
 import dev.shootermode.net.Net;
+import dev.shootermode.survival.CurrencyItems;
 import dev.shootermode.survival.device.DeviceCreativeTab;
 import dev.shootermode.survival.device.SurvivalDevices;
 import dev.shootermode.survival.npc.SurvivorNpcTypes;
@@ -31,6 +32,7 @@ public class ShooterMod {
         IEventBus iEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         iEventBus.addListener(this::commonSetup);
         SurvivalDevices.register(iEventBus);
+        CurrencyItems.register(iEventBus);
         FieldPacks.register(iEventBus);
         DeviceCreativeTab.register(iEventBus);
         SurvivorNpcTypes.register(iEventBus);

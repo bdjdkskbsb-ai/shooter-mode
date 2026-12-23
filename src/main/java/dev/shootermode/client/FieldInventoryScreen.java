@@ -94,6 +94,12 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
         }
 
         this.hiddenLayout = this.layout == null ? null : this.layout.hideNativeGrid();
+        if (this.layout != null) {
+            for (int i = 0; i <= 4; i++) {
+                this.layout.sx[i] = this.layout.sy[i] = -4096;
+                this.hiddenLayout.sx[i] = this.hiddenLayout.sy[i] = -4096;
+            }
+        }
         this.f_97726_ = this.layout == null ? 176 : this.layout.width;
         this.f_97727_ = this.layout == null ? 166 : this.layout.height;
         super.m_7856_();
@@ -249,6 +255,12 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
 
             return null;
         });
+    }
+
+    @Override
+    protected void m_6597_(Slot slot, int id, int button, net.minecraft.world.inventory.ClickType type) {
+        if (id >= 0 && id <= 4 || slot != null && this.slots().indexOf(slot) >= 0 && this.slots().indexOf(slot) <= 4) return;
+        super.m_6597_(slot, id, button, type);
     }
 
     @Override
@@ -579,9 +591,9 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
         FieldInk.column(guiGraphics,k,l,this.f_97726_,this.f_97727_,true);
         if (!this.projected) {
             TerminalUi.label(guiGraphics, this.f_96547_, "СНАРЯЖЕНИЕ", k + 29, l + 8, 60, -987416);
-            TerminalUi.label(guiGraphics, this.f_96547_, "СБОРКА", k + 100, l + 6, 63, -4274505);
+            TerminalUi.label(guiGraphics, this.f_96547_, "ВЫЛАЗКА", k + 100, l + 6, 63, -4274505);
 
-            for (Slot slot1 : this.slots()) {
+            for (Slot slot1 : this.slots().subList(5,this.slots().size())) {
                 if (slot1.m_6659_()) {
                     this.cell(guiGraphics, k + slot1.f_40220_, l + slot1.f_40221_, -9931417, -15327976);
                 }
@@ -596,7 +608,7 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
             this.region(
                 guiGraphics,
                 fieldInventoryLayout.craft,
-                fieldInventoryLayout.wide ? "СБОРКА 2 × 2" : (fieldInventoryLayout.compact ? "СБОРКА" : "2 × 2"),
+                "ВЫЛАЗКА",
                 -10456199
             );
             this.region(guiGraphics, fieldInventoryLayout.backpack, !fieldInventoryLayout.compact && !fieldInventoryLayout.wide ? "РЮКЗ." : "РЮКЗАК", -11511221);
@@ -616,33 +628,9 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
                 TerminalUi.label(guiGraphics, this.f_96547_, "ЛЕВАЯ", k + 101, l + 147, 43, -4274505);
             }
 
-            if (!fieldInventoryLayout.compact) {
-                guiGraphics.m_280509_(
-                    k + fieldInventoryLayout.arrowX + 4,
-                    l + fieldInventoryLayout.arrowY,
-                    k + fieldInventoryLayout.arrowX + 5,
-                    l + fieldInventoryLayout.arrowY + 7,
-                    -4274505
-                );
-                guiGraphics.m_280509_(
-                    k + fieldInventoryLayout.arrowX + 2,
-                    l + fieldInventoryLayout.arrowY + 5,
-                    k + fieldInventoryLayout.arrowX + 7,
-                    l + fieldInventoryLayout.arrowY + 6,
-                    -4274505
-                );
-            }
-
-            int m = k + fieldInventoryLayout.arrowX;
-            int n = l + fieldInventoryLayout.arrowY;
-            if (fieldInventoryLayout.compact) {
-                guiGraphics.m_280509_(m, n, m + 10, n + 1, -4274505);
-                guiGraphics.m_280509_(m + 7, n - 2, m + 9, n + 3, -4274505);
-            }
-
             int o = this.f_96541_.f_91074_ == null ? -1 : this.f_96541_.f_91074_.m_150109_().f_35977_;
 
-            for (int p = 0; p < 46; p++) {
+            for (int p = 5; p < 46; p++) {
                 Slot slot = this.slots().get(p);
                 if (slot.m_6659_()) {
                     int q = p <= 4 ? -10456199 : (p > 8 && p != 45 ? (p <= 12 ? -5597078 : (p <= 20 ? -7698320 : -10918307)) : -9931417);

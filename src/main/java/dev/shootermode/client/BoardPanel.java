@@ -141,13 +141,7 @@ final class BoardPanel {
     }
 
     void context() {
-        if (this.menu.personal()) {
-            for (int i = 0; i < 4; i++) {
-                this.nativeCell(1 + i, 234 + i % 2 * 18, 45 + i / 2 * 18, 18);
-            }
-
-            this.nativeCell(0, 298, 54, 18);
-        } else {
+        if (!this.menu.personal()) {
             int l = Math.min(20, 206 / this.menu.cols());
             int j = 330 - this.menu.cols() * l / 2;
 

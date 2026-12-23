@@ -44,12 +44,15 @@ final class ResidentialLoot {
                 arrayList.add(ResidentialLoot.Kind.BOLT_AMMO);
             }
 
+            // Independent, ordinary cash bonus; the previous category rolls stay unchanged.
+            if (intUnaryOperator.applyAsInt(100) < (bl2 ? 42 : 18)) arrayList.add(ResidentialLoot.Kind.CASH);
             return new ResidentialLoot.Plan(bl2, List.copyOf(arrayList));
         }
     }
 
     static int units(ResidentialLoot.Kind kind, boolean bl, IntUnaryOperator intUnaryOperator) {
         return switch (kind) {
+            case CASH -> bl ? 20 + intUnaryOperator.applyAsInt(21) : 1 + intUnaryOperator.applyAsInt(16);
             case FOOD -> bl ? 3 + intUnaryOperator.applyAsInt(5) : 1 + intUnaryOperator.applyAsInt(3);
             case BATTERY -> bl ? 2 + intUnaryOperator.applyAsInt(3) : 1 + intUnaryOperator.applyAsInt(2);
             case PISTOL_PAIR -> bl ? 10 + intUnaryOperator.applyAsInt(7) : 5 + intUnaryOperator.applyAsInt(5);
@@ -67,7 +70,8 @@ final class ResidentialLoot {
         SMALL_ACCUMULATOR,
         PISTOL_PAIR,
         AUTOMATIC_AMMO,
-        BOLT_AMMO;
+        BOLT_AMMO,
+        CASH;
     }
 
     record Plan(boolean rich, List<ResidentialLoot.Kind> choices) {

@@ -5,11 +5,14 @@
   "plugin": "dev.shootermode.leanmixin.CompatSelector",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "Sbw088Origins"
+    "Sbw088Origins",
+    "FieldCraftClicks",
+    "FieldCraftRecipes"
   ],
   "client": [
     "FieldCamera",
     "FieldKeyLabels",
+    "PocketRadialInput",
     "PlayerLeanModel",
     "PlayerMantleModel"
   ],

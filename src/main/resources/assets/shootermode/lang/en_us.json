@@ -1,4 +1,5 @@
 {
+  "item.shootermode.banknote": "Money",
   "gui.shootermode.pack.status": "%s: pack (%s slots)",
   "gui.shootermode.pack.none": "No pack worn",
   "key.shootermode.select_pda": "Equip or stow PDA",

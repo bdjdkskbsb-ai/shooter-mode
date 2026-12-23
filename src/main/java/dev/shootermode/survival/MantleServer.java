@@ -81,7 +81,10 @@ final class MantleServer {
         if (!allowed(p)) return;
         long now = p.m_284548_().m_46467_();
         if ("jump".equals(action)) {
-            if (a != null || !p.m_20096_()) return;
+            // The previous attempt's short animation cooldown is not an airborne
+            // lock once a player has reached a real standing surface. A fresh jump
+            // starts from the actual fractional support height, never the old floor.
+            if (!p.m_20096_() || (a != null && (a.route != null || !a.airborne))) return;
             double x = p.m_20185_(), y = p.m_20186_(), z = p.m_20189_();
             if (!FieldMovement.loaded(p.m_284548_(), x, y, z)
                     || !supportAt(p.m_284548_(), x, y, z)) return;
@@ -139,20 +142,19 @@ final class MantleServer {
     }
 
     /** Measure the actual face of a collision box, not the containing block's boundary.
-     * Panes and bars can be contacted after entering their block coordinate. */
-    private static boolean contact(ServerLevel level, BlockPos face, double x, double y, double z, int dx, int dz) {
-        for (int h = (int)Math.floor(y); h <= (int)Math.floor(y + 1.5); h++) {
-            BlockPos pos = new BlockPos(face.m_123341_(), h, face.m_123343_());
-            if (!safeBlock(level, pos)) return false;
-            for (AABB box : level.m_8055_(pos).m_60812_(level, pos).m_83299_()) {
-                double bx = pos.m_123341_(), bz = pos.m_123343_();
-                double gap = dx > 0 ? bx + box.f_82288_ - x : dx < 0 ? x - (bx + box.f_82291_)
-                    : dz > 0 ? bz + box.f_82290_ - z : z - (bz + box.f_82293_);
-                double lateral = dx != 0 ? overlap(z - .3, z + .3, bz + box.f_82290_, bz + box.f_82293_)
-                    : overlap(x - .3, x + .3, bx + box.f_82288_, bx + box.f_82291_);
-                if (gap >= .275 && gap <= .66 && lateral > .015
-                        && overlap(y + .05, y + 1.5, h + box.f_82289_, h + box.f_82292_) > .08) return true;
-            }
+     * Panes and bars can be contacted after entering their block coordinate. Record the
+     * encountered block itself rather than assuming a wall starts at the takeoff floor. */
+    private static boolean contact(ServerLevel level, BlockPos pos, double x, double y, double z, int dx, int dz) {
+        if (!safeBlock(level, pos)) return false;
+        int h = pos.m_123342_();
+        for (AABB box : level.m_8055_(pos).m_60812_(level, pos).m_83299_()) {
+            double bx = pos.m_123341_(), bz = pos.m_123343_();
+            double gap = dx > 0 ? bx + box.f_82288_ - x : dx < 0 ? x - (bx + box.f_82291_)
+                : dz > 0 ? bz + box.f_82290_ - z : z - (bz + box.f_82293_);
+            double lateral = dx != 0 ? overlap(z - .3, z + .3, bz + box.f_82290_, bz + box.f_82293_)
+                : overlap(x - .3, x + .3, bx + box.f_82288_, bx + box.f_82291_);
+            if (gap >= .275 && gap <= .66 && lateral > .015
+                    && overlap(y + .05, y + 1.5, h + box.f_82289_, h + box.f_82292_) > .08) return true;
         }
         return false;
     }
@@ -177,20 +179,31 @@ final class MantleServer {
             int minZ = dz == 0 ? (int)Math.floor(z - .29) : iz + step * dz;
             int maxZ = dz == 0 ? (int)Math.floor(z + .29) : minZ;
             for (int bx = minX; bx <= maxX; bx++) for (int bz = minZ; bz <= maxZ; bz++) {
-                BlockPos face = new BlockPos(bx, (int)Math.floor(a.floor), bz);
-                if (!contact(level, face, x, y, z, dx, dz)) continue;
-                Route candidate = landing(p, a, face, x, y, z);
-                if (candidate != null) return candidate;
+                // A ledge may hang over one or two empty cells. Only a genuinely
+                // reachable collision face can be a grab, whether supported below or not.
+                // Some collision shapes extend into the next cell, e.g. a fence
+                // reaches 1.5 blocks. Include the cell below the feet; it still
+                // must overlap the actual positive-height face of the player.
+                for (int h = (int)Math.floor(y) - 1; h <= (int)Math.floor(y + 1.5); h++) {
+                    BlockPos anchor = new BlockPos(bx, h, bz);
+                    if (!safeBlock(level, anchor)) {
+                        if (h < (int)Math.floor(y)) continue;
+                        break;
+                    }
+                    if (!contact(level, anchor, x, y, z, dx, dz)) continue;
+                    Route candidate = landing(p, a, anchor, x, y, z, dx, dz);
+                    if (candidate != null) return candidate;
+                }
             }
         }
         return null;
     }
 
-    private static Route landing(ServerPlayer p, Attempt a, BlockPos face, double x, double y, double z) {
+    private static Route landing(ServerPlayer p, Attempt a, BlockPos anchor, double x, double y, double z, int dx, int dz) {
         ServerLevel level = p.m_284548_();
         int limit = a.sprint ? 4 : 3;
-        for (int h = (int)Math.floor(a.floor + .25) - 1; h <= (int)Math.ceil(a.floor + limit) - 1; h++) {
-            BlockPos block = new BlockPos(face.m_123341_(), h, face.m_123343_());
+        for (int h = Math.max(anchor.m_123342_(), (int)Math.floor(a.floor + .25) - 1); h <= (int)Math.ceil(a.floor + limit) - 1; h++) {
+            BlockPos block = new BlockPos(anchor.m_123341_(), h, anchor.m_123343_());
             if (!safeBlock(level, block)) continue;
             var shape = level.m_8055_(block).m_60812_(level, block);
             if (shape.m_83281_()) continue;
@@ -198,7 +211,7 @@ final class MantleServer {
             var heights = new java.util.TreeSet<Double>(java.util.Comparator.reverseOrder());
             for (AABB box : shape.m_83299_()) heights.add(h + box.f_82292_);
             for (double top : heights) {
-                if (top < a.floor + 1.45 || top > a.floor + limit + .001 || top < y + .30) continue;
+                if (top < a.floor + 1.45 || top > a.floor + limit + .001 || top < y + .10) continue;
                 // Center first, then the actual collision-box centers for off-center tops.
                 var points = new java.util.ArrayList<double[]>();
                 points.add(new double[]{block.m_123341_() + .5, block.m_123343_() + .5});
@@ -210,7 +223,7 @@ final class MantleServer {
                 for (double[] point : points) {
                     if (!support(level, block, point[0], top, point[1])
                             || Math.hypot(point[0] - x, point[1] - z) > 1.25) continue;
-                    Route route = new Route(x, y, z, block, top, face.m_123342_(), point[0], point[1]);
+                    Route route = new Route(x, y, z, block, top, anchor, dx, dz, point[0], point[1]);
                     if (clear(p, route)) return route;
                 }
             }
@@ -225,7 +238,11 @@ final class MantleServer {
         for (int h = (int)Math.floor(top + .002); h <= (int)Math.floor(top + 1.9); h++) {
             if (!safeBlock(level, new BlockPos(r.support.m_123341_(), h, r.support.m_123343_()))) return false;
         }
-        for (int h = r.wallBase; h < r.support.m_123342_(); h++) {
+        // Preserve the actual grab while lifting, and require an unbroken climb
+        // above that face. Air below it is irrelevant; air above would let the
+        // player jump from one independent floating block to an unreachable one.
+        if (!contact(level, r.anchor, r.x, r.y, r.z, r.dx, r.dz)) return false;
+        for (int h = r.anchor.m_123342_(); h < r.support.m_123342_(); h++) {
             BlockPos segment = new BlockPos(r.support.m_123341_(), h, r.support.m_123343_());
             if (!safeBlock(level, segment)) return false;
             var volume = level.m_8055_(segment).m_60812_(level, segment);
@@ -276,12 +293,31 @@ final class MantleServer {
         double top = r.top;
         double tx = r.tx, tz = r.tz;
         long t = now - a.start;
-        if (t < 0 || t > TIMEOUT || y < a.high - (t < 2 ? .80 : .14) || y > top + .38 || p.f_19789_ > .13F
+        // An authoritative route already caught this jump. During an ordinary short
+        // server tick stall the owning client may advance several gravity ticks before
+        // the next velocity packet. Keep the same validated route only while still
+        // airborne, within its original rise/swept geometry and a bounded sag. Never
+        // restart it from a new ground/fall or extend the original timeout/height.
+        boolean initialCatch = t < 3 && !p.m_20096_() && y >= r.y - .80
+            && y >= a.high - .80 && p.f_19789_ <= 1.0F
+            && Math.hypot(x - r.x, z - r.z) < .15
+            // A late descending grab may receive one more pre-grab motion packet.
+            // Confirm the same anchor still meets the actual body and the lower
+            // portion of the rise is clear before applying upward motion.
+            && contact(p.m_284548_(), r.anchor, x, y, z, r.dx, r.dz)
+            && p.m_284548_().m_45756_(p, new AABB(x - .3, y + .002, z - .3,
+                x + .3, Math.max(r.y, y) + 1.98, z + .3));
+        boolean shortSag = t >= 2 && !p.m_20096_() && y >= r.y - .02
+            && y >= a.high - .55 && p.f_19789_ <= .65F;
+        boolean fallingOut = (y < a.high - (t < 2 ? .80 : .14) || p.f_19789_ > .13F)
+            && !initialCatch && !shortSag;
+        if (t < 0 || t > TIMEOUT || fallingOut || y > top + .38
                 || Math.abs(x - r.x) > 1.4 || Math.abs(z - r.z) > 1.4
                 || (y < top && Math.hypot(x - r.x, z - r.z) > .42) || !clear(p, r)) {
             finish(p, a);
             return;
         }
+        if (initialCatch && p.f_19789_ > .13F) p.f_19789_ = 0F;
         a.high = Math.max(a.high, y);
         if (y < top + .015 && !"over".equals(a.phase)) {
             boolean step = a.sprint && t < 3;
@@ -291,12 +327,26 @@ final class MantleServer {
             push(p, 0, Math.min(speed, top + .115 - y), 0);
         } else {
             double d = Math.hypot(tx - x, tz - z);
-            if (d < .16 || (tx - x) * (tx - r.x) + (tz - z) * (tz - r.z) < 0) {
+            if (y < top - .06) { // A missed landing cannot start a second rise.
                 finish(p, a);
                 return;
             }
             sync(p, a, "over");
-            double scale = Math.min(.17, d) / d;
+            if (d < .10) {
+                // A narrow pane/fence needs a real landing rather than an early
+                // release while a prior sideways velocity packet is in flight.
+                // Lower normally under collision and keep the original deadline.
+                if (p.m_20096_() && Math.abs(y - top) <= .045
+                        && support(p.m_284548_(), r.support, x, top, z)) {
+                    finish(p, a);
+                } else {
+                    push(p, 0, -.075, 0);
+                }
+                return;
+            }
+            // Brake smoothly near the validated landing center. This also keeps
+            // several extra client ticks of a delayed packet within thin support.
+            double scale = Math.min(.14, d * .45) / d;
             push(p, (tx - x) * scale, Math.max(0, Math.min(.08, top + .11 - y)), (tz - z) * scale);
         }
     }
@@ -315,7 +365,7 @@ final class MantleServer {
         push(p, 0, Math.min(0, p.m_20184_().f_82480_), 0);
     }
 
-    private record Route(double x, double y, double z, BlockPos support, double top, int wallBase, double tx, double tz) {}
+    private record Route(double x, double y, double z, BlockPos support, double top, BlockPos anchor, int dx, int dz, double tx, double tz) {}
 
     private static final class Attempt {
         final double x, z;

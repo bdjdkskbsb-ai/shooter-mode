@@ -57,10 +57,19 @@ final class SupplyDrawing {
             }
         }
 
-        button(guiGraphics, font, 226, 7, 68, "Закупка", !survivalShopScreen.cart && !survivalShopScreen.store);
-        button(guiGraphics, font, 296, 7, 67, "Корзина", survivalShopScreen.cart && !survivalShopScreen.store);
-        button(guiGraphics, font, 365, 7, 69, "Склад", survivalShopScreen.store);
-        BoardPanel.label(guiGraphics, font, "Баланс  " + survivalShopScreen.limit, 226, 33, 97, -1447206);
+        String[] tabs = {"Закупка", "Корзина", "Склад", "Продажа", "Счёт"};
+        for (int k=0;k<tabs.length;k++) {
+            int tx=226+k*42, width=40;
+            boolean selected=survivalShopScreen.section.ordinal()==k;
+            FieldInk.rect(guiGraphics,tx,7,width,20,selected?0xff374135:0xb5101814);
+            FieldInk.rect(guiGraphics,tx,26,width,1,selected?FieldInk.GOLD:FieldInk.LINE);
+            float cap=Math.min(6.6f,6.6f*(width-5)/Math.max(1f,FieldInk.width(tabs[k],6.6f,true)));
+            FieldInk.center(guiGraphics,tabs[k],tx+width/2,13+(6.6f-cap)/2,width-4,cap,selected?FieldInk.GOLD:FieldInk.QUIET,true);
+        }
+        BoardPanel.label(guiGraphics, font, "Баланс  " + survivalShopScreen.limit, 226, 33, 99, -1447206);
+        if (survivalShopScreen.economyTab()) {
+            return economy(survivalShopScreen,guiGraphics,font,i,j,bl);
+        }
         BoardPanel.label(guiGraphics, font, "К оплате  " + survivalShopScreen.spent(), 329, 33, 105, -19887);
         if (survivalShopScreen.store) {
             for (int q = 0; q < 6; q++) {
@@ -119,7 +128,7 @@ final class SupplyDrawing {
                 if (!survivalShopScreen.drag.isEmpty()) {
                     BoardPanel.label(guiGraphics, font, "В руке", 312, 200, 48, -19887);
                 } else {
-                    button(guiGraphics, font, 367, 194, 67, SurvivalShopScreen.nativeId(survivalShopScreen.selected) ? "На склад" : "Взять", true);
+                    button(guiGraphics, font, 367, 194, 67, (SurvivalShopScreen.nativeId(survivalShopScreen.selected) || SurvivalShopScreen.deviceId(survivalShopScreen.selected)) ? "На склад" : "Взять", true);
                 }
             }
 
@@ -148,7 +157,20 @@ final class SupplyDrawing {
                 );
             }
 
-            if (!survivalShopScreen.drag.isEmpty() && !survivalShopScreen.held.m_41619_()) {
+            boolean deviceRoute=!survivalShopScreen.drag.isEmpty() && survivalShopScreen.deviceDragRoute(box);
+            if (deviceRoute) {
+                ItemStack moving=survivalShopScreen.movingDevice(survivalShopScreen.drag);
+                if (!moving.m_41619_()) {
+                    boolean valid=survivalShopScreen.deviceCanTo(boardPanel,box,i,j);
+                    if (box!=null) BoardPanel.highlight(guiGraphics,box,moving,survivalShopScreen.turned,valid);
+                    else if (i>=235 && i<415 && j>=49 && j<169) {
+                        int x=235+(i-235)/20*20, y=49+(j-49)/20*20;
+                        guiGraphics.m_280509_(x,y,x+20,y+20,valid ? -2007972484 : -1997578416);
+                    }
+                    FieldItemPreview.cursor(guiGraphics,font,moving,i,j,survivalShopScreen.turned);
+                }
+            }
+            if (!deviceRoute && !survivalShopScreen.drag.isEmpty() && !survivalShopScreen.held.m_41619_()) {
                 boolean bl2 = SurvivalShopScreen.nativeId(survivalShopScreen.drag);
                 if (bl2 && i >= 235 && i < 415 && j >= 49 && j < 169) {
                     String string3 = at(survivalShopScreen.positions, i, j);
@@ -197,7 +219,7 @@ final class SupplyDrawing {
                 }
             }
 
-            if (!survivalShopScreen.drag.isEmpty() && survivalShopScreen.offers.containsKey(survivalShopScreen.drag)) {
+            if (!deviceRoute && !survivalShopScreen.drag.isEmpty() && survivalShopScreen.offers.containsKey(survivalShopScreen.drag)) {
                 SurvivalShopScreen.Offer offer1 = survivalShopScreen.offers.get(survivalShopScreen.drag);
                 if (box != null) {
                     ItemStack itemStack4 = offer1.icon();
@@ -223,7 +245,24 @@ final class SupplyDrawing {
             }
         } else {
             List list = survivalShopScreen.catalog();
-            survivalShopScreen.catalogOffset = Math.min(survivalShopScreen.catalogOffset, Math.max(0, list.size() - 8));
+            int rows=survivalShopScreen.catalogRows();
+            survivalShopScreen.catalogOffset = Math.min(survivalShopScreen.catalogOffset, Math.max(0, list.size() - rows));
+            if (!survivalShopScreen.cart) {
+                FieldInk.panel(guiGraphics,226,49,208,16,0xd5101814,FieldInk.LINE);
+                if (survivalShopScreen.searchInput!=null) {
+                    if (survivalShopScreen.search.isEmpty() && !survivalShopScreen.searchInput.m_93696_())
+                        FieldInk.text(guiGraphics,"Поиск по названию",230,54,198,FieldInk.QUIET);
+                    survivalShopScreen.searchInput.m_88315_(guiGraphics,i,j,0);
+                }
+                for (int c=0;c<SurvivalShopScreen.TABS.length;c++) {
+                    int tx=226+c*42;
+                    boolean on=survivalShopScreen.category==c;
+                    FieldInk.rect(guiGraphics,tx,67,40,16,on?0xff374135:0xb5101814);
+                    FieldInk.rect(guiGraphics,tx,82,40,1,on?FieldInk.GOLD:FieldInk.LINE);
+                    FieldInk.center(guiGraphics,SurvivalShopScreen.TABS[c],tx+20,72,37,5.9f,
+                        on?FieldInk.GOLD:FieldInk.QUIET,true);
+                }
+            }
             if (!survivalShopScreen.cart && !survivalShopScreen.protectedPrep) {
                 for (int s = 0; s < 4; s++) {
                     BoardPanel.tile(guiGraphics, 226 + s * 52, 238, 51, 16, -12036541, -15459562);
@@ -235,10 +274,10 @@ final class SupplyDrawing {
                 BoardPanel.label(guiGraphics, font, survivalShopScreen.cart ? "Корзина пуста" : "Нет доступных позиций", 233, 95, 190, -5918561);
             }
 
-            for (int t = 0; t < 8 && t + survivalShopScreen.catalogOffset < list.size(); t++) {
+            for (int t = 0; t < rows && t + survivalShopScreen.catalogOffset < list.size(); t++) {
                 int u = t + survivalShopScreen.catalogOffset;
                 SurvivalShopScreen.Offer offer3 = (SurvivalShopScreen.Offer)list.get(u);
-                int x = 50 + t * 20;
+                int x = survivalShopScreen.catalogTop() + t * 20;
                 boolean bl5 = i >= 226 && i < 434 && j >= x && j < x + 20;
                 BoardPanel.tile(guiGraphics, 226, x, 208, 20, !bl5 && u != survivalShopScreen.focus ? -12036541 : -19887, -15459562);
                 int previewWidth = FieldLoadout.gun(offer3.icon()) ? 49 : 18;
@@ -270,7 +309,7 @@ final class SupplyDrawing {
                 "Позиции  "
                     + (list.isEmpty() ? 0 : survivalShopScreen.catalogOffset + 1)
                     + "–"
-                    + Math.min(survivalShopScreen.catalogOffset + 8, list.size())
+                    + Math.min(survivalShopScreen.catalogOffset + rows, list.size())
                     + " / "
                     + list.size(),
                 226,
@@ -308,5 +347,90 @@ final class SupplyDrawing {
             );
         button(guiGraphics, font, 298, 276, 136, string1, true);
         return itemStack;
+    }
+
+    private static void choice(GuiGraphics g,int x,int y,int w,int h,String text,boolean enabled,boolean on,int mx,int my) {
+        FieldInk.action(g,x,y,w,h,text,enabled,mx>=x&&mx<x+w&&my>=y&&my<y+h,on,on);
+    }
+
+    private static ItemStack economy(SurvivalShopScreen shop,GuiGraphics g,Font font,int mx,int my,boolean busy) {
+        PreparationEconomy data=shop.economy;
+        boolean ready=shop.economyReady();
+        boolean confirm=data.confirmation != null;
+        ItemStack hovered=BoardPanel.EMPTY;
+        boolean valid;
+        if (shop.section==SurvivalShopScreen.Section.SELL) {
+            FieldInk.right(g,"Доступно к продаже",434,33,105,6.4f,FieldInk.OLIVE,false);
+            if (data.sources.isEmpty()) {
+                FieldInk.panel(g,226,49,208,120,0xd5101814,FieldInk.LINE);
+                FieldInk.center(g,"Нет доступных позиций",330,102,192,7,FieldInk.QUIET,false);
+            }
+            for (int row=0; row<PreparationEconomy.SALE_ROWS && row+data.offset<data.sources.size();row++) {
+                int index=data.offset+row, y=49+row*20;
+                var source=data.sources.get(index);
+                boolean on=data.selected==index;
+                boolean hover=mx>=226 && mx<434 && my>=y && my<y+20;
+                BoardPanel.tile(g,226,y,208,19,on||hover?FieldInk.GOLD:FieldInk.LINE,FieldInk.TILE);
+                if (!source.icon().m_41619_()) {
+                    // Safe local registry preview; source label and exact unit/count come from server.
+                    BoardPanel.item(g,font,source.icon(),228,y+1,16);
+                    if (hover) hovered=source.icon();
+                }
+                BoardPanel.label(g,font,source.label(),249,y+2,112,FieldInk.PAPER);
+                FieldInk.type(g,source.location(),249,y+11,112,5.6f,FieldInk.OLIVE,false);
+                FieldInk.right(g,"× "+source.n(),390,y+5,28,6.2f,FieldInk.QUIET,false);
+                FieldInk.right(g,"+"+source.unit(),431,y+5,39,6.6f,FieldInk.GOLD,true);
+            }
+            var item=data.current();
+            if (item != null) {
+                int max=data.availableSale(shop.limit);
+                FieldInk.head(g,item.label(),226,177,150,FieldInk.PAPER);
+                FieldInk.right(g,"+"+item.unit()+" / "+item.denomination(),434,177,72,6.3f,FieldInk.QUIET,false);
+                choice(g,226,194,24,20,"−",ready&&data.amount>1,false,mx,my);
+                FieldInk.center(g,Integer.toString(data.amount),267,200,30,7.5f,FieldInk.PAPER,true);
+                choice(g,282,194,24,20,"+",ready&&data.amount<max,false,mx,my);
+                FieldInk.type(g,"Доступно: "+max,310,200,57,6,FieldInk.QUIET,false);
+                choice(g,367,194,67,20,"Всё",ready&&max>0,false,mx,my);
+                long total=(long)data.amount*item.unit();
+                BoardPanel.label(g,font,"К зачислению  +"+total,226,224,208,FieldInk.GOLD);
+                BoardPanel.label(g,font,"После продажи  "+(shop.limit+total),226,237,208,FieldInk.OLIVE);
+                valid=max>=data.amount && data.amount>0;
+            } else {
+                valid=false;
+            }
+            BoardPanel.label(g,font,(data.sources.isEmpty()?"0":(data.offset+1)+"–"+Math.min(data.offset+PreparationEconomy.SALE_ROWS,data.sources.size()))+" / "+data.sources.size(),
+                226,249,208,FieldInk.QUIET);
+        } else {
+            FieldInk.panel(g,226,49,208,75,0xd5101814,FieldInk.LINE);
+            FieldInk.head(g,"НАЛИЧНЫЕ",233,57,132,FieldInk.PAPER);
+            FieldInk.right(g,Integer.toString(data.cashTotal),427,58,62,8,FieldInk.GOLD,true);
+            FieldInk.text(g,"Сумма доступна в инвентаре",233,74,194,FieldInk.QUIET);
+            FieldInk.text(g,"Для обмена переложите деньги сюда",233,91,194,FieldInk.QUIET);
+            FieldInk.text(g,"из рюкзака или со склада",233,103,194,FieldInk.QUIET);
+            boolean deposit=data.cashOp.equals("deposit");
+            choice(g,226,130,101,19,"Внести",ready,deposit,mx,my);
+            choice(g,332,130,102,19,"Снять",ready,!deposit,mx,my);
+            FieldInk.text(g,deposit?"Внести на личный счёт":"Выдать наличные в инвентарь",226,157,208,FieldInk.OLIVE);
+            FieldInk.panel(g,226,177,105,18,0xd5101814,FieldInk.LINE);
+            if (shop.cashInput!=null) shop.cashInput.m_88315_(g,mx,my,0);
+            choice(g,332,177,102,18,"Всё",ready&&shop.cashAvailable()>0,false,mx,my);
+            int amount=shop.cashAmount(), max=shop.cashAvailable();
+            choice(g,226,199,24,20,"−",ready&&amount>1,false,mx,my);
+            FieldInk.center(g,Integer.toString(amount),267,205,30,7.5f,FieldInk.PAPER,true);
+            choice(g,282,199,24,20,"+",ready&&amount<max,false,mx,my);
+            FieldInk.text(g,"Доступно: "+max,310,205,122,FieldInk.QUIET);
+            valid=amount>0 && amount<=max;
+            BoardPanel.label(g,font,"Обмен 1 : 1   ·   "+(deposit?"+":"−")+amount,226,228,208,FieldInk.GOLD);
+            BoardPanel.label(g,font,"После обмена  "+(shop.limit+(deposit?amount:-amount)),226,240,208,FieldInk.OLIVE);
+        }
+        String status=busy?"Ожидаем сервер…":!data.enabled?data.problem:shop.hasPlan()?"Сначала снимите план комплекта":shop.status;
+        if (status.isEmpty()) status=shop.section==SurvivalShopScreen.Section.SELL
+            ? "ЛКМ: выбрать   ·   колесо: список" : "Введите сумму или выберите «Всё»";
+        BoardPanel.label(g,font,status,226,259,208,data.enabled?FieldInk.GOLD:FieldInk.ALERT);
+        String left=confirm?"Отмена":shop.hasPlan()?"Снять план":"Склад";
+        choice(g,226,276,68,21,left,!busy,false,mx,my);
+        String right=confirm?"Подтвердить":shop.section==SurvivalShopScreen.Section.SELL?"Проверить цену":"Проверить обмен";
+        choice(g,298,276,136,21,right,ready&&valid,true,mx,my);
+        return hovered;
     }
 }
