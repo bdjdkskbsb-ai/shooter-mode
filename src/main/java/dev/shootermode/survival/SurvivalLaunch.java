@@ -34,6 +34,12 @@ public final class SurvivalLaunch {
         return session>0 && data.m_128425_(ENTERED,4) && data.m_128454_(ENTERED)==session;
     }
 
+    /** Identifies an entered Survival outing, not a protected preparation screen. */
+    public static long ordinaryDropSession(ServerPlayer player) {
+        return SurvivalEvents.activeIn(player.m_284548_()) && !pending(player) && !Reentry.guarded(player) && enteredCurrentSession(player)
+            ? worldData(player).session : 0L;
+    }
+
     public static void cancel(ServerPlayer serverPlayer) {
         VoluntaryReturn.reset(serverPlayer,"session",true);
         CompoundTag compoundTag = serverPlayer.getPersistentData();
