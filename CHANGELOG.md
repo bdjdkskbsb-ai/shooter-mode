@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.108
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.108) · [PR №41](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/41).
+
+- Визуальная адаптация кнопки центрирования и нижней подсказки карты КПК, измеряемые подписи EN/RU и компактный вариант с полной подсказкой при наведении. Прежняя геометрия, карта, действия, метки, баланс и выход сохранены.
+- 735 итоговых фактических проверок (420 карта, включая окно 260×240; 277 наклон/камера; 38 третий слот), все чистые завершения. Полный профиль и все размеры окон не проверены. Пересборка побайтно совпала.
+
+`shootermode-0.2.1-survival-alpha.108.jar` · 3 390 617 байт
+
+SHA-256 `008a90cf21a99eae6154c47dffe2d64b018b097f67830ab3d42844f60371d754`
+
 # 0.2.1-survival-alpha.107
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.107) · [PR №39](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/39) (интеграция №38).
