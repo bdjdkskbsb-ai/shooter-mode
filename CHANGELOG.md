@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.100
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.100) · [PR №28](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/28).
+
+- Исправлены двунаправленные переносы допустимых предметов в подготовке между личными ячейками, надетым рюкзаком и складом. Проверены частичные стеки, вместимость, отказ несовместимого или занятого места, сохранность и принадлежность инвентаря.
+- 201/201 фактических проверок Forge (80 одиночных, 97 двух клиентов, 24 после перезапуска), 26/26 отдельно на старом сервере .99 с клиентом .100: явный отказ без потери имущества. Детерминированная сборка совпала; полный профиль пользователя не проверен.
+
+`shootermode-0.2.1-survival-alpha.100.jar` · 3 342 334 байта
+
+SHA-256 `5894240bb46d7870da34347aa6ba94ce2f59fb82bac3dd92dadad29d4182e83c`
+
 # 0.2.1-survival-alpha.99
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.99) · [PR №25](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/25).
