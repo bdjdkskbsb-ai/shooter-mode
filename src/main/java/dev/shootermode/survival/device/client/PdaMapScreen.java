@@ -46,6 +46,7 @@ final class PdaMapScreen extends Screen {
     private Button remove;
     private Button rename;
     private Button center;
+    private String centerTooltipText;
     private Button newMarker;
     private Button returnAction;
     private Component returnNotice;
@@ -134,7 +135,7 @@ final class PdaMapScreen extends Screen {
         int k = Math.min(61, this.viewW / 5);
         int l = this.viewW - j - 3 * k - 8;
         int m = this.y + this.h - 26;
-        this.center = this.m_142416_(DeviceSkin.key(tr("center"), button1 -> {
+        this.center = this.m_142416_(DeviceSkin.key(centerCaption(j), button1 -> {
             this.follow = true;
             if (this.f_96541_ != null && this.f_96541_.f_91074_ != null) {
                 this.cx = this.f_96541_.f_91074_.m_20185_();
@@ -143,6 +144,8 @@ final class PdaMapScreen extends Screen {
 
             this.dirty = true;
         }, this.viewX, m, j, 18));
+        this.centerTooltipText=null;
+        centerHelp(null);
         int n = this.viewX + j + 2;
         this.label = this.m_142416_(new EditBox(this.f_96547_, n, m, l, 18, tr("name")));
         this.label.m_94199_(40);
@@ -515,8 +518,69 @@ final class PdaMapScreen extends Screen {
             }
         }
 
+        FooterHint footer=footerHint();
         super.m_88315_(guiGraphics, i, j, f);
+        if(footer!=null) renderFooterHint(guiGraphics,footer,i,j);
     }
+
+    /** Measure the localized caption against DeviceSkin's existing five-pixel inset.
+     * Its original geometry and click handler never change. Full action remains in tooltip. */
+    private Component centerCaption(int width) {
+        int room=Math.max(0,width-5);
+        for(String key:List.of("center","center_short","center_tiny","center_glyph")) {
+            Component candidate=tr(key);
+            if(this.f_96547_.m_92895_(candidate.getString())<=room) return candidate;
+        }
+        return Component.m_237113_("");
+    }
+
+    private void centerHelp(Component supplementary) {
+        String text=tr("center").getString();
+        if(supplementary!=null) text+="\n"+supplementary.getString();
+        if(!text.equals(this.centerTooltipText)) {
+            this.centerTooltipText=text;
+            this.center.m_257544_(Tooltip.m_257550_(Component.m_237113_(text)));
+        }
+    }
+
+    /** Use actual visible widget clearance, not the old assumed marker position.
+     * Never display a clipped instruction or selected-coordinate fragment. */
+    private FooterHint footerHint() {
+        if(this.center==null) return null;
+        if(this.tab==PdaMapScreen.Tab.MARKERS || this.tab==PdaMapScreen.Tab.TASKS || this.tab==PdaMapScreen.Tab.COMMS
+                || this.f_96541_==null || this.f_96541_.f_91074_==null || this.f_96541_.f_91073_==null
+                || this.viewW<1 || this.viewH<1 || !this.center.f_93624_) {
+            centerHelp(null);
+            return null;
+        }
+        boolean coordinates=this.targetX!=null;
+        Component full=coordinates?tr("target_coords",this.targetX,this.targetZ):tr("map_hint");
+        Component compact=coordinates?tr("target_coords_short",this.targetX,this.targetZ):tr("map_hint_short");
+        Component tiny=coordinates?tr("target_coords_tiny"):tr("map_hint_tiny");
+        int edge=this.center.m_252754_()+this.center.m_5711_();
+        if(this.newMarker!=null && this.newMarker.f_93624_)
+            edge=Math.max(edge,this.newMarker.m_252754_()+this.newMarker.m_5711_());
+        int left=edge+4,room=this.viewX+this.viewW-left;
+        // When the true remainder is too narrow even for a help symbol, keep the
+        // complete instruction available in the existing active center tooltip.
+        for(Component candidate:List.of(full,compact,tiny,Component.m_237113_("?"))) {
+            int width=this.f_96547_.m_92895_(candidate.getString());
+            if(width>0 && width<=room) {
+                centerHelp(candidate==full?null:full);
+                return new FooterHint(left,this.y+this.h-20,width,candidate,full);
+            }
+        }
+        centerHelp(full);
+        return null;
+    }
+
+    private void renderFooterHint(GuiGraphics g,FooterHint hint,int mouseX,int mouseY) {
+        g.m_280056_(this.f_96547_,hint.visible.getString(),hint.x,hint.y,DeviceSkin.MUTED,false);
+        if(mouseX>=hint.x && mouseX<hint.x+hint.width && mouseY>=hint.y && mouseY<hint.y+9)
+            g.m_280557_(this.f_96547_,hint.full,mouseX,mouseY);
+    }
+
+    private record FooterHint(int x,int y,int width,Component visible,Component full) {}
 
     /** Reserve the same exact width in the button and header; keep the balance rail separate. */
     private int returnButtonWidth() {
@@ -809,22 +873,6 @@ final class PdaMapScreen extends Screen {
                 }
             }
 
-            if (this.tab != PdaMapScreen.Tab.MARKERS) {
-                int v = this.viewX
-                    + (
-                        this.tab == PdaMapScreen.Tab.MAP
-                            ? Math.min(59, this.viewW / 4) + Math.min(83, this.viewW - Math.min(59, this.viewW / 4) - 2) + 8
-                            : Math.min(59, this.viewW / 4) + 7
-                    );
-                this.line(
-                    guiGraphics,
-                    (this.targetX == null ? tr("map_hint") : tr("target_coords", this.targetX, this.targetZ)).getString(),
-                    v,
-                    this.y + this.h - 20,
-                    this.viewX + this.viewW - v,
-                    DeviceSkin.MUTED
-                );
-            }
         }
     }
 
