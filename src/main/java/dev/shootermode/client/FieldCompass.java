@@ -33,6 +33,33 @@ final class FieldCompass {
         boolean leftBusy=FieldNotices.compassMayOverlap(mc,left);
         boolean rightBusy=(p.m_5842_() || p.m_20146_()<p.m_6062_() || !p.m_21220_().isEmpty()) && right>width-120;
         boolean tight=leftBusy || rightBusy;
+        drawScale(g,bearing,mid,range,left,right,tight);
+    }
+
+    /** Only the ordinary live team-board layout has an agreed free compact strip. */
+    static boolean matchPhase(String mode,String phase,String status) {
+        return "tdm".equals(mode) && ("COUNTDOWN".equals(phase)||"RUNNING".equals(phase))
+            && "ALIVE".equals(status);
+    }
+
+    static boolean matchVisible(Minecraft mc,int width,int height) {
+        var p=mc.f_91074_;
+        return p!=null && mc.f_91080_==null && !mc.f_91066_.f_92062_
+            && mc.m_91288_()==p && ClientState.inMatch()
+            && matchPhase(ClientState.str("mode"),ClientState.str("st"),ClientState.status())
+            && FieldUiState.enabled(mc) && FieldDisplay.panelWidth(width,height)>0
+            && !QuickField.visible(mc) && width-16>=184 && height>=90;
+    }
+
+    /** Same local heading scale, in the existing tight layout so the team board fits below. */
+    static void drawMatch(Minecraft mc,GuiGraphics g,LocalPlayer p) {
+        double bearing=heading(p.m_5675_(mc.m_91296_()));
+        if(!Double.isFinite(bearing)) return;
+        int width=g.m_280182_(),mid=width/2,range=span(width),left=mid-range/2,right=left+range;
+        drawScale(g,bearing,mid,range,left,right,true);
+    }
+
+    private static void drawScale(GuiGraphics g,double bearing,int mid,int range,int left,int right,boolean tight) {
         float cap=tight?4f:5.2f, labelY=tight?1.2f:5f;
         int tickY=tight?6:13, baseline=tight?7:17;
         double scale=range/(double)WINDOW_DEGREES;

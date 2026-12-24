@@ -189,7 +189,8 @@ final class MatchUi {
                                 jsonArray.get(0).getAsString(),jsonArray.get(1).getAsString(),
                                 jsonArray2.get(0).getAsInt(),jsonArray2.get(1).getAsInt(),
                                 jsonArray3.get(0).getAsInt(),jsonArray3.get(1).getAsInt(),
-                                label,string3,HudOverlay.teamColor(0),HudOverlay.teamColor(1));
+                                label,string3,HudOverlay.teamColor(0),HudOverlay.teamColor(1),
+                                FieldCompass.matchVisible(minecraft,i,j));
                         } else {
                             String scores=jsonArray2.get(0).getAsInt()+"    "+string3+"    "+jsonArray2.get(1).getAsInt();
                             TeamScoreHud.compact(guiGraphics,m,20,l,scores);
