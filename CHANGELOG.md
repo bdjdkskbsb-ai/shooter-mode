@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.99
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.99) · [PR №25](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/25).
+
+- Визуальная полировка основных показателей состояния и уведомлений по концепту B: ширина нижнего левого блока 38,4% → 19,4% при 1280×720 GUI3, тонкие отдельные шкалы, спокойный фон. Существующие данные и механики сохранены; новых показателей/сегментированных повреждений нет.
+- 206/206 фактических проверок Forge, 1280×720 и 1920×1080, GUI2/3/4, день/ночь, кислород, эффекты, F8/F1, меню, чат и уведомления. Детерминированная сборка совпала; полный пользовательский модпак и LAN отдельно не перепроверены.
+
+`shootermode-0.2.1-survival-alpha.99.jar` · 3 327 568 байт
+
+SHA-256 `858b1299ac58467fca79100bb9efd26dd6edf934da3f02eb8594bdca2cc64a9d`
+
 # 0.2.1-survival-alpha.98
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.98) · [PR №24](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/24).
