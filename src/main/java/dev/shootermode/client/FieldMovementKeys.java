@@ -81,6 +81,11 @@ public final class FieldMovementKeys {
             } else if ("up".equals(string1)) {
                 clear();
                 return true;
+            } else if ("cooldown".equals(string1)) {
+                // Refused while the server's ordinary pose cooldown is active.
+                // Keep the current pose and do not retry an already answered sprint request.
+                sprintStandRetry = 0;
+                return true;
             } else if ("blocked".equals(string1)) {
                 sprintStandRetry = 0;
                 owner.m_5661_(Component.m_237115_("gui.shootermode.cannot_stand"), true);
