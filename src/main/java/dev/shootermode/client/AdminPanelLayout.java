@@ -45,6 +45,27 @@ final class AdminPanelLayout {
         return new Controls(labelWidth,inline?7:4,y+24,xs,ys,widths);
     }
 
+    /** Centered groups of equal-width ordinary action buttons; each wrapped line is balanced. */
+    static Controls centeredButtons(int width,boolean label,int count,int preferred,int minimum) {
+        width=Math.max(1,width);
+        if(count==0)return controls(width,label,false);
+        int columns=Math.min(count,Math.max(1,(width+4)/(minimum+4)));
+        int size=Math.min(preferred,Math.max(1,(width-(columns-1)*4)/columns));
+        int[] xs=new int[count],ys=new int[count],widths=new int[count];
+        int y=label?14:0;
+        for(int i=0;i<count;){
+            int cells=Math.min(columns,count-i);
+            int x=(width-cells*size-(cells-1)*4)/2;
+            for(int j=0;j<cells;j++,i++){
+                xs[i]=x+j*(size+4);
+                ys[i]=y+3;
+                widths[i]=size;
+            }
+            if(i<count)y+=22;
+        }
+        return new Controls(width,4,y+24,xs,ys,widths);
+    }
+
     static boolean wideMap(Header frame) {
         return frame.contentW()>=300 && frame.bottom()-frame.top()>=115;
     }
