@@ -190,7 +190,9 @@ final class MatchUi {
                                 jsonArray2.get(0).getAsInt(),jsonArray2.get(1).getAsInt(),
                                 jsonArray3.get(0).getAsInt(),jsonArray3.get(1).getAsInt(),
                                 label,string3,HudOverlay.teamColor(0),HudOverlay.teamColor(1),
-                                FieldCompass.matchVisible(minecraft,i,j));
+                                FieldCompass.matchVisible(minecraft,i,j),
+                                bl2 && m>=98 && 95<j-45 && ClientState.num("team")>=0
+                                    && Settings.bool("radarEnabled"));
                         } else {
                             String scores=jsonArray2.get(0).getAsInt()+"    "+string3+"    "+jsonArray2.get(1).getAsInt();
                             TeamScoreHud.compact(guiGraphics,m,20,l,scores);
