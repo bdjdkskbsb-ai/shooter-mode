@@ -387,6 +387,7 @@ final class BoardPanel {
         boolean blocked;
         boolean recovery;
         boolean reject;
+        boolean outsideDropV1;
         final Map<Integer, BoardPanel.Icon> icons = new HashMap<>();
         final Map<Integer, Integer> cells = new HashMap<>();
 
@@ -429,6 +430,8 @@ final class BoardPanel {
             state.active = jsonObject.get("active").getAsInt();
             state.blocked = jsonObject.get("blocked").getAsBoolean();
             state.reject = jsonObject.has("reject") && jsonObject.get("reject").getAsBoolean();
+            state.outsideDropV1 = jsonObject.has("outsideDropV1") && jsonObject.get("outsideDropV1").isJsonPrimitive()
+                && jsonObject.get("outsideDropV1").getAsJsonPrimitive().isBoolean() && jsonObject.get("outsideDropV1").getAsBoolean();
             if (state.rows != 0 && state.rows != 3 && state.rows != 4) {
                 throw new IllegalArgumentException();
             } else {

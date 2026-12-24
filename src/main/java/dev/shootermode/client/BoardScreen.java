@@ -264,6 +264,29 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         }
     }
 
+    /** Empty space inside the inventory/headers is not outside the inventory. */
+    private boolean outsidePersonal(double mouseX,double mouseY) {
+        if(!this.personalField || !this.menu.personal() || this.player.f_36096_!=this.f_97732_
+                || !this.menu.equals(BoardMenu.inspect(this.player,this.f_97732_))) return false;
+        BoardPanel.Fit fit=this.fit();
+        int x=fit.x(mouseX), y=fit.y(mouseY);
+        return x<0 || y<0 || x>=BoardPanel.PERSONAL_W || y>=BoardPanel.H;
+    }
+
+    private void submitOutside(String source,int button) {
+        if(!this.state.outsideDropV1) {
+            this.warn("Выброс недоступен в этом режиме или на этой версии сервера");
+            return;
+        }
+        if(this.state.rev<1L || this.waiting) {
+            this.warn("Дождитесь ответа сервера");
+            return;
+        }
+        this.waiting=true;
+        this.ticks=0;
+        Net.toServer("fieldBoard",this.state.rev+" drop "+source+" "+button);
+    }
+
     private void submit(int i, int j, boolean bl) {
         if (this.state.rev >= 1L && !this.waiting) {
             this.waiting = true;
@@ -438,6 +461,11 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                         }
                     }
                 } else {
+                    // A real native carried stack is already in the server menu. Left click
+                    // drops the carried amount; right click drops one. Do not select or move
+                    // anything on a blank area within the panel.
+                    if (box==null && outsidePersonal(d,e) && !this.f_97732_.m_142621_().m_41619_())
+                        this.submitOutside("cursor",i);
                     return true;
                 }
             }
@@ -462,6 +490,8 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             try {
                 BoardPanel.Box box1 = this.at(d, e);
                 if (box1 == null || !box1.editable()) {
+                    if(box1==null && this.moved && outsidePersonal(d,e))
+                        this.submitOutside(Integer.toString(box.id()),0);
                     return true;
                 }
 

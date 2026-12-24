@@ -6,6 +6,8 @@ import dev.shootermode.game.GameManager;
 import dev.shootermode.game.PlayerData;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.SurvivalEvents;
+import dev.shootermode.survival.SurvivalLaunch;
+import dev.shootermode.survival.CurrencyItems;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import java.lang.ref.WeakReference;
 import java.util.Collections;
@@ -16,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -123,7 +126,8 @@ public final class BoardTransfer {
 
         BoardTransfer.Ticket ticket = new BoardTransfer.Ticket(
             NEXT.incrementAndGet(), l, new WeakReference<>(abstractContainerMenu), itemStack, itemStack.m_41777_(), itemStacks, pvp,
-            pvp ? null : DeviceTransfers.View.capture(serverPlayer)
+            pvp ? null : DeviceTransfers.View.capture(serverPlayer),
+            !pvp && abstractContainerMenu==serverPlayer.f_36095_ ? SurvivalLaunch.ordinaryDropSession(serverPlayer):0L
         );
         JsonObject jsonObject = new JsonObject();
         jsonObject.addProperty("rev", ticket.revision);
@@ -138,6 +142,7 @@ public final class BoardTransfer {
             describe(serverPlayer, jsonObject);
         }
         jsonObject.addProperty("reject", bl);
+        jsonObject.addProperty("outsideDropV1",ticket.dropSession>0L);
         tickets.put(serverPlayer, ticket);
         Net.toPlayer(serverPlayer, "fieldBoard", jsonObject.toString());
     }
@@ -167,7 +172,8 @@ public final class BoardTransfer {
                     long l = serverPlayer.m_284548_().m_46467_();
                     boolean bl = "view".equals(string1);
                     boolean bl1 = !bl && string1.matches("[0-9]{1,18} sell [0-9]{1,2} [1-9][0-9]{0,2}");
-                    if (!bl && !bl1 && !string1.matches("[0-9]{1,18} [0-9]{1,4} [0-9]{1,4} [01]")) {
+                    boolean dropping = !bl && string1.matches("[0-9]{1,18} drop (?:cursor|[0-9]{1,4}) [01]");
+                    if (!bl && !bl1 && !dropping && !string1.matches("[0-9]{1,18} [0-9]{1,4} [0-9]{1,4} [01]")) {
                         return true;
                     } else {
                         long m = frames.getOrDefault(serverPlayer, Long.MIN_VALUE);
@@ -185,7 +191,10 @@ public final class BoardTransfer {
                                 }
 
                                 tickets.remove(serverPlayer);
-                                bl2 = l < ticket.tick
+                                if(dropping) {
+                                    bl2=l<ticket.tick || l-ticket.tick>600L || abstractContainerMenu!=ticket.menu.get()
+                                        || serverPlayer.m_6117_() || !drop(serverPlayer,boardMenu,ticket,strings[2],strings[3].equals("1"));
+                                } else bl2 = l < ticket.tick
                                     || l - ticket.tick > 600L
                                     || abstractContainerMenu != ticket.menu.get()
                                     || serverPlayer.m_6117_()
@@ -214,6 +223,118 @@ public final class BoardTransfer {
             } else {
                 return true;
             }
+        }
+    }
+
+    private static CompoundTag exactTag(ItemStack stack) {
+        return stack.m_41619_()?new CompoundTag():stack.m_41739_(new CompoundTag());
+    }
+
+    private static boolean exact(ItemStack actual,ItemStack expected) {
+        return same(actual,expected) && exactTag(actual).equals(exactTag(expected));
+    }
+
+    /** Ordinary game supplies only: do not route reserved categories, portable containers,
+     * optional specialist add-on gear, the worn backpack itself or its device slots. */
+    private static boolean ordinaryDropItem(ItemStack stack) {
+        if(stack.m_41619_() || stack.m_41613_()>stack.m_41741_()) return false;
+        ResourceLocation id=ForgeRegistries.ITEMS.getKey(stack.m_41720_());
+        return id!=null && (stack.m_150930_(CurrencyItems.BANKNOTE.get()) || id.m_135827_().equals("minecraft"))
+            && FieldLoadout.ordinaryThirdMismatch(stack) && BoardMenu.nestable(stack);
+    }
+
+    private static boolean dropScope(ServerPlayer player,BoardMenu menu,Ticket ticket) {
+        return player.m_6084_() && !player.m_213877_() && !player.m_6117_()
+            && player.f_8941_.m_9290_()==GameType.SURVIVAL
+            && !ticket.pvp && !match(player) && menu.personal() && player.f_36096_==player.f_36095_
+            && player.f_36096_!=null && player.f_36096_.m_6875_(player)
+            && menu.equals(BoardMenu.inspect(player,player.f_36096_))
+            && player.f_36096_==ticket.menu.get() && ticket.dropSession>0L
+            && SurvivalLaunch.ordinaryDropSession(player)==ticket.dropSession
+            && FieldPacks.startupCurrent(player)==ticket.pack && exact(ticket.pack,ticket.snapshot);
+    }
+
+    /** Spawn an ordinary vanilla item entity (the same construction and pickup delay
+     * as the existing inventory drop paths), then publish the exact source removal in
+     * the same server invocation. Retain the handle before joining the world so even
+     * an exceptional or cancelled join can discard it and preserve source ownership. */
+    private static boolean drop(ServerPlayer player,BoardMenu menu,Ticket ticket,String source,boolean one) {
+        if(!dropScope(player,menu,ticket)) return false;
+        AbstractContainerMenu container=player.f_36096_;
+        boolean cursor=source.equals("cursor");
+        Slot slot=null;
+        PrepPackSale.Plan packPlan=null;
+        CompoundTag root=null;
+        ItemStack before;
+        if(cursor) {
+            before=container.m_142621_().m_41777_();
+            if(ticket.devices==null || !exact(before,ticket.devices.cursor())) return false;
+        } else {
+            if(one || !container.m_142621_().m_41619_()) return false;
+            int id=Integer.parseInt(source);
+            if(BoardMenu.pack(id)) {
+                before=PrepPackSale.items(player).getOrDefault(id-1000,EMPTY);
+                if(!ordinaryDropItem(before)) return false;
+                packPlan=PrepPackSale.plan(player,id-1000,before,before.m_41613_());
+                if(packPlan==null) return false;
+                root=player.getPersistentData().m_128469_("PlayerPersisted").m_6426_();
+            } else {
+                if(!checked(player,menu,ticket,id) || menu.raw(id)<3 || menu.raw(id)>=36) return false;
+                slot=container.m_38853_(id);
+                if(slot.f_40218_!=player.m_150109_() || !slot.m_8010_(player)) return false;
+                before=slot.m_7993_().m_41777_();
+                if(!exact(before,ticket.slots[id])) return false;
+            }
+        }
+        if(!ordinaryDropItem(before)) return false;
+        ItemStack moving=before.m_255036_(one?1:before.m_41613_());
+        ItemStack after=one && before.m_41613_()>1?before.m_255036_(before.m_41613_()-1):EMPTY;
+        ItemEntity entity=null;
+        boolean committed=false, slotTouched=false, cursorTouched=false;
+        try {
+            entity=new ItemEntity(player.m_284548_(),player.m_20185_(),player.m_20186_()+.2,player.m_20189_(),moving.m_41777_());
+            // A deliberate discard is an ordinary short Minecraft toss. The start remains
+            // within the existing player position, rather than placing an item beyond a wall.
+            // Fixed horizontal direction avoids an immediate feet pickup when looking down.
+            float yaw=player.m_146908_();
+            double angle=Math.toRadians(Float.isFinite(yaw)?yaw:0f);
+            entity.m_20334_(-Math.sin(angle)*.30,.18,Math.cos(angle)*.30);
+            entity.m_32010_(40);
+            if(!player.m_284548_().m_7967_(entity) || entity.m_213877_() || entity.m_9236_()!=player.m_284548_()
+                    || player.m_284548_().m_8791_(entity.m_20148_())!=entity || !exact(entity.m_32055_(),moving)
+                    || !dropScope(player,menu,ticket)) return false;
+            if(cursor) {
+                if(!exact(container.m_142621_(),before)) return false;
+                cursorTouched=true;
+                container.m_142503_(after.m_41777_());
+                committed=exact(container.m_142621_(),after);
+            } else if(packPlan!=null) {
+                if(!container.m_142621_().m_41619_()) return false;
+                committed=PrepPackSale.commit(player,packPlan,root,root.m_6426_());
+            } else {
+                if(!container.m_142621_().m_41619_() || !exact(slot.m_7993_(),before)) return false;
+                slotTouched=true;
+                committed=write(slot,after) && exact(slot.m_7993_(),after);
+            }
+            return committed;
+        } catch(RuntimeException failure) {
+            return false;
+        } finally {
+            if(!committed) {
+                try {
+                    if(entity!=null && !entity.m_213877_()) entity.m_146870_();
+                } finally {
+                    if(slotTouched) {
+                        if(!exact(slot.m_7993_(),before)) write(slot,before);
+                        if(!exact(slot.m_7993_(),before)) throw new IllegalStateException("Ordinary drop slot rollback refused");
+                    }
+                    if(cursorTouched) {
+                        container.m_142503_(before.m_41777_());
+                        if(!exact(container.m_142621_(),before)) throw new IllegalStateException("Ordinary drop cursor rollback refused");
+                    }
+                }
+            }
+            player.m_150109_().m_6596_();
         }
     }
 
@@ -404,6 +525,6 @@ public final class BoardTransfer {
         }
     }
 
-    private record Ticket(long revision, long tick, WeakReference<AbstractContainerMenu> menu, ItemStack pack, ItemStack snapshot, ItemStack[] slots, boolean pvp, DeviceTransfers.View devices) {
+    private record Ticket(long revision, long tick, WeakReference<AbstractContainerMenu> menu, ItemStack pack, ItemStack snapshot, ItemStack[] slots, boolean pvp, DeviceTransfers.View devices,long dropSession) {
     }
 }
