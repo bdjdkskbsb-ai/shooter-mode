@@ -199,7 +199,7 @@ final class BoardPanel {
             for(int index=0;index<2;index++){
                 int x=35+index*27;
                 int color=this.state.active==index+1?InventoryInk.GOLD:InventoryInk.QUIET;
-                String primary=FieldActions.devicePrimary(index), secondary=FieldActions.deviceSecondary(index);
+                String primary=FieldActions.deviceUiPrimary(index), secondary=FieldActions.deviceUiSecondary(index);
                 float cap=Math.min(5.3f,5.3f*25f/Math.max(1f,InventoryInk.width(primary,5.3f,true)));
                 InventoryInk.center(guiGraphics,primary,x+11,131.8f,26,cap,color,true);
                 if(!secondary.isEmpty()){
