@@ -167,7 +167,18 @@ final class SupplyDrawing {
                     InventoryInk.cursor(guiGraphics,font,moving,i,j,survivalShopScreen.turned);
                 }
             }
-            if (!deviceRoute && !survivalShopScreen.drag.isEmpty() && !survivalShopScreen.held.m_41619_()) {
+            boolean personalRoute=!deviceRoute && survivalShopScreen.personalDragRoute(box,i,j);
+            if(personalRoute && !survivalShopScreen.held.m_41619_()) {
+                ItemStack moving=survivalShopScreen.held.m_255036_(survivalShopScreen.units);
+                boolean valid=survivalShopScreen.personalCanTo(boardPanel,box,i,j);
+                if(box!=null) BoardPanel.highlight(guiGraphics,box,moving,survivalShopScreen.turned,valid);
+                else if(i>=235 && i<415 && j>=49 && j<169) {
+                    int x=235+(i-235)/20*20,y=49+(j-49)/20*20;
+                    InventoryInk.fill(guiGraphics,x,y,x+20,y+20,valid?-2007972484:-1997578416);
+                }
+                InventoryInk.cursor(guiGraphics,font,moving,i,j,survivalShopScreen.turned);
+            }
+            if (!deviceRoute && !personalRoute && !survivalShopScreen.drag.isEmpty() && !survivalShopScreen.held.m_41619_()) {
                 boolean bl2 = SurvivalShopScreen.nativeId(survivalShopScreen.drag);
                 if (bl2 && i >= 235 && i < 415 && j >= 49 && j < 169) {
                     String string3 = at(survivalShopScreen.positions, i, j);

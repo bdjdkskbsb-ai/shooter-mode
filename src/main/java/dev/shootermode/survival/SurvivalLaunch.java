@@ -156,7 +156,7 @@ public final class SurvivalLaunch {
     private static void arrange(ServerPlayer serverPlayer, JsonObject jsonObject) {
         if (jsonObject.has("sale") || jsonObject.has("cash")) {
             warehouse(serverPlayer, SupplyAccount.economy(serverPlayer, jsonObject, persisted(serverPlayer)));
-        } else if (jsonObject.has("deviceMove") || jsonObject.has("packMove")) {
+        } else if (jsonObject.has("deviceMove") || jsonObject.has("packMove") || jsonObject.has("personalMove")) {
             warehouse(serverPlayer, SupplyAccount.deviceMove(serverPlayer, jsonObject, persisted(serverPlayer)));
         } else if (jsonObject.has("exchange")) {
             warehouse(serverPlayer, SupplyAccount.exchange(serverPlayer, jsonObject, persisted(serverPlayer)));

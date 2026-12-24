@@ -78,6 +78,7 @@ final class SurvivalShopScreen extends SelectScreen {
     boolean medical;
     boolean protectedPrep;
     boolean equipmentPrep;
+    boolean prepTransferV1;
     int missing = -1;
     int units = 1;
     int mouseX;
@@ -405,6 +406,8 @@ final class SurvivalShopScreen extends SelectScreen {
         this.missing = number(jsonObject, "ammoWarning", -1, 0, 36);
         this.protectedPrep = jsonObject.has("protectedPrep") && jsonObject.get("protectedPrep").getAsBoolean();
         this.equipmentPrep = jsonObject.has("devicePrepEnabled") && jsonObject.get("devicePrepEnabled").getAsBoolean();
+        this.prepTransferV1 = jsonObject.has("prepTransferV1") && jsonObject.get("prepTransferV1").isJsonPrimitive()
+            && jsonObject.get("prepTransferV1").getAsJsonPrimitive().isBoolean() && jsonObject.get("prepTransferV1").getAsBoolean();
         if (!this.positions.containsKey(this.selected)) {
             this.selected = this.positions.keySet().stream().findFirst().orElse("");
         }
@@ -523,7 +526,7 @@ final class SurvivalShopScreen extends SelectScreen {
             }
         } else {
             this.read(jsonObject);
-            this.status = ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string)) ? "Перенос выполнен" : "";
+            this.status = ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string) || "personalMove".equals(string)) ? "Перенос выполнен" : "";
             if ("sale".equals(string) || "cash".equals(string)) {
                 this.status = "sale".equals(string) ? "Продажа выполнена" : "Счёт обновлён";
                 this.plan.clear();
@@ -951,6 +954,10 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void shift(String string) {
+        if(packItemId(string)) {
+            this.status="Выберите ячейку назначения";
+            return;
+        }
         if (equipmentId(string)) {
             this.moveDevice(string,"warehouse",0,false);
             return;
@@ -1077,6 +1084,70 @@ final class SurvivalShopScreen extends SelectScreen {
             (!BoardMenu.grid(raw) || FieldGrid.fits(panel.view,moving,raw,this.turned,-1));
     }
 
+    private static boolean ordinaryNative(String id) { return id.matches("\\$(?:[3-9]|[12][0-9]|3[0-5])"); }
+    private static boolean packItemId(String id) { return id.matches("p(?:[0-9]|[12][0-9]|3[0-5])"); }
+
+    boolean personalDragRoute(BoardPanel.Box box,int x,int y) {
+        return !this.drag.isEmpty() && (packItemId(this.drag)
+            || box!=null && (ordinaryNative(this.drag) && x<216
+                || BoardMenu.pack(box.target()) && this.stored.containsKey(this.drag)));
+    }
+
+    boolean personalCanTo(BoardPanel panel,BoardPanel.Box box,int x,int y) {
+        if(!this.prepTransferV1 || !this.deviceReady() || this.held.m_41619_() || this.units<1 || this.units>this.quantity(this.drag)) return false;
+        if(packItemId(this.drag) && shelfPoint(x,y)) {
+            String target=SupplyDrawing.at(this.positions,x,y);
+            if(!target.isEmpty()) {
+                ItemStack existing=this.actual(target);
+                return this.stored.containsKey(target) && !existing.m_41619_() && existing.m_41720_()==this.held.m_41720_()
+                    && existing.m_41613_()+this.units<=existing.m_41741_();
+            }
+            int wx=FieldGrid.width(this.held,this.turned),hy=FieldGrid.height(this.held,this.turned);
+            int cx=(x-235)/20,cy=(y-49)/20;
+            if(cx+wx>9 || cy+hy>6) return false;
+            for(int i=0;i<wx;i++) for(int j=0;j<hy;j++)
+                if(!SupplyDrawing.at(this.positions,235+(cx+i)*20+1,49+(cy+j)*20+1).isEmpty()) return false;
+            return true;
+        }
+        if(box==null || !box.editable()) return false;
+        int raw=box.raw();
+        if(BoardMenu.pack(box.target())) {
+            int ignore=packItemId(this.drag) && this.units==this.quantity(this.drag)?1000+Integer.parseInt(this.drag.substring(1)):-1;
+            return BoardMenu.nestable(this.held) && this.state.fits(box.target(),BoardMenu.width(this.held,this.turned),BoardMenu.height(this.held,this.turned),ignore);
+        }
+        if(raw<3 || raw>=36 || !FieldLoadout.accepts(raw,this.held) || this.drag.equals("$"+raw)) return false;
+        if(!box.stack().m_41619_()) {
+            if(BoardMenu.grid(raw) && box.id()!=raw) return false;
+            return (packItemId(this.drag)?box.stack().m_41720_()==this.held.m_41720_():ItemStack.m_150942_(box.stack(),this.held))
+                && box.stack().m_41613_()+this.units<=box.stack().m_41741_();
+        }
+        int ignore=ordinaryNative(this.drag) && this.units==this.quantity(this.drag)?raw(this.drag):-1;
+        return !BoardMenu.grid(raw) || FieldGrid.fits(panel.view,this.held,raw,this.turned,ignore);
+    }
+
+    private void movePersonal(BoardPanel panel,BoardPanel.Box box,int x,int y) {
+        if(!this.prepTransferV1) {
+            this.status="Обновите мод на сервере для переноса";
+            return;
+        }
+        if(!this.personalCanTo(panel,box,x,y)) {
+            this.status="Недоступная ячейка или недостаточно места";
+            return;
+        }
+        String to; int at=0;
+        if(shelfPoint(x,y)) {
+            String target=SupplyDrawing.at(this.positions,x,y);
+            to=target.isEmpty()?"warehouse":target;
+            at=target.isEmpty()?new WarehouseGrid.Pos((x-235)/20,(y-49)/20,this.turned).encode():this.positions.get(target).encode();
+        } else if(BoardMenu.pack(box.target())) to="p"+(box.target()-1000);
+        else to="$"+box.raw();
+        JsonObject op=new JsonObject();
+        op.addProperty("from",this.drag);op.addProperty("to",to);op.addProperty("n",this.units);
+        op.addProperty("at",at);op.addProperty("turn",this.turned?1:0);
+        JsonObject req=this.request("warehouse");req.addProperty("quote",this.quote);req.add("personalMove",op);
+        this.send("personalMove",req);
+    }
+
     private void moveDevice(String from,String to,int at,boolean turn) {
         if (!this.deviceReady()) {
             this.status="Сначала снимите план комплекта или обновите склад";
@@ -1099,6 +1170,10 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     ItemStack actual(String string) {
+        if(packItemId(string)) {
+            BoardPanel.Icon icon=this.state.icons.get(1000+Integer.parseInt(string.substring(1)));
+            return icon==null?BoardPanel.EMPTY:icon.item();
+        }
         if (equipmentId(string)) {
             int cell=string.equals("worn") ? 1100 : string.equals("d1") ? 1101 : 1102;
             BoardPanel.Icon icon=this.state.icons.get(this.state.cells.getOrDefault(cell,cell));
@@ -1214,6 +1289,10 @@ final class SurvivalShopScreen extends SelectScreen {
                     } else {
                         this.moveDevice(this.drag,"$"+deviceBox.raw(),0,this.turned);
                     }
+                    return;
+                }
+                if(this.personalDragRoute(deviceBox,i,j)) {
+                    this.movePersonal(panel,deviceBox,i,j);
                     return;
                 }
                 if (i >= 216) {
@@ -1378,7 +1457,9 @@ final class SurvivalShopScreen extends SelectScreen {
                             if (!this.fromPlan && box1 != null && !box1.stack().m_41619_()) {
                                 String device=box1.target()==1100 ? "worn" : deviceTarget(box1);
                                 int l = box1.raw()==40 && (FieldDeviceSlots.kind(box1.stack())>0 || packStack(box1.stack())) ? 40 : owner(box1);
-                                if (!device.isEmpty() && box1.editable()) {
+                                if(BoardMenu.pack(box1.target()) && BoardMenu.pack(box1.id()) && box1.editable()) {
+                                    string="p"+(box1.id()-1000);
+                                } else if (!device.isEmpty() && box1.editable()) {
                                     string=device;
                                 } else if (l < 0) {
                                     this.status = "Сначала переложите в карман";
@@ -1392,11 +1473,11 @@ final class SurvivalShopScreen extends SelectScreen {
                         if (string.isEmpty()) {
                             return true;
                         } else {
-                            if (!string.equals(this.selected) || nativeId(string) || equipmentId(string) || this.stored.containsKey(string) || this.fromPlan) {
+                            if (!string.equals(this.selected) || nativeId(string) || equipmentId(string) || packItemId(string) || this.stored.containsKey(string) || this.fromPlan) {
                                 this.select(string);
                             }
 
-                            boolean bl = nativeId(string) || equipmentId(string) || this.stored.containsKey(string);
+                            boolean bl = nativeId(string) || equipmentId(string) || packItemId(string) || this.stored.containsKey(string);
                             if (i == 1 && !bl) {
                                 this.undo(string);
                                 return true;
@@ -1412,6 +1493,8 @@ final class SurvivalShopScreen extends SelectScreen {
                                 if (m_96638_()) {
                                     if (this.fromPlan) {
                                         this.undo(string);
+                                    } else if(packItemId(string)) {
+                                        this.status="Выберите ячейку назначения";
                                     } else {
                                         this.shift(string);
                                     }
@@ -1424,7 +1507,7 @@ final class SurvivalShopScreen extends SelectScreen {
                                     this.held = this.actual(string).m_41777_();
                                     this.turned = this.fromPlan
                                         ? this.plan.get(string).turn()
-                                        : (equipmentId(string) ? false : nativeId(string) ? FieldGrid.turned(this.held) : this.positions.get(string).rotated());
+                                        : (equipmentId(string) ? false : packItemId(string) ? this.state.icons.get(1000+Integer.parseInt(string.substring(1))).rotated() : nativeId(string) ? FieldGrid.turned(this.held) : this.positions.get(string).rotated());
                                     return true;
                                 }
                             }
