@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.101
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.101) · [PR №29](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/29) (интеграция №26/27).
+
+- Компактный верхний компас HUD с обычным направлением, сторонами света и градусами; остальной HUD сохранён. Группы кнопок K → Конфиг выровнены по центру и размерам, действия сохранены.
+- 418/418 фактических проверок (130 компас, 234 конфиг, 54 регрессия переносов Alpha100) и 33/33 проверок видимости по реальным кадрам. Повторная сборка совпала побайтно. LAN, полный профиль владельца, активный PvP, нативный выбор файла отдельно не перепроверялись.
+
+`shootermode-0.2.1-survival-alpha.101.jar` · 3 346 925 байт
+
+SHA-256 `355d5eb1ba7d61b24485148324e102a009cdfbd31ada9fbdcefbf93466676917`
+
 # 0.2.1-survival-alpha.100
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.100) · [PR №28](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/28).
