@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.112
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.112) · [PR №46](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/46).
+
+- Обычный паркур активного участника PvP: подъём 3 блока при ходьбе и 4 при спринте. Существующие ограничения геометрии и механика Survival сохранены. Допуск привязан к действительному появлению в текущем раунде. Сетевой протокол 36, прежняя версия явно несовместима.
+- 304/304 фактических проверок (190 нейтральный двухклиентный TDM,72 Survival,4 отказ несовместимого клиента,38 обычный инвентарь). Сценарии Creative, наблюдателя, респауна и смены измерения статически проверены, не в игре; полный профиль не перепроверялся. Две сборки побайтно совпали.
+
+`shootermode-0.2.1-survival-alpha.112.jar` · 3 417 375 байт
+
+SHA-256 `7f7c7176a400f9c82221b7670a7811c5d424fc038d4ed16347066b889ecf519d`
+
 # 0.2.1-survival-alpha.111
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.111) · [PR №45](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/45) (интеграция №44).
