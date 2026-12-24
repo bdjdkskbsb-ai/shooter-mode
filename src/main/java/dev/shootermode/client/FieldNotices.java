@@ -199,6 +199,13 @@ final class FieldNotices {
         }
     }
 
+    /** The normal left notice region may reach the top compass at a small GUI width. */
+    static boolean compassMayOverlap(Minecraft mc,int compassLeft) {
+        var first=queue.peekFirst();
+        // Exactly the width formula of the existing first (topmost) ordinary notice.
+        return first!=null && compassLeft<8+Math.max(100,Math.min(188,mc.f_91062_.m_92895_(first.text)+20));
+    }
+
     private static int matchNoticeTop(int i, boolean bl) {
         return i >= 123 ? 55 : (bl ? 55 : 53);
     }
