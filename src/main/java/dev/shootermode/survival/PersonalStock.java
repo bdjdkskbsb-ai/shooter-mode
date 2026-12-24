@@ -542,7 +542,7 @@ final class PersonalStock {
         String from=f.getAsString(),to=t.getAsString();
         int n=number(op,"n",127),at=number(op,"at",108),turn=number(op,"turn",1);
         if(n<1 || at<0 || turn<0 || from.length()>12 || to.length()>12) return LOCK;
-        int source=ordinaryRaw(from), dest=ordinaryRaw(to), packSource=packCell(from), packDest=packCell(to);
+        int source="$2".equals(from)?2:ordinaryRaw(from), dest=ordinaryRaw(to), packSource=packCell(from), packDest=packCell(to);
         boolean stockSource=index(from)>=0, stockDest=index(to)>=0 || to.equals("warehouse");
         if (!(source>=0 || packSource>=0 || stockSource) || !(dest>=0 || packDest>=0 || stockDest)
                 || source>=0 && source==dest || stockSource && packDest<0 || stockDest && packSource<0
@@ -561,6 +561,7 @@ final class PersonalStock {
             Slot slot=owned(player,source);
             if(slot==null || !slot.m_8010_(player)) return LOCK;
             original=slot.m_7993_().m_41777_();
+            if(source==2 && !FieldLoadout.ordinaryThirdMismatch(original)) return LOCK;
         } else if(packSource>=0) original=pack.item(packSource);
         else original=shelf.items.get(from);
         if(!valid(original) || n>original.m_41613_() || !same(original,ItemStack.m_41712_(write(original).m_6426_()))) return STALE;

@@ -1085,11 +1085,12 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private static boolean ordinaryNative(String id) { return id.matches("\\$(?:[3-9]|[12][0-9]|3[0-5])"); }
+    private boolean ordinaryRecoverySource() { return "$2".equals(this.drag) && FieldLoadout.ordinaryThirdMismatch(this.held); }
     private static boolean packItemId(String id) { return id.matches("p(?:[0-9]|[12][0-9]|3[0-5])"); }
 
     boolean personalDragRoute(BoardPanel.Box box,int x,int y) {
         return !this.drag.isEmpty() && (packItemId(this.drag)
-            || box!=null && (ordinaryNative(this.drag) && x<216
+            || box!=null && ((ordinaryNative(this.drag) || ordinaryRecoverySource()) && x<216
                 || BoardMenu.pack(box.target()) && this.stored.containsKey(this.drag)));
     }
 
@@ -1121,7 +1122,7 @@ final class SurvivalShopScreen extends SelectScreen {
             return (packItemId(this.drag)?box.stack().m_41720_()==this.held.m_41720_():ItemStack.m_150942_(box.stack(),this.held))
                 && box.stack().m_41613_()+this.units<=box.stack().m_41741_();
         }
-        int ignore=ordinaryNative(this.drag) && this.units==this.quantity(this.drag)?raw(this.drag):-1;
+        int ignore=(ordinaryNative(this.drag) || ordinaryRecoverySource()) && this.units==this.quantity(this.drag)?raw(this.drag):-1;
         return !BoardMenu.grid(raw) || FieldGrid.fits(panel.view,this.held,raw,this.turned,ignore);
     }
 

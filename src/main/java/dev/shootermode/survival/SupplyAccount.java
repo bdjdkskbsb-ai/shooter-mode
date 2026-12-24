@@ -34,6 +34,8 @@ final class SupplyAccount {
 
     static void quote(ServerPlayer serverPlayer, CompoundTag compoundTag, JsonObject jsonObject) {
         String problem = SurvivalLaunch.economyProblem(serverPlayer);
+        if(SurvivalLaunch.devicePrepProblem(serverPlayer)==null && SurvivalEvents.activeIn(serverPlayer.m_284548_()))
+            dev.shootermode.survival.pack.FieldLoadout.normalizeOrdinaryThird(serverPlayer);
         SupplyAccount.Quote quote = new SupplyAccount.Quote(UUID.randomUUID().toString(), balance(compoundTag), Map.copyOf(StartupWarehouse.read(compoundTag)),
             problem == null, SurvivalLaunch.devicePrepProblem(serverPlayer) == null,
             SurvivalLaunch.economySession(serverPlayer), SurvivalEvents.activeIn(serverPlayer.m_284548_()));

@@ -1,4 +1,6 @@
 {
+  "gui.shootermode.reserved.recovery_short": "Slot 3: removal only",
+  "gui.shootermode.reserved.recovery": "Slot 3: no free space. Item kept; move it to an ordinary slot or backpack.",
   "gui.shootermode.hud.vital.health": "Health",
   "gui.shootermode.hud.vital.armour": "Armour",
   "gui.shootermode.hud.vital.food": "Food",

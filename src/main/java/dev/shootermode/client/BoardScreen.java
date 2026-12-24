@@ -626,7 +626,10 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             color = allowed ? InventoryInk.VALID : InventoryInk.ALERT;
         } else if (cell != null && !cell.stack().m_41619_()) {
             int w = cell.width(), h = cell.height();
-            if (cell.compressed(this.menu)) {
+            if(cell.raw()==2 && FieldLoadout.ordinaryThirdMismatch(cell.stack())) {
+                detail=Component.m_237115_("gui.shootermode.reserved.recovery_short").getString();
+                color=InventoryInk.ALERT;
+            } else if (cell.compressed(this.menu)) {
                 detail = "Нужно место   " + FieldGrid.width(cell.stack(), cell.rotated()) + " × " + FieldGrid.height(cell.stack(), cell.rotated());
                 color = InventoryInk.GOLD;
             } else {

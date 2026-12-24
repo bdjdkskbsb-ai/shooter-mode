@@ -1,4 +1,6 @@
 {
+  "gui.shootermode.reserved.recovery_short": "Ячейка 3: только извлечение",
+  "gui.shootermode.reserved.recovery": "Ячейка 3: нет свободного места. Предмет сохранён; переместите его в обычную ячейку или рюкзак.",
   "gui.shootermode.hud.vital.health": "Здоровье",
   "gui.shootermode.hud.vital.armour": "Броня",
   "gui.shootermode.hud.vital.food": "Еда",
