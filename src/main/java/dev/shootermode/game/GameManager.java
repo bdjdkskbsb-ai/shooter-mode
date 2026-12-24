@@ -9,6 +9,7 @@ import dev.shootermode.data.MapData;
 import dev.shootermode.data.Settings;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.SurvivalEvents;
+import dev.shootermode.survival.MatchMantlePermit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -195,6 +196,7 @@ public final class GameManager {
         }
 
         state = GameManager.State.COUNTDOWN;
+        MatchMantlePermit.beginRound(server);
         phaseTicks = Settings.integer("countdown") * 20;
 
         for (PlayerData playerData1 : players.values()) {
@@ -216,6 +218,7 @@ public final class GameManager {
     private static void startRound() {
         MapRestore.flush();
         state = GameManager.State.RUNNING;
+        MatchMantlePermit.running();
         roundTicks = Settings.integer("roundTime") * 60 * 20;
 
         for (PlayerData playerData : players.values()) {
@@ -450,6 +453,7 @@ public final class GameManager {
     }
 
     private static void spawnPlayer(ServerPlayer serverPlayer, PlayerData playerData) {
+        MatchMantlePermit.beforeSpawn(serverPlayer);
         if (playerData.pendingClass != null) {
             playerData.classId = playerData.pendingClass;
             playerData.pendingClass = null;
@@ -463,6 +467,7 @@ public final class GameManager {
         serverPlayer.getPersistentData().m_128473_("shootermode_downed");
         serverPlayer.m_143403_(GameType.SURVIVAL);
         MapData.Pos pos = pickSpawn(playerData);
+        ServerLevel approvedLevel=pos==null?null:level(pos.dim);
         if (pos != null) {
             teleport(serverPlayer, pos);
         }
@@ -479,6 +484,7 @@ public final class GameManager {
         }
 
         playerData.status = PlayerData.Status.ALIVE;
+        if(pos!=null && approvedLevel!=null) MatchMantlePermit.approvedSpawn(serverPlayer,playerData,approvedLevel,pos.x,pos.y,pos.z);
         playerData.downedTicks = 0;
         playerData.invuln = Settings.integer("respawnInvuln") * 20;
         serverPlayer.m_5661_(Component.m_237113_("Класс: " + (classDef == null ? "?" : classDef.name)).m_130940_(ChatFormatting.AQUA), true);
@@ -1174,6 +1180,7 @@ public final class GameManager {
     }
 
     private static void end(Component component) {
+        MatchMantlePermit.endRound();
         state = GameManager.State.ENDING;
         MapRestore.beginRestore();
         phaseTicks = 200;
@@ -1231,6 +1238,7 @@ public final class GameManager {
             }
         }
 
+        MatchMantlePermit.endRound();
         removeTeams();
         players.clear();
         caps.clear();
