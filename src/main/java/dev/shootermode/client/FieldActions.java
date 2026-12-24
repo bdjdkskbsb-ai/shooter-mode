@@ -42,9 +42,26 @@ final class FieldActions {
         if(!FieldDeviceHud.aliasAvailable(Minecraft.m_91087_(),index+1)||FieldDeviceHud.registeredAlias(index+1)) return "";
         return ACTIONS[index].m_90862_() ? "" : label(index);
     }
+    /** Display the legacy alias first, omitting only the unchanged default bracket shortcut.
+     * Keep genuine remaps visible; if another mapping owns the alias, show the actual key. */
+    static String deviceUiPrimary(int index) {
+        return FieldDeviceHud.aliasAvailable(Minecraft.m_91087_(),index+1) ? "Alt+"+(index+1) : deviceUiKey(index);
+    }
+    static String deviceUiSecondary(int index) {
+        if(deviceSecondary(index).isEmpty()) return "";
+        KeyMapping key=ACTIONS[index];
+        if(key.getKeyModifier()==KeyModifier.NONE && key.getKey().m_84868_()==InputConstants.Type.KEYSYM
+                && key.getKey().m_84873_()==(index==0?91:93)) return "";
+        return deviceUiKey(index);
+    }
+    private static String deviceUiKey(int index) {
+        // Spell out bracket remaps or fallback labels instead of displaying ambiguous punctuation.
+        String current=label(index);
+        return current.replace("[","Left bracket").replace("]","Right bracket");
+    }
     static String deviceHint(int index) {
-        String secondary=deviceSecondary(index);
-        return devicePrimary(index)+(secondary.isEmpty()?"":" / "+secondary);
+        String secondary=deviceUiSecondary(index);
+        return deviceUiPrimary(index)+(secondary.isEmpty()?"":" / "+secondary);
     }
 
     static boolean vanillaHotbar(Minecraft mc, KeyMapping other) {

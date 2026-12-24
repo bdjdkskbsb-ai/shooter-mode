@@ -191,14 +191,14 @@ final class PdaMapScreen extends Screen {
             )
         );
         this.playerChat.m_257544_(Tooltip.m_257550_(tr("chat_intercepts_hint")));
-        int returnWidth=Math.min(94,this.w/3);
+        int returnWidth=returnButtonWidth();
         this.returnAction=this.m_142416_(DeviceSkin.key(
-            PdaReturnScreen.tr(returnWidth<74?"action_short":"action"),
+            PdaReturnScreen.tr(this.f_96547_.m_92895_(PdaReturnScreen.tr("action").getString())+8<=returnWidth?"action":"action_short"),
             button -> {
                 if(this.f_96541_!=null && this.f_96541_.f_91080_==this && FieldUiState.voluntaryReturnAvailable(this.f_96541_))
                     this.f_96541_.m_91152_(new PdaReturnScreen(this));
             },this.x+this.w-returnWidth-12,this.y+9,returnWidth,13));
-        this.returnAction.m_257544_(Tooltip.m_257550_(PdaReturnScreen.tr("action")));
+        this.returnAction.m_257544_(Tooltip.m_257550_(PdaReturnScreen.tr("action_hint")));
         this.label.m_94151_(string -> this.refreshControls());
         this.pdaChat.setup();
         this.refreshControls();
@@ -277,7 +277,7 @@ final class PdaMapScreen extends Screen {
             this.returnAction.f_93623_=eligible;
             if(this.returnNotice!=null && this.ticks<returnNoticeUntil)
                 this.returnAction.m_257544_(Tooltip.m_257550_(this.returnNotice));
-            else this.returnAction.m_257544_(Tooltip.m_257550_(PdaReturnScreen.tr("action")));
+            else this.returnAction.m_257544_(Tooltip.m_257550_(PdaReturnScreen.tr("action_hint")));
         }
         this.pdaChat.refresh();
     }
@@ -490,7 +490,7 @@ final class PdaMapScreen extends Screen {
         DeviceSkin.topRail(guiGraphics, this.x + 10, this.y + 8, this.w - 20, false);
         DeviceSkin.well(guiGraphics, this.x + 8, this.viewY - 1, this.side - 10, this.notesBottom() - this.viewY + 1, false);
         DeviceSkin.well(guiGraphics, this.viewX, this.viewY, this.viewW, this.viewH, false);
-        int k = Math.min(94, this.w / 3);
+        int k = returnButtonWidth();
         boolean returningNotice=this.returnNotice!=null && this.ticks<this.returnNoticeUntil;
         if(returningNotice){
             this.line(guiGraphics,this.returnNotice.getString(),this.x+16,this.y+12,Math.max(1,this.w-k-34),ACCENT);
@@ -516,6 +516,11 @@ final class PdaMapScreen extends Screen {
         }
 
         super.m_88315_(guiGraphics, i, j, f);
+    }
+
+    /** Reserve the same exact width in the button and header; keep the balance rail separate. */
+    private int returnButtonWidth() {
+        return Math.min(Math.max(94,this.f_96547_.m_92895_(PdaReturnScreen.tr("action").getString())+8),this.w/3);
     }
 
     /** Reuses the existing top rail: no viewport/tab/footer geometry changes. */
