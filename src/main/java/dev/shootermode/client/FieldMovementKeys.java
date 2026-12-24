@@ -25,6 +25,11 @@ public final class FieldMovementKeys {
     static int wait;
     private static boolean rawProne;
     private static boolean latchedP;
+    private static boolean sprintChord;
+    private static int sprintStandRetry;
+    // The existing server gate is four ticks. Retry once if the first request
+    // races that gate; an explicit up or blocked response ends the attempt.
+    private static final int STAND_RETRY_TICKS = 7;
 
     public static void register() {
         MantleClient.register();
@@ -51,6 +56,8 @@ public final class FieldMovementKeys {
         latchedP = false;
         rawProne = false;
         previousP = false;
+        sprintChord = false;
+        sprintStandRetry = 0;
         forced = false;
         wait = 0;
     }
@@ -75,6 +82,7 @@ public final class FieldMovementKeys {
                 clear();
                 return true;
             } else if ("blocked".equals(string1)) {
+                sprintStandRetry = 0;
                 owner.m_5661_(Component.m_237115_("gui.shootermode.cannot_stand"), true);
                 return true;
             } else if (!"down".equals(string1)) {
@@ -157,7 +165,15 @@ public final class FieldMovementKeys {
             clear();
         }
 
-        if (SurvivalControls.ready(minecraft)) {
+        boolean ready = SurvivalControls.ready(minecraft);
+        // Use the configured movement mappings, not physical Ctrl/W codes.
+        boolean chord = ready && minecraft.f_91066_.f_92085_.m_90857_()
+            && minecraft.f_91066_.f_92091_.m_90857_();
+        boolean freshChord = chord && !sprintChord;
+        sprintChord = chord;
+        if (!chord || !forced) sprintStandRetry = 0;
+
+        if (ready) {
             KeyMapping keyMapping = minecraft.f_91066_.f_92092_;
             KeyMapping keyMapping1 = minecraft.f_91066_.f_92094_;
             if (SurvivalControls.claims(PRONE, keyMapping)) {
@@ -173,7 +189,17 @@ public final class FieldMovementKeys {
                     && !SurvivalControls.occupied(PRONE)
                     && !SurvivalControls.same(PRONE, SurvivalControls.DROP)
                     && !SurvivalControls.same(PRONE, SurvivalControls.GRENADES)) {
+                    sprintStandRetry = 0;
                     Net.toServer("fieldMotion", forced ? "up" : "down");
+                } else if (forced && chord) {
+                    // Do not change pose locally. Existing server clearance,
+                    // eligibility and acknowledgement remain authoritative.
+                    if (freshChord) {
+                        sprintStandRetry = STAND_RETRY_TICKS;
+                        Net.toServer("fieldMotion", "up");
+                    } else if (sprintStandRetry > 0 && --sprintStandRetry == 0) {
+                        Net.toServer("fieldMotion", "up");
+                    }
                 }
             }
         }
