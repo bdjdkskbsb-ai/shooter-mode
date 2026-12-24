@@ -117,6 +117,8 @@ final class FieldDisplay {
 
                 FieldVitals.draw(minecraft,guiGraphics,layout,bl1);
                 if (!bl && !bl1) FieldCompass.draw(minecraft,guiGraphics,localPlayer);
+                else if (bl && !bl1 && FieldCompass.matchVisible(minecraft,i,j))
+                    FieldCompass.drawMatch(minecraft,guiGraphics,localPlayer);
                 guiGraphics.m_280262_();
             }
         }
