@@ -2,7 +2,6 @@ package dev.shootermode.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.shootermode.net.Net;
-import dev.shootermode.survival.pack.FieldPacks;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -12,7 +11,6 @@ import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Interaction;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut;
@@ -116,28 +114,7 @@ public final class RecoveryClient {
                         && !(minecraft.f_91074_.m_20280_(interaction) > 2304.0)
                         && interaction.m_7770_() != null
                         && "Рюкзак · ПКМ".equals(interaction.m_7770_().getString())) {
-                        poseStack.m_85836_();
-
-                        try {
-                            poseStack.m_85837_(
-                                interaction.m_20185_() - vec3.f_82479_, interaction.m_20186_() + 0.42 - vec3.f_82480_, interaction.m_20189_() - vec3.f_82481_
-                            );
-                            poseStack.m_252781_(camera.m_253121_());
-                            poseStack.m_85841_(1.2F, 1.2F, 1.2F);
-                            minecraft.m_91291_()
-                                .m_269128_(
-                                    FieldPacks.FIELD.get().m_7968_(),
-                                    ItemDisplayContext.FIXED,
-                                    12583104,
-                                    655360,
-                                    poseStack,
-                                    minecraft.m_91269_().m_110104_(),
-                                    minecraft.f_91073_,
-                                    0
-                                );
-                        } finally {
-                            poseStack.m_85849_();
-                        }
+                        RecoveryPackVisual.render(minecraft, interaction, poseStack, camera, vec3);
                     }
                 }
             }
