@@ -186,9 +186,9 @@ final class FieldNotices {
 
                             int q = HudInk.noticeTone(string);
                             int r = Math.max(100, Math.min(p, font.m_92895_(notice.text) + 20));
-                            HudInk.card(guiGraphics,m,n,r,22);
-                            HudInk.accent(guiGraphics,m+3,n+4,14,q);
-                            TerminalUi.label(guiGraphics,font,notice.text,m+9,n+7,r-16,HudInk.PAPER);
+                            AdminInk.round(guiGraphics,m,n,r,16,4,0xb51a1b1e);
+                            HudInk.accent(guiGraphics,m+2,n+3,10,q);
+                            TerminalUi.label(guiGraphics,font,notice.text,m+9,n+4,r-16,HudInk.PAPER);
                             n += 26;
                         }
                     }

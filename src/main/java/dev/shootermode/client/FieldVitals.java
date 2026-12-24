@@ -52,8 +52,38 @@ final class FieldVitals {
         String life=String.valueOf(Math.max(0,(int)Math.ceil(hp)));
         if (shield>0) life+="+"+(int)Math.ceil(shield);
         boolean low=hp/max<=.3f;
-        HudInk.card(g,x,y,w,h);
-        if(low) HudInk.accent(g,x+2,y+4,Math.max(0,h-8),HudInk.WARNING);
+
+        // The layout reservation stays unchanged so the contextual screens and other overlays
+        // retain their collision/visibility behaviour. Only this status block is painted smaller.
+        int actualWidth=Math.min(Math.max(42,Math.min(88,g.m_280182_()/5)),w);
+        if(h>=30 && actualWidth>=42) {
+            int lx=x+1, right=lx+actualWidth-2;
+            int rowHeight=Math.min(10,(h-3)/3);
+            int top=y+h-3-3*rowHeight;
+            for(int i=0;i<3;i++) {
+                int ly=top+i*rowHeight;
+                int ink=i==0?(low?HudInk.WARNING:HudInk.PAPER):i==1?HudInk.PROTECT:food<=6?HudInk.WARNING:HudInk.RATION;
+                float pct=i==0?hp/max:i==1?armour/20f:food/20f;
+                String number=i==0?life:Integer.toString(i==1?armour:food);
+                String label=net.minecraft.network.chat.Component.m_237115_("gui.shootermode.hud.vital."+(i==0?"health":i==1?"armour":"food")).getString();
+                // Separate, subdued strips with restrained numbers and very thin square-ended gauges.
+                // No silhouette or new metrics are inferred. Critical color and shield stripe remain.
+                rect(g,lx,ly,actualWidth-2,rowHeight-2,0xc0101215);
+                icon(g,GLYPHS[i],lx+1,ly,7,ink);
+                int valueSpace=actualWidth>=65?27:actualWidth-12;
+                float cap=Math.min(6.3f,6.3f*valueSpace/Math.max(1f,width(number,6.3f,true)));
+                int labelSpace=actualWidth-valueSpace-14;
+                if(labelSpace>=18) type(g,label,lx+10,ly+.5f,labelSpace,5.7f,HudInk.SECONDARY,false);
+                right(g,number,right-1,ly+.5f,valueSpace,Math.max(4.5f,cap),HudInk.PAPER,true);
+                statusGauge(g,lx+1,ly+rowHeight-2,actualWidth-4,1,pct,ink);
+                if(i==0 && shield>0) rect(g,lx+1,ly+rowHeight-3,scaled(shield/max,actualWidth-4),1,HudInk.SECONDARY);
+            }
+            // Preserve the existing experience progress; it is not a stamina gauge.
+            statusGauge(g,lx+1,y+h-2,actualWidth-4,1,p.f_36080_,HudInk.SECONDARY);
+            return;
+        }
+        // Previously supported very short collision-fallback region: preserve values and
+        // existing compact geometry, but remove the heavy enclosing panel.
         int step=stacked?0:(w-9)/3;
         int column=stacked?w-10:step-4;
         for (int i=0;i<3;i++) {
@@ -77,10 +107,15 @@ final class FieldVitals {
                 type(g,number,lx+symbol,ly+(symbol-cap)/2,space,cap,HudInk.PAPER,true);
             }
             int line=stacked?ly+11:y+Math.min(23,h-6);
-            gauge(g,lx,line,column,stacked?2:3,pct,ink);
+            statusGauge(g,lx,line,column,2,pct,ink);
             if (i==0 && shield>0) rect(g,lx,line-2,scaled(shield/max,column),1,HudInk.SECONDARY);
         }
-        if (h>=24) gauge(g,x+6,y+h-4,w-11,1,p.f_36080_,HudInk.SECONDARY);
+        if (h>=24) statusGauge(g,x+6,y+h-4,w-11,1,p.f_36080_,HudInk.SECONDARY);
+    }
+
+    private static void statusGauge(GuiGraphics g,int x,int y,int w,int h,float ratio,int ink) {
+        rect(g,x,y,w,h,0x90484b51);
+        rect(g,x,y,scaled(ratio,w),h,ink);
     }
 
     private static void effects(GuiGraphics g, LocalPlayer p, int w, int h, FieldDisplay.Layout layout) {

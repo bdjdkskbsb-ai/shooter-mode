@@ -1,4 +1,7 @@
 {
+  "gui.shootermode.hud.vital.health": "Health",
+  "gui.shootermode.hud.vital.armour": "Armour",
+  "gui.shootermode.hud.vital.food": "Food",
   "item.shootermode.banknote": "Money",
   "gui.shootermode.pack.status": "%s: pack (%s slots)",
   "gui.shootermode.pack.none": "No pack worn",
