@@ -97,6 +97,16 @@ final class MantleServer {
                 if (p.m_20096_() || p.f_19789_ > 2.4F) return;
                 // A second press may reach the server just before contact, including descent after crossing a gap.
                 a.contactUntil = Math.min(a.jump + WINDOW, now + 3);
+                // A genuinely contacted lower lip can be eligible at this accepted server
+                // input position, then cross the unchanged fall cap on the next gravity tick.
+                // Validate it now, not from stale coordinates or a future fall. All other
+                // attempts retain the old end-tick contact window.
+                if (p.m_20186_() < a.floor && Float.isFinite(p.f_19789_)
+                        && p.f_19789_ >= 0F && p.f_19789_ <= 2.4F) {
+                    Route receipt = route(p, a);
+                    if (receipt != null && receipt.low && receipt.top < a.floor - .001
+                            && literalContact(p, receipt)) catchRoute(p, a, receipt, now);
+                }
             }
         }
     }
@@ -161,6 +171,35 @@ final class MantleServer {
                         h + box.f_82289_, h + box.f_82292_) > (low ? .015 : .08)) return true;
         }
         return false;
+    }
+
+    /** Literal contact is stricter than the normal small reach allowance: use the
+     * actual server player's collision body against the same collision-shape face. */
+    private static boolean literalContact(ServerPlayer p, Route r) {
+        ServerLevel level=p.m_284548_();
+        if(!safeBlock(level,r.anchor)) return false;
+        AABB body=p.m_20191_();
+        int bx=r.anchor.m_123341_(), by=r.anchor.m_123342_(), bz=r.anchor.m_123343_();
+        for(AABB shape:level.m_8055_(r.anchor).m_60812_(level,r.anchor).m_83299_()) {
+            double gap=r.dx>0?bx+shape.f_82288_-body.f_82291_ : r.dx<0?body.f_82288_-(bx+shape.f_82291_)
+                : r.dz>0?bz+shape.f_82290_-body.f_82293_ : body.f_82290_-(bz+shape.f_82293_);
+            double lateral=r.dx!=0?overlap(body.f_82290_,body.f_82293_,bz+shape.f_82290_,bz+shape.f_82293_)
+                : overlap(body.f_82288_,body.f_82291_,bx+shape.f_82288_,bx+shape.f_82291_);
+            if(gap>=-.005 && gap<=.015 && lateral>.015
+                    && overlap(body.f_82289_+.002,Math.min(body.f_82292_,body.f_82289_+1.5),
+                        by+shape.f_82289_,by+shape.f_82292_)>.015) return true;
+        }
+        return false;
+    }
+
+    /** The same initialization for a validated contact, leaving subsequent movement
+     * entirely in the existing end-tick route/sweep and bounded initial catch checks. */
+    private static void catchRoute(ServerPlayer p, Attempt a, Route candidate, long now) {
+        a.contactUntil=-1;
+        a.route=candidate;
+        a.start=now;
+        a.high=p.m_20186_();
+        p.f_19789_=0F;
     }
 
     private static Route route(ServerPlayer p, Attempt a) {
@@ -287,13 +326,7 @@ final class MantleServer {
         }
         if (a.contactUntil >= now && !p.m_20096_() && p.f_19789_ <= 2.4F) {
             Route candidate = route(p, a);
-            if (candidate != null) {
-                a.contactUntil = -1;
-                a.route = candidate;
-                a.start = now;
-                a.high = p.m_20186_();
-                p.f_19789_ = 0F; // A validated grab catches the existing fall, not a second jump.
-            }
+            if (candidate != null) catchRoute(p,a,candidate,now); // The validated grab catches the existing fall.
         }
         Route r = a.route;
         if (r == null) {
