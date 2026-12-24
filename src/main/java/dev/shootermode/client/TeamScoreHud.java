@@ -35,7 +35,7 @@ final class TeamScoreHud {
 
     static void draw(GuiGraphics g,int screen,int existingMax,String leftName,String rightName,
                      int leftScore,int rightScore,int leftAlive,int rightAlive,
-                     String label,String clock,int leftColor,int rightColor) {
+                     String label,String clock,int leftColor,int rightColor,boolean compass) {
         String la="В строю  "+leftAlive,ra="В строю  "+rightAlive;
         String ls=Integer.toString(leftScore),rs=Integer.toString(rightScore);
         int text=Math.max(Math.max(measured(leftName,NAME,true),measured(rightName,NAME,true)),
@@ -44,23 +44,26 @@ final class TeamScoreHud {
         int middle=Math.max(measured(label,LABEL,true),measured(clock,CLOCK,true));
         Layout a=plan(screen,existingMax,text,score,middle);
         int x=a.x(),right=x+a.width()-a.side(),cx=x+a.side()+GAP;
-        team(g,x,a,leftName,la,ls,leftColor,true);
-        team(g,right,a,rightName,ra,rs,rightColor,false);
-        HudInk.card(g,cx,TOP,a.center(),HEIGHT);
+        // Preserve the old lower edge (30) so the separate status and other
+        // existing match overlays do not move. Only compress the ordinary top card.
+        int top=compass?10:TOP,height=compass?20:HEIGHT;
+        team(g,x,a,leftName,la,ls,leftColor,true,compass,top,height);
+        team(g,right,a,rightName,ra,rs,rightColor,false,compass,top,height);
+        HudInk.card(g,cx,top,a.center(),height);
         float mid=cx+a.center()/2f;
-        centered(g,label,mid,TOP+3,a.center()-8,LABEL,HudInk.SECONDARY,true);
-        centered(g,clock,mid,TOP+12,a.center()-8,CLOCK,HudInk.PAPER,true);
+        centered(g,label,mid,top+(compass?2:3),a.center()-8,LABEL,HudInk.SECONDARY,true);
+        centered(g,clock,mid,top+(compass?9:12),a.center()-8,CLOCK,HudInk.PAPER,true);
     }
 
-    private static void team(GuiGraphics g,int x,Layout a,String name,String alive,String score,int color,boolean left) {
+    private static void team(GuiGraphics g,int x,Layout a,String name,String alive,String score,int color,boolean left,boolean compass,int top,int height) {
         int w=a.side(),nw=a.nameWidth(),sw=a.scoreWidth();
-        HudInk.card(g,x,TOP,w,HEIGHT);
-        HudInk.accent(g,left?x+2:x+w-4,TOP+4,HEIGHT-8,color);
+        HudInk.card(g,x,top,w,height);
+        HudInk.accent(g,left?x+2:x+w-4,top+4,height-8,color);
         int textX=left?x+7:x+sw+5;
         float scoreX=left?x+w-5-sw/2f:x+5+sw/2f;
-        fitted(g,name,textX,TOP+3,nw,NAME,HudInk.PAPER,true);
-        fitted(g,alive,textX,TOP+13,nw,ALIVE,HudInk.SECONDARY,false);
-        centered(g,score,scoreX,TOP+8,sw,SCORE,color,true);
+        fitted(g,name,textX,top+(compass?2:3),nw,NAME,HudInk.PAPER,true);
+        fitted(g,alive,textX,top+(compass?11:13),nw,ALIVE,HudInk.SECONDARY,false);
+        centered(g,score,scoreX,top+(compass?5:8),sw,SCORE,color,true);
     }
 
     static void compact(GuiGraphics g,int x,int y,int w,String value) {
