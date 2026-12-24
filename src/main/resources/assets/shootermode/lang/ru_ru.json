@@ -1,4 +1,7 @@
 {
+  "gui.shootermode.hud.vital.health": "Здоровье",
+  "gui.shootermode.hud.vital.armour": "Броня",
+  "gui.shootermode.hud.vital.food": "Еда",
   "item.shootermode.banknote": "Деньги",
   "gui.shootermode.pack.status": "%s: рюкзак (%s ячеек)",
   "gui.shootermode.pack.none": "Рюкзак не надет",
