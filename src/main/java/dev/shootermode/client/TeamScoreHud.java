@@ -1,0 +1,89 @@
+package dev.shootermode.client;
+
+import net.minecraft.client.gui.GuiGraphics;
+
+/** Visual-only shared team scoreboard: no match state, messages, or visibility decisions. */
+final class TeamScoreHud {
+    static final int TOP=5, HEIGHT=25, GAP=4;
+    private static final float NAME=6.9f, ALIVE=5.8f, SCORE=9.4f, LABEL=5.7f, CLOCK=9f;
+    private TeamScoreHud() {}
+
+    record Layout(int x,int width,int side,int center,int scoreWidth,int nameWidth) {}
+
+    static Layout plan(int screen,int existingMax,int text,int score,int middle) {
+        int available=Math.max(1,screen-16);
+        // Prefer a compact proportion; actual measured labels win over an arbitrary percentage.
+        int max=Math.max(1,Math.min(available,existingMax));
+        int scoreWidth=Math.max(19,score+4);
+        int middleWidth=Math.max(48,middle+12);
+        int sideMinimum=Math.max(57,text+scoreWidth+12);
+        int minimum=2*sideMinimum+middleWidth+2*GAP;
+        // Never extend beyond the existing board envelope: neighbouring HUD
+        // geometry remains untouched, even for unusually long configured names.
+        int width=Math.max(1,Math.min(max,Math.max(Math.round(screen*.60f),minimum)));
+        int center=minimum<=width?middleWidth:Math.min(middleWidth,Math.max(1,width/3));
+        int side=Math.max(1,(width-center-2*GAP)/2);
+        center=Math.max(1,width-2*side-2*GAP);
+        scoreWidth=Math.max(1,Math.min(scoreWidth,Math.max(1,side-13)));
+        int nameWidth=Math.max(1,side-scoreWidth-12);
+        return new Layout((screen-width)/2,width,side,center,scoreWidth,nameWidth);
+    }
+
+    private static int measured(String value,float cap,boolean bold) {
+        return (int)Math.ceil(FieldInk.width(value,cap,bold));
+    }
+
+    static void draw(GuiGraphics g,int screen,int existingMax,String leftName,String rightName,
+                     int leftScore,int rightScore,int leftAlive,int rightAlive,
+                     String label,String clock,int leftColor,int rightColor) {
+        String la="В строю  "+leftAlive,ra="В строю  "+rightAlive;
+        String ls=Integer.toString(leftScore),rs=Integer.toString(rightScore);
+        int text=Math.max(Math.max(measured(leftName,NAME,true),measured(rightName,NAME,true)),
+            Math.max(measured(la,ALIVE,false),measured(ra,ALIVE,false)));
+        int score=Math.max(measured(ls,SCORE,true),measured(rs,SCORE,true));
+        int middle=Math.max(measured(label,LABEL,true),measured(clock,CLOCK,true));
+        Layout a=plan(screen,existingMax,text,score,middle);
+        int x=a.x(),right=x+a.width()-a.side(),cx=x+a.side()+GAP;
+        team(g,x,a,leftName,la,ls,leftColor,true);
+        team(g,right,a,rightName,ra,rs,rightColor,false);
+        HudInk.card(g,cx,TOP,a.center(),HEIGHT);
+        float mid=cx+a.center()/2f;
+        centered(g,label,mid,TOP+3,a.center()-8,LABEL,HudInk.SECONDARY,true);
+        centered(g,clock,mid,TOP+12,a.center()-8,CLOCK,HudInk.PAPER,true);
+    }
+
+    private static void team(GuiGraphics g,int x,Layout a,String name,String alive,String score,int color,boolean left) {
+        int w=a.side(),nw=a.nameWidth(),sw=a.scoreWidth();
+        HudInk.card(g,x,TOP,w,HEIGHT);
+        HudInk.accent(g,left?x+2:x+w-4,TOP+4,HEIGHT-8,color);
+        int textX=left?x+7:x+sw+5;
+        float scoreX=left?x+w-5-sw/2f:x+5+sw/2f;
+        fitted(g,name,textX,TOP+3,nw,NAME,HudInk.PAPER,true);
+        fitted(g,alive,textX,TOP+13,nw,ALIVE,HudInk.SECONDARY,false);
+        centered(g,score,scoreX,TOP+8,sw,SCORE,color,true);
+    }
+
+    static void compact(GuiGraphics g,int x,int y,int w,String value) {
+        HudInk.card(g,x,y,w,14);
+        centered(g,value,x+w/2f,y+3,w-6,7.4f,HudInk.PAPER,true);
+    }
+
+    static void status(GuiGraphics g,int x,int y,int w,String value,boolean warning) {
+        HudInk.card(g,x,y,w,12);
+        centered(g,value,x+w/2f,y+2.5f,w-6,6.25f,warning?HudInk.WARNING:HudInk.PAPER,false);
+    }
+
+    private static float fit(String value,int max,float cap,boolean bold) {
+        return Math.max(4.5f,Math.min(cap,cap*Math.max(1,max)/Math.max(1,FieldInk.width(value,cap,bold))));
+    }
+
+    private static void fitted(GuiGraphics g,String value,int x,float y,int max,float cap,int color,boolean bold) {
+        float size=fit(value,max,cap,bold);
+        FieldInk.type(g,value,x,y+(cap-size)/2,Math.max(1,max),size,color,bold);
+    }
+
+    private static void centered(GuiGraphics g,String value,float mid,float y,int max,float cap,int color,boolean bold) {
+        float size=fit(value,max,cap,bold);
+        FieldInk.center(g,value,mid,y+(cap-size)/2,Math.max(1,max),size,color,bold);
+    }
+}
