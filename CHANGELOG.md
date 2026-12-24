@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.109
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.109) · [PR №42](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/42) (интеграция №40).
+
+- В K → Игра группы действий центрированы, ширина и высота согласованы, нижняя линия выровнена, узкие группы переносятся. Подписи, области нажатия и действия сохранены. Изменение визуальное.
+- 694/694 фактических проверок (497 терминал,29 Config,168 компактный КПК), шесть штатных завершений. Запуск игровых действий и полный модпак не проверялись. Пересборка побайтно совпала.
+
+`shootermode-0.2.1-survival-alpha.109.jar` · 3 391 620 байт
+
+SHA-256 `f51a2e5a198a57f2d64d5cdf90c5e7a5996bab880a8947443c2a10247fa57a90`
+
 # 0.2.1-survival-alpha.108
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.108) · [PR №41](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/41).
