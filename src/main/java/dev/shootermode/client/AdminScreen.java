@@ -702,6 +702,15 @@ public class AdminScreen extends Screen {
     }
 
     private void prepareRows() {
+        // All ordinary Game dashboard cards share one width. The accessible text
+        // is conservative for cards with a shorter displayed action caption.
+        int cardMinimum=104;
+        for(AdminScreen.Row card:this.rows)if(card.band>0){
+            for(AdminScreen.Placed action:card.widgets){
+                cardMinimum=Math.max(cardMinimum,(int)Math.ceil(
+                    FieldInk.width(action.widget.m_6035_().getString(),7.5f,true))+7);
+            }
+        }
         for(int index=0;index<this.rows.size();){
             AdminScreen.Row row=this.rows.get(index);
             if(row.band>0){
@@ -715,11 +724,22 @@ public class AdminScreen extends Screen {
                         AdminScreen.Row card=this.rows.get(j);
                         card.drawX=this.frame.contentX()+(j-line)*(cardWidth+AdminPanelLayout.GAP);
                         card.drawW=cardWidth;
-                        this.flow(card);
+                        int inside=Math.max(1,cardWidth-16);
+                        int size=AdminPanelLayout.cardActionWidth(inside,cardMinimum,Math.max(130,cardMinimum));
+                        int start=card.subtitle.isEmpty()?31:42;
+                        card.flow=AdminPanelLayout.cardActions(inside,start,card.widgets.size(),size);
+                        card.height=card.flow.height()+5;
                         height=Math.max(height,card.height);
                     }
                     for(int j=line;j<last;j++){
                         AdminScreen.Row card=this.rows.get(j);
+                        // Align bottom-most buttons across siblings without touching text.
+                        AdminPanelLayout.Controls flow=card.flow;
+                        int dy=height-card.height;
+                        int[] ys=flow.ys().clone();
+                        for(int k=0;k<ys.length;k++)ys[k]+=dy;
+                        card.flow=new AdminPanelLayout.Controls(flow.labelWidth(),flow.labelY(),
+                            flow.height()+dy,flow.xs(),ys,flow.widths());
                         card.height=height;
                         card.advance=j==last-1?height+AdminPanelLayout.GAP:0;
                     }
@@ -747,17 +767,8 @@ public class AdminScreen extends Screen {
             row.height=row.flow.height();
             return;
         }
-        if(row.band>0){
-            AdminPanelLayout.Controls flow=AdminPanelLayout.controls(inside,false,false,widths);
-            int start=row.subtitle.isEmpty()?31:42;
-            int[] ys=flow.ys().clone();
-            for(int j=0;j<ys.length;j++)ys[j]+=start;
-            row.flow=new AdminPanelLayout.Controls(inside,0,start+flow.height(),flow.xs(),ys,flow.widths());
-            row.height=start+flow.height()+5;
-        }else{
-            row.flow=AdminPanelLayout.controls(inside,!row.label.isEmpty(),row.heading,widths);
-            row.height=row.flow.height();
-        }
+        row.flow=AdminPanelLayout.controls(inside,!row.label.isEmpty(),row.heading,widths);
+        row.height=row.flow.height();
     }
 
     private void layout() {
