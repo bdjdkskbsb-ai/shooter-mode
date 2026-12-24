@@ -7,6 +7,7 @@ import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.PrepPackSale;
+import dev.shootermode.survival.pack.PrepPackTransfer;
 import dev.shootermode.survival.pack.StartupPack;
 import dev.shootermode.survival.pack.FieldLoadout;
 import java.util.ArrayList;
@@ -528,6 +529,131 @@ final class PersonalStock {
             inventory.m_6596_();
             player.f_36095_.m_38946_();
         }
+    }
+
+    /** Exact owned ordinary cells and the actual worn backpack, under the one-use prep quote. */
+    static String personalMove(ServerPlayer player, JsonObject op, CompoundTag root, Snapshot snapshot) {
+        if (SurvivalLaunch.devicePrepProblem(player)!=null || player.f_36096_!=player.f_36095_
+                || !player.f_36095_.m_142621_().m_41619_() || player.m_6117_()
+                || !snapshot.equals(snapshot(player,root))) return STALE;
+        if (!op.keySet().equals(Set.of("from","to","n","at","turn"))) return LOCK;
+        JsonElement f=op.get("from"),t=op.get("to");
+        if(!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isString() || !t.isJsonPrimitive() || !t.getAsJsonPrimitive().isString()) return LOCK;
+        String from=f.getAsString(),to=t.getAsString();
+        int n=number(op,"n",127),at=number(op,"at",108),turn=number(op,"turn",1);
+        if(n<1 || at<0 || turn<0 || from.length()>12 || to.length()>12) return LOCK;
+        int source=ordinaryRaw(from), dest=ordinaryRaw(to), packSource=packCell(from), packDest=packCell(to);
+        boolean stockSource=index(from)>=0, stockDest=index(to)>=0 || to.equals("warehouse");
+        if (!(source>=0 || packSource>=0 || stockSource) || !(dest>=0 || packDest>=0 || stockDest)
+                || source>=0 && source==dest || stockSource && packDest<0 || stockDest && packSource<0
+                || !stockDest && at!=0) return LOCK;
+        Inventory inventory=player.m_150109_();
+        LinkedHashMap<Integer,ItemStack> changes=new LinkedHashMap<>();
+        CompoundTag next=root.m_6426_();
+        PrepPackTransfer pack=packSource>=0 || packDest>=0?PrepPackTransfer.open(player):null;
+        if((packSource>=0 || packDest>=0) && pack==null) return LOCK;
+        Shelf shelf=stockSource || stockDest?new Shelf(root):null;
+        Map<String,Integer> stock=StartupWarehouse.read(root);
+        Map<String,WarehouseGrid.Pos> positions=stockSource || stockDest?new LinkedHashMap<>(StartupWarehouse.placements(root,stock)):null;
+        if(shelf!=null && (!shelf.ok || positions.size()!=stock.size()+shelf.items.size() || !WarehouseGrid.valid(positions))) return LOCK;
+        ItemStack original;
+        if(source>=0) {
+            Slot slot=owned(player,source);
+            if(slot==null || !slot.m_8010_(player)) return LOCK;
+            original=slot.m_7993_().m_41777_();
+        } else if(packSource>=0) original=pack.item(packSource);
+        else original=shelf.items.get(from);
+        if(!valid(original) || n>original.m_41613_() || !same(original,ItemStack.m_41712_(write(original).m_6426_()))) return STALE;
+        ItemStack moving=original.m_255036_(n), remainder=left(original,n);
+        if(source>=0) changes.put(source,remainder);
+        else if(packSource>=0) { if(!pack.remove(packSource,n)) return LOCK; }
+        else {
+            if(!removeSale(next,from,original,n)) return LOCK;
+            if(remainder.m_41619_()) positions.remove(from);
+        }
+        if(dest>=0) {
+            Slot slot=owned(player,dest);
+            if(slot==null || !FieldLoadout.accepts(dest,moving)) return LOCK;
+            ItemStack existing=slot.m_7993_();
+            // Drops target a real vacant anchor or a compatible exact stack, never a covered cell.
+            if(BoardMenu.grid(dest) && existing.m_41619_()) {
+                int covered=FieldGrid.owner(inventory,dest);
+                if(covered>=0 && !(covered==source && remainder.m_41619_())) return FULL;
+            }
+            ItemStack placed=FieldGrid.copyTurn(moving,BoardMenu.grid(dest) && turn!=0);
+            if(!existing.m_41619_()) {
+                if(!same(existing.m_255036_(1),placed.m_255036_(1))) return FULL;
+                placed=existing.m_255036_(existing.m_41613_()+n);
+            }
+            if(placed.m_41613_()>placed.m_41741_() || slot.m_5866_(placed)<placed.m_41613_() || !slot.m_5857_(placed)) return FULL;
+            if(BoardMenu.grid(dest) && existing.m_41619_() && !FieldGrid.stageExact(inventory,changes,placed,dest)) return FULL;
+            changes.put(dest,placed);
+        } else if(packDest>=0) {
+            if(!pack.insert(player,moving,packDest,turn!=0)) return FULL;
+        } else {
+            if(at==0) return LOCK;
+            String changedKey;
+            if(index(to)>=0) {
+                changedKey=to;
+                ItemStack existing=shelf.items.get(to);
+                WarehouseGrid.Pos pos=positions.get(to);
+                if(existing==null || pos==null || pos.encode()!=at || !same(existing.m_255036_(1),moving.m_255036_(1))
+                        || existing.m_41613_()+n>Math.min(127,existing.m_41741_())) return FULL;
+                shelf.items.put(to,existing.m_255036_(existing.m_41613_()+n));
+            } else {
+                String key=shelf.free(moving);
+                WarehouseGrid.Pos pos=WarehouseGrid.Pos.decode(at);
+                if(key.isEmpty() || pos==null) return FULL;
+                changedKey=key;
+                positions.put(key,pos);
+                shelf.items.put(key,moving);
+            }
+            if(!WarehouseGrid.valid(positions)) return FULL;
+            CompoundTag contents=next.m_128469_(KEY).m_6426_();
+            contents.m_128365_(Integer.toString(index(changedKey)),write(shelf.items.get(changedKey)));
+            next.m_128365_(KEY,contents);
+        }
+        if(shelf!=null) {
+            CompoundTag grid=next.m_128469_(StartupWarehouse.GRID).m_6426_();
+            for(String id:StartupWarehouse.placements(root,stock).keySet()) if(!positions.containsKey(id)) grid.m_128473_(id);
+            positions.forEach((id,pos)->grid.m_128405_(id,pos.encode()));
+            next.m_128365_(StartupWarehouse.GRID,grid);
+            Shelf check=new Shelf(next);
+            if(!check.ok || !positions.equals(StartupWarehouse.placements(next,stock))) return LOCK;
+            if(stockDest) {
+                if(!shelf.items.keySet().equals(check.items.keySet())) return LOCK;
+                for(var entry:shelf.items.entrySet()) if(!same(entry.getValue(),check.items.get(entry.getKey()))) return LOCK;
+            }
+        }
+        if(!root.equals(player.getPersistentData().m_128469_(ROOT)) || !snapshot.equals(snapshot(player,root))) return STALE;
+        LinkedHashMap<Integer,ItemStack> before=new LinkedHashMap<>();
+        changes.forEach((raw,stack)->before.put(raw,inventory.m_8020_(raw).m_41777_()));
+        boolean committed=false;
+        try {
+            changes.forEach((raw,stack)->inventory.m_6836_(raw,stack.m_41777_()));
+            for(var entry:changes.entrySet()) if(!same(entry.getValue(),inventory.m_8020_(entry.getKey()))) return STALE;
+            if(pack!=null) {
+                if(!StartupPack.replaceActual(player,snapshot.pack(),pack.replacement(),root,next)) return LOCK;
+            } else if(!root.equals(player.getPersistentData().m_128469_(ROOT))) return STALE;
+            committed=true;
+            return "";
+        } catch(RuntimeException failure) {
+            return STALE;
+        } finally {
+            if(!committed) before.forEach(inventory::m_6836_);
+            inventory.m_6596_();
+            player.f_36095_.m_38946_();
+        }
+    }
+
+    private static int ordinaryRaw(String id) {
+        if(!id.matches("\\$(?:[3-9]|[12][0-9]|3[0-5])")) return -1;
+        return Integer.parseInt(id.substring(1));
+    }
+
+    private static int packCell(String id) {
+        if(!id.matches("p(?:[0-9]|[12][0-9]|3[0-5])")) return -1;
+        return Integer.parseInt(id.substring(1));
     }
 
     static Map<String, ItemStack> saleItems(CompoundTag root) {

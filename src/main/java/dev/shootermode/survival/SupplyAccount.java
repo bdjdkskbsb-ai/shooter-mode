@@ -44,6 +44,7 @@ final class SupplyAccount {
         jsonObject.addProperty("kitClaimed", quote.balance == 0);
         jsonObject.addProperty("economyEnabled", quote.economy);
         jsonObject.addProperty("devicePrepEnabled", quote.device);
+        jsonObject.addProperty("prepTransferV1", true);
         jsonObject.addProperty("economyProblem", problem == null ? "" : problem);
         CashAccount.describe(serverPlayer, compoundTag, jsonObject);
         PrepSale.describe(serverPlayer, compoundTag, jsonObject);
@@ -105,11 +106,12 @@ final class SupplyAccount {
             || id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString() || !quote.id.equals(id.getAsString()))
             return "Данные изменились. Обновите подготовку.";
         boolean pack = request.has("packMove");
-        String operationKey = pack ? "packMove" : "deviceMove";
+        String operationKey = request.has("personalMove") ? "personalMove" : pack ? "packMove" : "deviceMove";
         if (!Set.of("a", "stage", "quote", "waves", "breach", operationKey).containsAll(request.keySet())) return "Выберите одну операцию.";
         JsonElement operation = request.get(operationKey);
         if (operation == null || !operation.isJsonObject()) return "Недопустимый перенос снаряжения.";
-        return pack ? PersonalStock.packMove(player, operation.getAsJsonObject(), persisted, snapshot)
+        return operationKey.equals("personalMove") ? PersonalStock.personalMove(player, operation.getAsJsonObject(), persisted, snapshot)
+            : pack ? PersonalStock.packMove(player, operation.getAsJsonObject(), persisted, snapshot)
             : PersonalStock.deviceMove(player, operation.getAsJsonObject(), persisted, snapshot);
     }
 
