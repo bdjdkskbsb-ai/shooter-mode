@@ -5,6 +5,8 @@ import net.minecraft.client.gui.GuiGraphics;
 /** Visual-only shared team scoreboard: no match state, messages, or visibility decisions. */
 final class TeamScoreHud {
     static final int TOP=5, HEIGHT=25, GAP=4;
+    private static final int EDGE_TOP=10,EDGE_HEIGHT=14,EDGE_MARGIN=8,RESERVED_EDGE_MARGIN=98;
+    private static final float EDGE_SCORE=7.2f, EDGE_PHASE=4.8f, EDGE_CLOCK=6.5f;
     private static final float NAME=6.9f, ALIVE=5.8f, SCORE=9.4f, LABEL=5.7f, CLOCK=9f;
     private TeamScoreHud() {}
 
@@ -35,7 +37,8 @@ final class TeamScoreHud {
 
     static void draw(GuiGraphics g,int screen,int existingMax,String leftName,String rightName,
                      int leftScore,int rightScore,int leftAlive,int rightAlive,
-                     String label,String clock,int leftColor,int rightColor,boolean compass) {
+                     String label,String clock,int leftColor,int rightColor,boolean compass,boolean reserveLeft) {
+        if (compass && edges(g,screen,leftScore,rightScore,label,clock,leftColor,rightColor,reserveLeft)) return;
         String la="В строю  "+leftAlive,ra="В строю  "+rightAlive;
         String ls=Integer.toString(leftScore),rs=Integer.toString(rightScore);
         int text=Math.max(Math.max(measured(leftName,NAME,true),measured(rightName,NAME,true)),
@@ -53,6 +56,42 @@ final class TeamScoreHud {
         float mid=cx+a.center()/2f;
         centered(g,label,mid,top+(compass?2:3),a.center()-8,LABEL,HudInk.SECONDARY,true);
         centered(g,clock,mid,top+(compass?9:12),a.center()-8,CLOCK,HudInk.PAPER,true);
+    }
+
+    record EdgeLayout(int left,int right,int width) {}
+
+    /** Keep both score cards equally inset if the existing left-side panel occupies the edge. */
+    static EdgeLayout edgePlan(int screen,int scoreWidth,boolean reserveLeft) {
+        int inset=reserveLeft?RESERVED_EDGE_MARGIN:EDGE_MARGIN;
+        int compassLeft=screen/2-FieldCompass.span(screen)/2;
+        int available=compassLeft-inset-5;
+        if(available<30) return null;
+        int w=Math.min(Math.min(52,available),Math.max(30,scoreWidth+14));
+        return new EdgeLayout(inset,screen-inset-w,w);
+    }
+
+    private static boolean edges(GuiGraphics g,int screen,int leftScore,int rightScore,String label,String clock,
+                                 int leftColor,int rightColor,boolean reserveLeft) {
+        String ls=Integer.toString(leftScore),rs=Integer.toString(rightScore);
+        int scoreWidth=Math.max(measured(ls,EDGE_SCORE,true),measured(rs,EDGE_SCORE,true));
+        EdgeLayout a=edgePlan(screen,scoreWidth,reserveLeft);
+        if(a==null) return false;
+        edgeTeam(g,a.left(),a.width(),ls,leftColor,true);
+        edgeTeam(g,a.right(),a.width(),rs,rightColor,false);
+        // Text only: preserve the phase and exact clock, without a third bulky card.
+        int mid=screen/2, max=Math.max(1,FieldCompass.span(screen)-8);
+        centered(g,label,mid+.4f,10.4f,max,EDGE_PHASE,0xd0101215,true);
+        centered(g,label,mid,10,max,EDGE_PHASE,HudInk.SECONDARY,true);
+        centered(g,clock,mid+.4f,16.4f,max,EDGE_CLOCK,0xd0101215,true);
+        centered(g,clock,mid,16,max,EDGE_CLOCK,HudInk.PAPER,true);
+        return true;
+    }
+
+    private static void edgeTeam(GuiGraphics g,int x,int w,String score,int color,boolean left) {
+        HudInk.card(g,x,EDGE_TOP,w,EDGE_HEIGHT);
+        HudInk.accent(g,left?x+3:x+w-5,EDGE_TOP+3,EDGE_HEIGHT-6,color);
+        int contentX=left?x+8:x+4, contentW=w-12;
+        centered(g,score,contentX+contentW/2f,EDGE_TOP+(EDGE_HEIGHT-EDGE_SCORE)/2f,contentW,EDGE_SCORE,color,true);
     }
 
     private static void team(GuiGraphics g,int x,Layout a,String name,String alive,String score,int color,boolean left,boolean compass,int top,int height) {
