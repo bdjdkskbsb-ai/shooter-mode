@@ -35,17 +35,29 @@ final class MantleClient {
         first = -100;
     }
 
+    static void resetOwner(Minecraft mc) {
+        if(mc.f_91074_!=null) motions.remove(mc.f_91074_.m_20148_());
+        first=-100;released=false;held=mc.f_91066_.f_92089_.m_90857_();
+    }
+
     static void tick(Minecraft mc) {
         tick++;
+        MatchMantleClient.tick(mc);
         if (!motions.isEmpty()) motions.values().removeIf(m -> tick - m.start > 36);
-        if (!SurvivalControls.ready(mc)) {
-            if (mc.f_91074_ != null && motions.remove(mc.f_91074_.m_20148_()) != null && mc.m_91403_() != null) {
+        if (!SurvivalControls.ready(mc) && !MatchMantleClient.ready(mc)) {
+            boolean ownMotion=mc.f_91074_!=null && motions.remove(mc.f_91074_.m_20148_())!=null;
+            if(!MatchMantleClient.hasGrant(mc) && ownMotion && mc.m_91403_()!=null && !ClientState.inMatch()) {
                 Net.toServer("fieldMotion", "cancel");
             }
             first = -100;
             released = false;
             held = mc.f_91066_.f_92089_.m_90857_();
         }
+    }
+
+    private static void sendEdge(Minecraft mc,String action) {
+        if(MatchMantleClient.ready(mc)) MatchMantleClient.edge(mc,action);
+        else if(SurvivalControls.ready(mc)) Net.toServer("fieldMotion",action);
     }
 
     static boolean input(Minecraft mc, Input input) {
@@ -81,14 +93,14 @@ final class MantleClient {
             if (input.f_108567_ <= .01F) return false;
             first = tick;
             released = false;
-            Net.toServer("fieldMotion", "jump");
+            sendEdge(mc,"jump");
         } else if (tick - first <= 24) {
             if (!down && !released) {
                 released = true;
-                Net.toServer("fieldMotion", "release");
+                sendEdge(mc,"release");
             } else if (pressed && released && !p.m_20096_()) {
                 first = -100;
-                Net.toServer("fieldMotion", "ledge");
+                sendEdge(mc,"ledge");
             }
         }
         return false;
@@ -104,15 +116,26 @@ final class MantleClient {
         } catch (IllegalArgumentException invalid) {
             return true;
         }
-        switch (fields[2]) {
+        Minecraft mc=Minecraft.m_91087_();
+        if(mc.f_91074_!=null && id.equals(mc.f_91074_.m_20148_())
+                && (ClientState.inMatch() || MatchMantleClient.hasGrant(mc))) return true;
+        phase(id,fields[2],"1".equals(fields[3]));
+        return true;
+    }
+
+    static void ownMatchPhase(LocalPlayer player,String phase,boolean sprint) {
+        phase(player.m_20148_(),phase,sprint);
+    }
+
+    private static void phase(UUID id,String phase,boolean sprint) {
+        switch (phase) {
             case "end" -> motions.remove(id);
             case "step", "reach", "pull", "over" -> {
                 Motion last = motions.get(id);
                 Arms from = last == null ? Arms.REST : last.sample(clock());
-                motions.put(id, new Motion(fields[2], "1".equals(fields[3]), clock(), from));
+                motions.put(id, new Motion(phase, sprint, clock(), from));
             }
         }
-        return true;
     }
 
     private static double clock() {

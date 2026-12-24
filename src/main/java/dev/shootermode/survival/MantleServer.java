@@ -30,7 +30,10 @@ final class MantleServer {
     }
 
     private static void die(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p) reset(p, true);
+        if (event.getEntity() instanceof ServerPlayer p) {
+            MatchMantlePermit.revoke(p,true);
+            reset(p, true);
+        }
     }
 
     private static void track(PlayerEvent.StartTracking event) {
@@ -49,8 +52,15 @@ final class MantleServer {
     private static void sync(ServerPlayer p, Attempt a, String phase) {
         if (phase.equals(a.phase)) return;
         a.phase = phase;
-        Net.CH.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p),
-            new Net.S2C("fieldMotion", message(p, phase, a.sprint)));
+        if(a.matchToken==null) {
+            Net.CH.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p),
+                new Net.S2C("fieldMotion", message(p, phase, a.sprint)));
+        } else {
+            Net.CH.send(PacketDistributor.TRACKING_ENTITY.with(() -> p),new Net.S2C("fieldMotion", message(p,phase,a.sprint)));
+            // Observer phases never carry grant tokens. Only the owning player receives
+            // a generation-bound phase, so stale old-round presentation cannot drive input.
+            Net.toPlayer(p,"matchMantle","phase/"+a.matchToken+"/"+phase+"/"+(a.sprint?"1":"0"));
+        }
     }
 
     static boolean active(ServerPlayer p) {
@@ -65,20 +75,39 @@ final class MantleServer {
         }
     }
 
-    private static boolean allowed(ServerPlayer p) {
-        return FieldMovement.eligible(p) && p.f_36095_ == p.f_36096_
+    static void resetMatch(ServerPlayer p,String token,boolean notify) {
+        Attempt a=attempts.get(p);
+        if(a!=null && token.equals(a.matchToken)) reset(p,notify);
+    }
+
+    private static boolean allowed(ServerPlayer p,String token) {
+        boolean scope=token==null ? !MatchMantlePermit.participant(p) && FieldMovement.eligible(p)
+            : MatchMantlePermit.allowed(p,token) && p.m_6084_() && !p.m_213877_() && !p.m_5833_() && !p.m_7500_()
+                && p.m_20202_()==null && !p.m_20069_() && !p.m_20077_()
+                && p.f_36095_.m_142621_().m_41619_();
+        return scope && p.f_36095_ == p.f_36096_
             && p.getForcedPose() == null && p.m_20089_() == Pose.STANDING
             && !p.m_6117_() && !p.m_150110_().f_35935_ && !p.m_6147_();
     }
 
     static void receive(ServerPlayer p, String action) {
+        receive(p,action,null);
+    }
+
+    static void receiveMatch(ServerPlayer p,String action,String token) {
+        if(!MatchMantlePermit.allowed(p,token)) return;
+        receive(p,action,token);
+    }
+
+    private static void receive(ServerPlayer p,String action,String token) {
         Attempt a = attempts.get(p);
+        if(a!=null && !java.util.Objects.equals(a.matchToken,token)) return;
         if ("cancel".equals(action)) {
             if (a != null && a.route != null) finish(p, a);
             else if (a != null && !a.locked) attempts.remove(p);
             return;
         }
-        if (!allowed(p)) return;
+        if (!allowed(p,token)) return;
         long now = p.m_284548_().m_46467_();
         if ("jump".equals(action)) {
             // The previous attempt's short animation cooldown is not an airborne
@@ -88,7 +117,7 @@ final class MantleServer {
             double x = p.m_20185_(), y = p.m_20186_(), z = p.m_20189_();
             if (!FieldMovement.loaded(p.m_284548_(), x, y, z)
                     || !supportAt(p.m_284548_(), x, y, z)) return;
-            attempts.put(p, new Attempt(x, z, y, p.m_20142_(), now));
+            attempts.put(p, new Attempt(x, z, y, p.m_20142_(), now,token));
         } else if (a != null && !a.locked && now >= a.jump && now - a.jump <= WINDOW) {
             if ("release".equals(action)) {
                 a.released = true;
@@ -310,7 +339,9 @@ final class MantleServer {
     // ServerPlayer.doTick temporarily simulates another movement before the connection restores
     // the accepted coordinates. Make decisions after that restoration, never on the speculative pose.
     private static void endTick(TickEvent.ServerTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || attempts.isEmpty()) return;
+        if (e.phase != TickEvent.Phase.END) return;
+        MatchMantlePermit.tick(e.getServer());
+        if(attempts.isEmpty()) return;
         for (ServerPlayer p : attempts.keySet().toArray(ServerPlayer[]::new)) {
             if (p != null && p.m_284548_().m_7654_() == e.getServer()) tick(p);
         }
@@ -320,7 +351,7 @@ final class MantleServer {
         Attempt a = attempts.get(p);
         if (a == null) return;
         long now = p.m_284548_().m_46467_();
-        if (!allowed(p) || now < a.jump) {
+        if (!allowed(p,a.matchToken) || now < a.jump) {
             reset(p, true);
             return;
         }
@@ -448,6 +479,7 @@ final class MantleServer {
         final double floor;
         final boolean sprint;
         final long jump;
+        final String matchToken;
         long start, after, contactUntil = -1;
         double high;
         boolean released, locked, airborne, recoveringInitial, initialRecoveryUsed;
@@ -455,12 +487,13 @@ final class MantleServer {
         String phase;
         Route route;
 
-        Attempt(double x, double z, double floor, boolean sprint, long jump) {
+        Attempt(double x, double z, double floor, boolean sprint, long jump,String matchToken) {
             this.x = x;
             this.z = z;
             this.floor = floor;
             this.sprint = sprint;
             this.jump = jump;
+            this.matchToken = matchToken;
         }
     }
 }

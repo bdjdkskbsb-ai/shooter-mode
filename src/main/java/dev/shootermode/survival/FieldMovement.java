@@ -30,12 +30,14 @@ public final class FieldMovement {
 
     static void logout(PlayerLoggedOutEvent playerLoggedOutEvent) {
         if (playerLoggedOutEvent.getEntity() instanceof ServerPlayer serverPlayer) {
+            MatchMantlePermit.revoke(serverPlayer,false);
             reset(serverPlayer, false);
         }
     }
 
     static void dimension(PlayerChangedDimensionEvent playerChangedDimensionEvent) {
         if (playerChangedDimensionEvent.getEntity() instanceof ServerPlayer serverPlayer) {
+            MatchMantlePermit.revoke(serverPlayer,true);
             reset(serverPlayer, true);
         }
     }
@@ -139,10 +141,14 @@ public final class FieldMovement {
     }
 
     public static boolean receive(ServerPlayer player, String type, String action) {
+        if(MatchMantlePermit.receive(player,type,action)) return true;
         if (!"fieldMotion".equals(type)) return false;
         if (player == null) return true;
         if ("reset".equals(action)) {
-            reset(player, true);
+            if(MatchMantlePermit.participant(player)) {
+                State state=states.remove(player);
+                if(state!=null) disable(player,state,true);
+            } else reset(player, true);
         } else if (eligible(player) && player.f_36095_ == player.f_36096_) {
             if ("up".equals(action) || "down".equals(action)) {
                 long now = player.m_284548_().m_46467_();
@@ -153,7 +159,7 @@ public final class FieldMovement {
                     pose(player, state, "down".equals(action), now);
                 }
             } else {
-                MantleServer.receive(player, action);
+                if(!MatchMantlePermit.participant(player)) MantleServer.receive(player, action);
             }
         }
         return true;
@@ -169,7 +175,9 @@ public final class FieldMovement {
             if (state == null) return;
             long now = player.m_284548_().m_46467_();
             if (!eligible(player) || now < state.last) {
-                reset(player, true);
+                if(MatchMantlePermit.participant(player)) {
+                    states.remove(player);disable(player,state,true);
+                } else reset(player, true);
             } else if (state.prone) {
                 if (player.getForcedPose() != Pose.SWIMMING) {
                     disable(player, state, true);

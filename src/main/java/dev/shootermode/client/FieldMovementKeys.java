@@ -46,6 +46,7 @@ public final class FieldMovementKeys {
     private static void logout(LoggingOut loggingOut) {
         clear();
         MantleClient.clear();
+        MatchMantleClient.disconnect();
         owner = null;
     }
 
@@ -71,6 +72,10 @@ public final class FieldMovementKeys {
     }
 
     public static boolean receive(String string, String string1) {
+        if("matchMantle".equals(string)) {
+            Minecraft minecraft=Minecraft.m_91087_();track(minecraft);
+            return MatchMantleClient.receive(minecraft,string,string1);
+        }
         if (!"fieldMotion".equals(string)) {
             return false;
         } else {
@@ -212,9 +217,13 @@ public final class FieldMovementKeys {
 
     static void input(MovementInputUpdateEvent movementInputUpdateEvent) {
         Minecraft minecraft = Minecraft.m_91087_();
-        if (movementInputUpdateEvent.getEntity() == minecraft.f_91074_ && SurvivalControls.ready(minecraft)) {
-            if (!forced && MantleClient.input(minecraft, movementInputUpdateEvent.getInput())) return;
-            adjust(minecraft.f_91074_, movementInputUpdateEvent.getInput());
+        if (movementInputUpdateEvent.getEntity() == minecraft.f_91074_) {
+            if(SurvivalControls.ready(minecraft)) {
+                if (!forced && MantleClient.input(minecraft, movementInputUpdateEvent.getInput())) return;
+                adjust(minecraft.f_91074_, movementInputUpdateEvent.getInput());
+            } else if(!forced && MatchMantleClient.ready(minecraft)) {
+                MantleClient.input(minecraft,movementInputUpdateEvent.getInput());
+            }
         }
     }
 
