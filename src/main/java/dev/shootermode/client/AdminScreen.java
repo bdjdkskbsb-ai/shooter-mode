@@ -629,6 +629,7 @@ public class AdminScreen extends Screen {
         AdminScreen.Row row2 = this.row("Имя конфигурации (без .json):");
         row2.widgets.add(new AdminScreen.Placed(commitBox, i - 40));
         AdminScreen.Row row3 = this.row("");
+        row3.configButtons=true;
         row3.widgets.add(new AdminScreen.Placed(this.btn("Сохранить", 90, () -> this.act("configSave", "name", commitBox.m_94155_())), 12));
         row3.widgets.add(new AdminScreen.Placed(this.btn("Экспортировать", 110, () -> this.act("configExport", "name", commitBox.m_94155_())), 106));
         row3.widgets.add(new AdminScreen.Placed(this.btn("Импорт из файла…", 160, this::importConfigFromFile), 220));
@@ -639,6 +640,7 @@ public class AdminScreen extends Screen {
                 String string = jsonObject.get("n").getAsString();
                 String string1 = jsonObject.get("src").getAsString();
                 AdminScreen.Row row5 = this.row((string1.equals("export") ? "[Экспорт] " : "[Сохранение] ") + string);
+                row5.configButtons=true;
                 row5.widgets.add(new AdminScreen.Placed(this.btn("Имя в поле", 78, () -> {
                     this.configNameDraft = string;
                     commitBox.m_94144_(string);
@@ -739,6 +741,12 @@ public class AdminScreen extends Screen {
         for(int j=0;j<widths.length;j++)widths[j]=row.widgets.get(j).widget.m_5711_()+
             (row.widgets.get(j).widget instanceof AdminScreen.CommitBox?3:0);
         int inside=Math.max(1,row.drawW-16);
+        if(row.configButtons){
+            boolean label=!row.label.isEmpty();
+            row.flow=AdminPanelLayout.centeredButtons(inside,label,widths.length,label?100:120,label?72:88);
+            row.height=row.flow.height();
+            return;
+        }
         if(row.band>0){
             AdminPanelLayout.Controls flow=AdminPanelLayout.controls(inside,false,false,widths);
             int start=row.subtitle.isEmpty()?31:42;
@@ -974,6 +982,7 @@ public class AdminScreen extends Screen {
         int advance;
         int band;
         boolean mapCanvas;
+        boolean configButtons;
         String eyebrow="",cardTitle="",subtitle="";
     }
 }
