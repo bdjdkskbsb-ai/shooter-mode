@@ -16,6 +16,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent;
 
 public final class FieldMovement {
     static final WeakHashMap<ServerPlayer, FieldMovement.State> states = new WeakHashMap<>();
+    private static final long POSE_COOLDOWN_TICKS = 16L;
 
     private FieldMovement() {
     }
@@ -101,9 +102,13 @@ public final class FieldMovement {
         return loaded(serverLevel, e, f, g) && serverLevel.m_45756_(serverPlayer, new AABB(e - 0.3, f + 0.002, g - 0.3, e + 0.3, f + d, g + 0.3));
     }
 
-    private static void pose(ServerPlayer serverPlayer, FieldMovement.State state, boolean bl) {
+    private static void pose(ServerPlayer serverPlayer, FieldMovement.State state, boolean bl, long now) {
         if (state.prone == bl) {
             Net.toPlayer(serverPlayer, "fieldMotion", bl ? "down" : "up");
+        } else if (now < state.nextPoseChange && state.nextPoseChange - now <= POSE_COOLDOWN_TICKS) {
+            // An opposite pose request cannot change state until the successful
+            // previous transition's cooldown expires. Keep collision refusal distinct.
+            Net.toPlayer(serverPlayer, "fieldMotion", "cooldown");
         } else {
             if (bl) {
                 if (serverPlayer.getForcedPose() != null
@@ -119,6 +124,7 @@ public final class FieldMovement {
                 serverPlayer.m_20124_(Pose.SWIMMING);
                 serverPlayer.m_6858_(false);
                 state.prone = true;
+                state.nextPoseChange = now + POSE_COOLDOWN_TICKS;
                 Net.toPlayer(serverPlayer, "fieldMotion", "down");
             } else {
                 if (!room(serverPlayer, 1.8)) {
@@ -127,6 +133,7 @@ public final class FieldMovement {
                 }
 
                 disable(serverPlayer, state, true);
+                state.nextPoseChange = now + POSE_COOLDOWN_TICKS;
             }
         }
     }
@@ -143,7 +150,7 @@ public final class FieldMovement {
                 if (now >= state.nextAction || state.nextAction - now > 4L) {
                     state.nextAction = now + 4;
                     state.last = now;
-                    pose(player, state, "down".equals(action));
+                    pose(player, state, "down".equals(action), now);
                 }
             } else {
                 MantleServer.receive(player, action);
@@ -179,6 +186,7 @@ public final class FieldMovement {
     static final class State {
         boolean prone;
         long nextAction;
+        long nextPoseChange;
         long last;
     }
 }
