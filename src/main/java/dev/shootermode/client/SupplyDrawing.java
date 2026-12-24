@@ -336,6 +336,8 @@ final class SupplyDrawing {
         }
 
         String string = bl ? "Ожидаем сервер…" : (survivalShopScreen.locked ? "Предмет недоступен · склад сохранён" : survivalShopScreen.status);
+        if (string.isEmpty() && box!=null && box.raw()==2 && FieldLoadout.ordinaryThirdMismatch(box.stack()))
+            string=net.minecraft.network.chat.Component.m_237115_("gui.shootermode.reserved.recovery_short").getString();
         if (string.isEmpty() && survivalShopScreen.protectedPrep) {
             string = survivalShopScreen.store ? "Купленное останется на складе" : "Пробел   Выйти с текущими вещами";
         }

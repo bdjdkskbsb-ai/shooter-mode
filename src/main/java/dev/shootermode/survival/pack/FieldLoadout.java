@@ -2,6 +2,8 @@ package dev.shootermode.survival.pack;
 
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.GameType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
@@ -82,8 +84,32 @@ public final class FieldLoadout {
         // Pockets are physical single cells, not a medical/ammunition whitelist.
         // Keep supply() solely for preferential auto-arrangement of old kits.
         if (pocket(raw)) return FieldGrid.width(stack, false) == 1 && FieldGrid.height(stack, false) == 1;
-        if (raw == 2) return !supply(stack) && (!gun(stack) || gunSize(stack).width() <= 2);
+        if (raw == 2) return weapon(stack) && !supply(stack) && (!gun(stack) || gunSize(stack).width() <= 2);
         return weapon(stack);
+    }
+
+    /** Legacy ordinary stack in the reserved third cell, not a valid new placement. */
+    public static boolean ordinaryThirdMismatch(ItemStack stack) {
+        return !stack.m_41619_() && !weapon(stack);
+    }
+
+    /** At an authorized Survival inventory boundary, try a visible legal empty cell.
+     * A full inventory preserves the legacy stack in its original removable cell. */
+    public static void normalizeOrdinaryThird(ServerPlayer player) {
+        if(player.f_8941_.m_9290_()!=GameType.SURVIVAL) return;
+        var menu=BoardMenu.inspect(player,player.f_36096_);
+        if(menu==null || !menu.personal() || !player.f_36096_.m_142621_().m_41619_() || player.m_6117_()) return;
+        ItemStack item=player.m_150109_().m_8020_(2);
+        if(!ordinaryThirdMismatch(item)) return;
+        // Prefer normal pocket cells only if this exact stack fits, then the ordinary grid.
+        for(int dst=3;dst<36;dst++) {
+            if(!accepts(dst,item)) continue;
+            if(place(player,menu,2,dst,false) || BoardMenu.grid(dst) && place(player,menu,2,dst,true)) {
+                player.f_36096_.m_38946_();
+                return;
+            }
+        }
+        player.m_5661_(Component.m_237115_("gui.shootermode.reserved.recovery"),true);
     }
 
     /** Reconcile issued kits and legacy hotbar contents only at an inventory boundary.
@@ -91,11 +117,12 @@ public final class FieldLoadout {
     public static void arrange(ServerPlayer player, boolean issuedKit) {
         var menu = BoardMenu.inspect(player, player.f_36096_);
         if (menu == null || !menu.personal() || !player.f_36096_.m_142621_().m_41619_() || player.m_6117_()) return;
+        normalizeOrdinaryThird(player);
         var inventory = player.m_150109_();
         boolean changed = false;
         for (int raw = 0; raw < WEAPONS + POCKETS; raw++) {
             ItemStack item = inventory.m_8020_(raw);
-            if (item.m_41619_() || accepts(raw, item)) continue;
+            if (item.m_41619_() || accepts(raw, item) || raw==2 && ordinaryThirdMismatch(item)) continue;
             int start = supply(item) ? WEAPONS : weapon(item) ? 0 : WEAPONS + POCKETS;
             for (int dst = start; dst < 36; dst++) {
                 if (dst < 9 && !accepts(dst, item)) continue;
