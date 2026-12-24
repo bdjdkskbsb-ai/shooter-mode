@@ -39,6 +39,9 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     private boolean picked;
     private boolean turn;
     private boolean waiting;
+    private boolean pendingSharedMove;
+    private boolean sharedRejectNotice;
+    private boolean sharedReplyAmbiguous;
     private String status = "";
     private static final int ROW_TICKS = 5;
     private int searched;
@@ -80,6 +83,12 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
 
     private boolean survey() {
         return !this.menu.personal() && !this.menu.vehicle();
+    }
+
+    /** Ordinary shared native menu state may change while this screen stays open,
+     * independent of whether it uses incremental search. Personal boards do not. */
+    private boolean sharedMenu() {
+        return !this.menu.personal();
     }
 
     private int revealed() {
@@ -141,6 +150,9 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         this.state = new BoardPanel.State();
         this.notice = 0;
         this.waiting = false;
+        this.pendingSharedMove = false;
+        this.sharedRejectNotice = false;
+        this.sharedReplyAmbiguous = false;
         this.ticks = 0;
         if (this.f_96541_ != null && this.f_96541_.m_91403_() != null) {
             Net.toServer("fieldBoard", "close");
@@ -150,8 +162,15 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     }
 
     private void request() {
+        // The existing protocol has no request ID and can omit a reply. Once a
+        // second view is requested while waiting, we cannot prove which newer
+        // accepted reply belongs to a later move. Conservatively keep rejection
+        // feedback on its ordinary timer for this screen, even after a view reply.
+        if(this.sharedMenu() && this.waiting) this.sharedReplyAmbiguous=true;
         this.ticks = 0;
         this.waiting = true;
+        // A view/recovery reply alone cannot prove a pending transfer succeeded.
+        this.pendingSharedMove = false;
         Net.toServer("fieldBoard", "view");
     }
 
@@ -170,11 +189,13 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             }
 
             ++this.ticks;
-            // Another viewer can change the vanilla container before the next board refresh.
-            // Coalesce changes and keep any in-progress drag bound to its original ticket.
-            boolean changed = this.survey() && !this.waiting && this.ticks >= 4
+            // Another viewer can change an ordinary shared container before the next board
+            // refresh, even on a native cargo menu without incremental search. Coalesce only
+            // idle native changes: never replace an active drag or carried stack's ticket.
+            boolean idle=this.drag==null && (!this.sharedMenu() || this.f_97732_.m_142621_().m_41619_());
+            boolean changed = this.sharedMenu() && idle && !this.waiting && this.ticks >= 4
                 && this.viewedMenuState != this.f_97732_.m_182424_();
-            if ((changed || this.ticks >= (this.waiting ? 12 : 240)) && this.drag == null) {
+            if (idle && (changed || this.ticks >= (this.waiting ? 12 : 240))) {
                 this.request();
             }
         }
@@ -184,6 +205,8 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         if (this.player.f_36096_ == this.f_97732_ && jsonObject.get("menu").getAsInt() == this.f_97732_.f_38840_) {
             BoardPanel.State statex = BoardPanel.State.read(jsonObject);
             if (statex.rev > this.state.rev) {
+                boolean completedSharedMove=this.pendingSharedMove && !this.sharedReplyAmbiguous;
+                this.pendingSharedMove=false;
                 this.state = statex;
                 this.viewedMenuState = this.f_97732_.m_182424_();
                 this.waiting = false;
@@ -191,6 +214,13 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
                 this.cancelDrag();
                 if (statex.reject) {
                     this.warn("Нет места или предмет уже забрали");
+                    this.sharedRejectNotice=completedSharedMove;
+                } else if (completedSharedMove && this.sharedRejectNotice) {
+                    // A subsequent real acknowledged ordinary transfer supersedes the old
+                    // transient denial. Periodic refreshes and unrelated warnings do not.
+                    this.sharedRejectNotice=false;
+                    this.notice=0;
+                    this.status="";
                 }
 
             }
@@ -200,6 +230,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     private void warn(String string) {
         this.status = string;
         this.notice = 55;
+        this.sharedRejectNotice=false;
     }
 
     private BoardPanel.Fit fit() {
@@ -291,6 +322,8 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         if (this.state.rev >= 1L && !this.waiting) {
             this.waiting = true;
             this.ticks = 0;
+            this.pendingSharedMove=this.sharedMenu() && this.menu.movable(i) && this.menu.movable(j)
+                && (this.menu.cargoCell(i) || this.menu.cargoCell(j));
             Net.toServer("fieldBoard", this.state.rev + " " + i + " " + j + " " + (bl ? 1 : 0));
         }
     }
