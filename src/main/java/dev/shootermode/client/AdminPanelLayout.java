@@ -66,6 +66,33 @@ final class AdminPanelLayout {
         return new Controls(width,4,y+24,xs,ys,widths);
     }
 
+    /** Shared dashboard card action width. Prefer two columns only when labels have room. */
+    static int cardActionWidth(int inside,int minimum,int preferred) {
+        inside=Math.max(1,inside);
+        int available=inside>=2*minimum+4?(inside-4)/2:inside;
+        return Math.max(1,Math.min(preferred,available));
+    }
+
+    /** Equal action widths and centered groups in the card body; footer alignment is by row. */
+    static Controls cardActions(int inside,int start,int count,int size) {
+        inside=Math.max(1,inside);
+        size=Math.max(1,Math.min(size,inside));
+        int columns=Math.min(count,Math.max(1,(inside+4)/(size+4)));
+        int[] xs=new int[count],ys=new int[count],widths=new int[count];
+        int y=start;
+        for(int i=0;i<count;){
+            int cells=Math.min(columns,count-i);
+            int x=(inside-cells*size-(cells-1)*4)/2;
+            for(int j=0;j<cells;j++,i++){
+                xs[i]=x+j*(size+4);
+                ys[i]=y+3;
+                widths[i]=size;
+            }
+            if(i<count)y+=22;
+        }
+        return new Controls(inside,0,y+24,xs,ys,widths);
+    }
+
     static boolean wideMap(Header frame) {
         return frame.contentW()>=300 && frame.bottom()-frame.top()>=115;
     }
