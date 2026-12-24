@@ -117,17 +117,6 @@ final class MatchUi {
         return Double.isFinite(d) ? (int)Math.round(Math.min(100.0, Math.abs(d)) * i / 100.0) : 0;
     }
 
-    static void team(GuiGraphics guiGraphics, Font font, int i, int j, int k, String string, int l, int m) {
-        int team=HudOverlay.teamColor(k);
-        FieldInk.rect(guiGraphics,i,5,j,25,0xdf101812);
-        FieldInk.rect(guiGraphics,k==0?i:i+j-2,5,2,25,team);
-        int nameX=k==0?i+6:i+29;
-        int scoreX=k==0?i+j-15:i+15;
-        FieldInk.type(guiGraphics,string,nameX,9,j-34,7.25f,FieldInk.PAPER,true);
-        FieldInk.type(guiGraphics,"В строю  "+m,nameX,19,j-34,6.1f,FieldInk.QUIET,false);
-        FieldInk.center(guiGraphics,Integer.toString(l),scoreX,12,27,10,team,true);
-}
-
     static void render(ForgeGui forgeGui, GuiGraphics guiGraphics, float bu, int i, int j) {
         Minecraft minecraft = Minecraft.m_91087_();
         if (minecraft.f_91074_ != null && minecraft.f_91080_ == null && !minecraft.f_91066_.f_92062_ && ClientState.inMatch()) {
@@ -148,8 +137,13 @@ final class MatchUi {
                     String string3 = clock(ClientState.num("t"));
 
                     if (bl || l<184) {
-                        chrome(guiGraphics,m,4,l,15,0xdc101812,FieldInk.LINE);
-                        centered(guiGraphics,font,mode(string),k,8,l-18,FieldInk.GOLD);
+                        if(bl) {
+                            chrome(guiGraphics,m,4,l,15,0xdc101812,FieldInk.LINE);
+                            centered(guiGraphics,font,mode(string),k,8,l-18,FieldInk.GOLD);
+                        } else {
+                            HudInk.card(guiGraphics,m,4,l,15);
+                            centered(guiGraphics,font,mode(string),k,8,l-18,HudInk.PAPER);
+                        }
                     }
                     boolean bl4 = "ENDING".equals(string1);
                     boolean bl2 = "RUNNING".equals(string1);
@@ -186,23 +180,19 @@ final class MatchUi {
                         TerminalUi.label(guiGraphics, font, string7, m + q + 8, 37, p - 14, -987416);
                         o = 56;
                     } else {
-                        int y = Math.min(83, l / 3);
-                        int z = (l - y - 8) / 2;
                         JsonArray jsonArray = jsonObject.getAsJsonArray("names");
                         JsonArray jsonArray2 = jsonObject.getAsJsonArray("sc");
                         JsonArray jsonArray3 = jsonObject.getAsJsonArray("al");
                         if (l>=184) {
-                            team(guiGraphics,font,m,z,0,jsonArray.get(0).getAsString(),jsonArray2.get(0).getAsInt(),jsonArray3.get(0).getAsInt());
-                            team(guiGraphics,font,n-z,z,1,jsonArray.get(1).getAsString(),jsonArray2.get(1).getAsInt(),jsonArray3.get(1).getAsInt());
-                            int center=l-2*z-4;
-                            FieldInk.rect(guiGraphics,m+z+2,5,center,25,0xe21e2921);
                             String label=bl2?(bl1?"ЗАХВАТ":"КОМАНДНЫЙ"):bl4?"ФИНАЛ":"ДО СТАРТА";
-                            FieldInk.center(guiGraphics,label,k,8,center-5,5.8f,FieldInk.OLIVE,true);
-                            FieldInk.center(guiGraphics,string3,k,17,center-5,9,FieldInk.PAPER,true);
+                            TeamScoreHud.draw(guiGraphics,i,l,
+                                jsonArray.get(0).getAsString(),jsonArray.get(1).getAsString(),
+                                jsonArray2.get(0).getAsInt(),jsonArray2.get(1).getAsInt(),
+                                jsonArray3.get(0).getAsInt(),jsonArray3.get(1).getAsInt(),
+                                label,string3,HudOverlay.teamColor(0),HudOverlay.teamColor(1));
                         } else {
                             String scores=jsonArray2.get(0).getAsInt()+"    "+string3+"    "+jsonArray2.get(1).getAsInt();
-                            FieldInk.rect(guiGraphics,m,20,l,14,0xdf101812);
-                            FieldInk.center(guiGraphics,scores,k,23,l-5,7.4f,FieldInk.PAPER,true);
+                            TeamScoreHud.compact(guiGraphics,m,20,l,scores);
                         }
                         o=l>=184?32:36;
                     }
@@ -230,8 +220,7 @@ final class MatchUi {
                             }
 
                             int line=Math.min(l,Math.round(FieldInk.width(string9,6.25f,false))+18);
-                            FieldInk.rect(guiGraphics,k-line/2,o,line,12,0xc0101812);
-                            FieldInk.center(guiGraphics,string9,k,o+2.5f,line-4,6.25f,ba==0?FieldInk.ALERT:FieldInk.PAPER,false);
+                            TeamScoreHud.status(guiGraphics,k-line/2,o,line,string9,ba==0);
                             o+=14;
                         }
 
