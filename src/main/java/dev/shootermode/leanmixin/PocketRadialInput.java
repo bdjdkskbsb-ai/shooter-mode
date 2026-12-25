@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class PocketRadialInput {
     @Inject(method = "m_90893_(JIIII)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void shooterMode$defaultWheel(long window, int key, int scan, int action, int mods, CallbackInfo info) {
+        PocketRadial.observeMovement(Minecraft.m_91087_(), window, key, scan, action, mods);
         if (PocketRadial.captureDefaultV(Minecraft.m_91087_(), window, key, scan, action, mods)) info.cancel();
     }
 }
