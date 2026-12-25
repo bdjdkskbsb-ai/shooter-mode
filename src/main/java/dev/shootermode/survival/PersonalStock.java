@@ -531,6 +531,34 @@ final class PersonalStock {
         }
     }
 
+    /** Only known ordinary vanilla supplies may recover from the otherwise restricted hand. */
+    private static boolean ordinaryOffhandRecoveryItem(ItemStack stack) {
+        if(stack.m_41619_() || !FieldLoadout.ordinaryThirdMismatch(stack) || !BoardMenu.nestable(stack)) return false;
+        var id=net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.m_41720_());
+        if(id==null) return false;
+        return switch(id.toString()) {
+            case "minecraft:paper", "minecraft:bread", "minecraft:apple", "minecraft:carrot", "minecraft:potato",
+                 "minecraft:baked_potato", "minecraft:beetroot", "minecraft:melon_slice", "minecraft:sweet_berries",
+                 "minecraft:glow_berries", "minecraft:cookie", "minecraft:pumpkin_pie", "minecraft:cooked_beef",
+                 "minecraft:cooked_porkchop", "minecraft:cooked_chicken", "minecraft:cooked_mutton",
+                 "minecraft:cooked_rabbit", "minecraft:cooked_cod", "minecraft:cooked_salmon", "minecraft:beef",
+                 "minecraft:porkchop", "minecraft:chicken", "minecraft:mutton", "minecraft:rabbit", "minecraft:cod",
+                 "minecraft:salmon", "minecraft:book", "minecraft:feather", "minecraft:string", "minecraft:stick",
+                 "minecraft:wheat", "minecraft:sugar", "minecraft:coal", "minecraft:charcoal", "minecraft:clay_ball",
+                 "minecraft:brick", "minecraft:leather", "minecraft:iron_ingot", "minecraft:copper_ingot",
+                 "minecraft:gold_ingot", "minecraft:flint" -> true;
+            default -> false;
+        };
+    }
+
+    /** Raw40 is a recovery source only, not a general owned() or ordinaryRaw() slot. */
+    private static Slot offhandRecoverySource(ServerPlayer player) {
+        if(player.f_36096_!=player.f_36095_ || player.f_36095_.f_38839_.size()!=46
+                || player.m_150109_().m_6643_()<=40) return null;
+        Slot slot=player.f_36095_.m_38853_(45);
+        return slot.f_40218_==player.m_150109_() && slot.m_150661_()==40 && slot.m_6659_()?slot:null;
+    }
+
     /** Exact owned ordinary cells and the actual worn backpack, under the one-use prep quote. */
     static String personalMove(ServerPlayer player, JsonObject op, CompoundTag root, Snapshot snapshot) {
         if (SurvivalLaunch.devicePrepProblem(player)!=null || player.f_36096_!=player.f_36095_
@@ -542,7 +570,9 @@ final class PersonalStock {
         String from=f.getAsString(),to=t.getAsString();
         int n=number(op,"n",127),at=number(op,"at",108),turn=number(op,"turn",1);
         if(n<1 || at<0 || turn<0 || from.length()>12 || to.length()>12) return LOCK;
-        int source="$2".equals(from)?2:ordinaryRaw(from), dest=ordinaryRaw(to), packSource=packCell(from), packDest=packCell(to);
+        boolean offhandRecovery="$40".equals(from);
+        int source=offhandRecovery?40:"$2".equals(from)?2:ordinaryRaw(from), dest=ordinaryRaw(to), packSource=packCell(from), packDest=packCell(to);
+        if(offhandRecovery && (dest<3 || dest>35 || at!=0)) return LOCK;
         boolean stockSource=index(from)>=0, stockDest=index(to)>=0 || to.equals("warehouse");
         if (!(source>=0 || packSource>=0 || stockSource) || !(dest>=0 || packDest>=0 || stockDest)
                 || source>=0 && source==dest || stockSource && packDest<0 || stockDest && packSource<0
@@ -558,9 +588,10 @@ final class PersonalStock {
         if(shelf!=null && (!shelf.ok || positions.size()!=stock.size()+shelf.items.size() || !WarehouseGrid.valid(positions))) return LOCK;
         ItemStack original;
         if(source>=0) {
-            Slot slot=owned(player,source);
+            Slot slot=offhandRecovery?offhandRecoverySource(player):owned(player,source);
             if(slot==null || !slot.m_8010_(player)) return LOCK;
             original=slot.m_7993_().m_41777_();
+            if(offhandRecovery && !ordinaryOffhandRecoveryItem(original)) return LOCK;
             if(source==2 && !FieldLoadout.ordinaryThirdMismatch(original)) return LOCK;
         } else if(packSource>=0) original=pack.item(packSource);
         else original=shelf.items.get(from);
