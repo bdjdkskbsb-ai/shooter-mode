@@ -80,10 +80,14 @@ final class TeamScoreHud {
         edgeTeam(g,a.right(),a.width(),rs,rightColor,false);
         // Text only: preserve the phase and exact clock, without a third bulky card.
         int mid=screen/2, max=Math.max(1,FieldCompass.span(screen)-8);
-        centered(g,label,mid+.4f,10.4f,max,EDGE_PHASE,0xd0101215,true);
-        centered(g,label,mid,10,max,EDGE_PHASE,HudInk.SECONDARY,true);
-        centered(g,clock,mid+.4f,16.4f,max,EDGE_CLOCK,0xd0101215,true);
-        centered(g,clock,mid,16,max,EDGE_CLOCK,HudInk.PAPER,true);
+        boolean countdown="ДО СТАРТА".equals(label);
+        if(countdown) {
+            centered(g,label,mid+.4f,10.4f,max,EDGE_PHASE,0xd0101215,true);
+            centered(g,label,mid,10,max,EDGE_PHASE,HudInk.SECONDARY,true);
+        }
+        float clockY=countdown?16:10;
+        centered(g,clock,mid+.4f,clockY+.4f,max,EDGE_CLOCK,0xd0101215,true);
+        centered(g,clock,mid,clockY,max,EDGE_CLOCK,HudInk.PAPER,true);
         return true;
     }
 
