@@ -36,6 +36,7 @@ public final class PocketRadial extends Screen {
     private final LocalPlayer owner;
     private final Object connection;
     private final InputConstants.Key trigger;
+    private final RadialMovement movement;
     private int cx, cy, outer, inner;
     private double mouseX, mouseY;
     private boolean finished;
@@ -46,6 +47,7 @@ public final class PocketRadial extends Screen {
         owner = mc.f_91074_;
         connection = mc.m_91403_();
         trigger = KEY.getKey();
+        movement = new RadialMovement(mc.f_91066_);
     }
 
     static void keys(RegisterKeyMappingsEvent event) {
@@ -80,6 +82,22 @@ public final class PocketRadial extends Screen {
         return defaultV() && other.getKeyModifier() == KeyModifier.NONE
             && other.getDefaultKeyModifier() == KeyModifier.NONE && other.getKey().equals(other.m_90861_())
             && SurvivalControls.same(KEY, other);
+    }
+
+    /** Observe only this screen's ordinary movement input; never write a global KeyMapping. */
+    public static void observeMovement(Minecraft mc, long window, int key, int scan, int action, int modifiers) {
+        if (window == mc.m_91268_().m_85439_() && mc.f_91080_ instanceof PocketRadial wheel && wheel.valid()) {
+            wheel.movement.observe(key, scan, action, modifiers);
+        }
+    }
+
+    /** Local read-through for vanilla movement; other screens and mappings retain their native state. */
+    public static boolean movementDown(KeyMapping mapping) {
+        Minecraft mc = Minecraft.m_91087_();
+        if (mc.f_91080_ instanceof PocketRadial wheel && wheel.movement.contains(mapping)) {
+            return wheel.valid() && wheel.movement.down(mapping);
+        }
+        return mapping.m_90857_();
     }
 
     /** Called before the Forge raw-key broadcast, so a default-V addon cannot consume the same

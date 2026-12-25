@@ -13,6 +13,8 @@
     "FieldCamera",
     "FieldKeyLabels",
     "PocketRadialInput",
+    "PocketRadialMovement",
+    "PocketRadialSprint",
     "PlayerLeanModel",
     "PlayerMantleModel",
     "DeviceHeldLayer"
