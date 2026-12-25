@@ -202,5 +202,11 @@
   "gui.shootermode.pda.return.reason.cooldown": "Try again shortly.",
   "gui.shootermode.pda.return.reason.invalid": "Invalid return request.",
   "gui.shootermode.pda.return.reason.commit": "Return did not complete.",
-  "gui.shootermode.pda.return.reason.timeout": "No server response. Return cancelled."
+  "gui.shootermode.pda.return.reason.timeout": "No server response. Return cancelled.",
+  "gui.shootermode.prep_pause.resume": "Return to preparation",
+  "gui.shootermode.prep_pause.waiting": "Refreshing preparation…",
+  "gui.shootermode.prep_pause.retry": "No response. Retry",
+  "gui.shootermode.prep_pause.unavailable": "Preparation unavailable",
+  "gui.shootermode.prep_pause.settings": "Full settings are unavailable during preparation.",
+  "gui.shootermode.prep_pause.draft": "Disconnect unavailable with a report draft. Return to preparation."
 }
