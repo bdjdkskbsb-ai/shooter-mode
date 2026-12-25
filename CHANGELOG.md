@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.117
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.117) · [PR №53](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/53).
+
+- Личный инвентарь PvP отцентрирован без лишней панели «Вылазка/Торговля». 41 логическая ячейка, подсказки карманов и двухпанельные настоящие контейнеры сохранены.
+- 252/252 фактических проверок (231 PvP, 21 Survival). Две сборки побайтно совпали, полный профиль не проверен.
+
+`shootermode-0.2.1-survival-alpha.117.jar` · 3 442 129 байт
+
+SHA-256 `858f98df398eebf8825abd674826e5f40ee8e5b28746faf9715b141f5b4d68a2`
+
 # 0.2.1-survival-alpha.116
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.116) · [PR №52](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/52).
