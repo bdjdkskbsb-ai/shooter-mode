@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.120
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.120) · [PR №56](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/56).
+
+- Обычное клавиатурное движение при открытом круговом меню V: удержание до открытия и нажатие после, переназначения, приседание и обычный спринт; при закрытии нет застревания. Остальные экраны и действия не изменены.
+- 76/76 реальных нейтральных проверок Forge, две сборки совпали побайтно. Физическое удержание клавиши ОС через закрытие, управление мышью и полный профиль не проверены.
+
+`shootermode-0.2.1-survival-alpha.120.jar` · 3 451 367 байт
+
+SHA-256 `eb4f1e6f001414dd4fed4dbd9598b8b22ab51e9c053b0d241f136514133e1099`
+
 # 0.2.1-survival-alpha.119
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.119) · [PR №55](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/55).
