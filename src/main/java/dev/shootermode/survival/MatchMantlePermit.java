@@ -91,6 +91,7 @@ public final class MatchMantlePermit {
         if(permit==null) return;
         boolean send=notify && currentPlayer(player,permit) && !player.m_213877_();
         MantleServer.resetMatch(player,permit.token,send);
+        MatchPoseServer.revoke(player,permit.token,send);
         if(send && permit.sent) Net.toPlayer(player,"matchMantle","revoke/"+permit.token);
     }
 
@@ -138,6 +139,8 @@ public final class MatchMantlePermit {
         if(parts.length==2 && parts[0].equals("ack") && permit.token.equals(parts[1])) {
             permit.acknowledged=true;
             Net.toPlayer(player,"matchMantle","ready/"+permit.token);
+        } else if(parts.length==3 && parts[0].equals("pose") && allowed(player,parts[1])) {
+            MatchPoseServer.receive(player,permit.token,parts[2]);
         } else if(parts.length==3 && parts[0].equals("edge") && allowed(player,parts[1])) {
             switch(parts[2]) {
                 case "jump", "release", "ledge", "cancel" -> MantleServer.receiveMatch(player,parts[2],permit.token);

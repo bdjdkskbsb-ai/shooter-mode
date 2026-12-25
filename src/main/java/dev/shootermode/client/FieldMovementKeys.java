@@ -140,7 +140,7 @@ public final class FieldMovementKeys {
             if (bl) {
                 latchedP = false;
             }
-        } else if (key.getAction() == 1 && SurvivalControls.ready(minecraft)) {
+        } else if (key.getAction() == 1 && (SurvivalControls.ready(minecraft) || MatchMantleClient.poseReady(minecraft))) {
             if (bl && !latchedP && PRONE.isConflictContextAndModifierActive()) {
                 latchedP = true;
                 rawProne = true;
@@ -153,7 +153,7 @@ public final class FieldMovementKeys {
         MantleClient.tick(minecraft);
         boolean bl = (drain(PRONE) && !previousP || rawProne) && PRONE.isConflictContextAndModifierActive();
         rawProne = false;
-        if (!SurvivalControls.ready(minecraft)) {
+        if (!SurvivalControls.ready(minecraft) && !MatchMantleClient.poseReady(minecraft)) {
             latchedP = false;
         }
 
@@ -175,6 +175,10 @@ public final class FieldMovementKeys {
             clear();
         }
 
+        if (MatchMantleClient.hasGrant(minecraft)) {
+            MatchPoseClient.tick(minecraft,bl);
+            return;
+        }
         boolean ready = SurvivalControls.ready(minecraft);
         // Use the configured movement mappings, not physical Ctrl/W codes.
         boolean chord = ready && minecraft.f_91066_.f_92085_.m_90857_()
@@ -218,7 +222,9 @@ public final class FieldMovementKeys {
     static void input(MovementInputUpdateEvent movementInputUpdateEvent) {
         Minecraft minecraft = Minecraft.m_91087_();
         if (movementInputUpdateEvent.getEntity() == minecraft.f_91074_) {
-            if(SurvivalControls.ready(minecraft)) {
+            if(MatchPoseClient.owned(minecraft.f_91074_)) {
+                MatchPoseClient.adjust(minecraft.f_91074_,movementInputUpdateEvent.getInput());
+            } else if(SurvivalControls.ready(minecraft)) {
                 if (!forced && MantleClient.input(minecraft, movementInputUpdateEvent.getInput())) return;
                 adjust(minecraft.f_91074_, movementInputUpdateEvent.getInput());
             } else if(!forced && MatchMantleClient.ready(minecraft)) {

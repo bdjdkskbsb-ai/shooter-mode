@@ -23,12 +23,14 @@ final class MatchMantleClient {
     private MatchMantleClient() {}
 
     static void disconnect() {
+        MatchPoseClient.clear();
         connection=null;level=null;owner=null;token=highestToken=null;highestSerial=rebindSerial=-1;
         hudAtGrant=null;fresh=confirmed=wasReady=false;nextAck=nextSync=0;
     }
 
     private static void clearGrant(Minecraft mc) {
         boolean hadGrant=token!=null;
+        MatchPoseClient.clear();
         token=null;hudAtGrant=null;fresh=confirmed=wasReady=false;nextAck=0;
         if(hadGrant) MantleClient.resetOwner(mc);
     }
@@ -79,6 +81,27 @@ final class MatchMantleClient {
         wasReady=readyNow;
     }
 
+    static boolean poseConfirmed(Minecraft mc) {
+        return hasGrant(mc) && fresh && confirmed && snapshot(mc);
+    }
+
+    static boolean poseReady(Minecraft mc) {
+        if(!poseConfirmed(mc)) return false;
+        LocalPlayer p=owner;
+        Pose pose=p.m_20089_();
+        return mc.f_91072_!=null && mc.f_91072_.m_105295_()==GameType.SURVIVAL
+            && mc.m_91302_() && mc.f_91080_==null && mc.m_91288_()==p
+            && p.m_6084_() && !p.m_5833_() && !p.m_7500_() && !p.m_6117_()
+            && p.f_36096_==p.f_36095_ && p.f_36095_.m_142621_().m_41619_()
+            && p.m_20202_()==null && !p.m_20069_() && !p.m_20077_() && !p.m_150110_().f_35935_
+            && ((p.getForcedPose()==null && (pose==Pose.STANDING || pose==Pose.CROUCHING))
+                || MatchPoseClient.owned(p));
+    }
+
+    static void pose(Minecraft mc,String action) {
+        if(poseReady(mc)) Net.toServer("matchMantle","pose/"+token+"/"+action);
+    }
+
     static boolean ready(Minecraft mc) {
         if(!hasGrant(mc) || !fresh || !confirmed || !snapshot(mc)) return false;
         LocalPlayer p=owner;
@@ -118,6 +141,8 @@ final class MatchMantleClient {
             rebindSerial=-1;clearGrant(mc);
         } else if(hasGrant(mc) && parts.length>=2 && token.equals(parts[1])) {
             if(parts.length==2 && "ready".equals(parts[0]) && fresh) confirmed=true;
+            else if(parts.length==3 && "posture".equals(parts[0]) && confirmed)
+                MatchPoseClient.receive(mc,parts[2]);
             else if(parts.length==4 && "phase".equals(parts[0]) && confirmed
                     && ("0".equals(parts[3]) || "1".equals(parts[3]))) {
                 if("end".equals(parts[2]) || ready(mc)) MantleClient.ownMatchPhase(owner,parts[2],"1".equals(parts[3]));
