@@ -25,6 +25,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     private final BoardMenu menu;
     private final Component title;
     private final boolean personalField;
+    private final boolean centeredPersonal;
     BoardPanel.State state = new BoardPanel.State();
     private BoardPanel.Box drag;
     private ItemStack initial = ItemStack.f_41583_;
@@ -134,6 +135,9 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         this.title = component;
         // Freeze layout for this screen: a transient UI-sync timeout must not move hit targets mid-drag.
         this.personalField = boardMenu.personal() && FieldUiState.activeGame(Minecraft.m_91087_());
+        // Presentation only; never grant a match the Survival outside-drop policy.
+        this.centeredPersonal = this.personalField || boardMenu.personal() && ClientState.inMatch()
+            && "ALIVE".equals(ClientState.status()) && !"ENDING".equals(ClientState.str("st"));
     }
 
     @Override
@@ -234,7 +238,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     }
 
     private BoardPanel.Fit fit() {
-        return this.personalField
+        return this.centeredPersonal
             ? BoardPanel.Fit.personalAt(this.f_96543_, this.f_96544_)
             : BoardPanel.Fit.at(this.f_96543_, this.f_96544_);
     }
@@ -630,11 +634,11 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             fit.start(guiGraphics);
 
             try {
-                boardPanel.left(guiGraphics, font, k, l, this.personalField);
-                if (!this.personalField) this.header(guiGraphics, boardPanel);
+                boardPanel.left(guiGraphics, font, k, l, this.centeredPersonal);
+                if (!this.centeredPersonal) this.header(guiGraphics, boardPanel);
                 boardPanel.draw(guiGraphics, font, box, this.drag, this.can(box), this.turn);
                 this.progress(guiGraphics, boardPanel);
-                if (this.personalField) {
+                if (this.centeredPersonal) {
                     this.personalFooter(guiGraphics, box);
                 } else {
                     this.inspect(guiGraphics,this.drag==null?box:this.drag);
