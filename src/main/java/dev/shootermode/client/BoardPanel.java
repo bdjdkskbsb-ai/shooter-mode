@@ -256,6 +256,14 @@ final class BoardPanel {
         if (allowed && (BoardMenu.grid(cell.raw) || BoardMenu.pack(cell.target) || cell.x >= RIGHT && cell.raw < 0)) {
             w = cell.size * FieldGrid.width(stack, turn);
             h = cell.size * FieldGrid.height(stack, turn);
+        } else if (!allowed && BoardMenu.grid(cell.raw)) {
+            // Rejected ordinary-grid targets still show the attempted footprint, clipped
+            // to this physical grid group. The chosen anchor and fit result stay unchanged.
+            int start=cell.raw<13?9:cell.raw<21?13:21;
+            int cols=cell.raw<21?4:5, rows=cell.raw<13?1:cell.raw<21?2:3;
+            int index=cell.raw-start;
+            w=cell.size*Math.min(FieldGrid.width(stack,turn),cols-index%cols);
+            h=cell.size*Math.min(FieldGrid.height(stack,turn),rows-index/cols);
         }
         InventoryInk.rect(g,cell.x,cell.y,w,h,allowed ? InventoryInk.VALID_FILL : InventoryInk.ALERT_FILL);
         InventoryInk.frame(g,cell.x,cell.y,w,h,allowed ? InventoryInk.VALID : InventoryInk.ALERT);
