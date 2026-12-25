@@ -38,7 +38,7 @@ final class FieldCompass {
 
     /** Only the ordinary live team-board layout has an agreed free compact strip. */
     static boolean matchPhase(String mode,String phase,String status) {
-        return "tdm".equals(mode) && ("COUNTDOWN".equals(phase)||"RUNNING".equals(phase))
+        return ("tdm".equals(mode)||"capture".equals(mode)) && ("COUNTDOWN".equals(phase)||"RUNNING".equals(phase))
             && "ALIVE".equals(status);
     }
 

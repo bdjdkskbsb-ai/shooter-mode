@@ -104,6 +104,11 @@ final class MatchUi {
         FieldInk.center(guiGraphics,string,i,j+.45f,k,6.85f,l,true);
 }
 
+    private static void pointText(GuiGraphics g,String value,float mid,float y,int max,float nominal,int ink) {
+        float cap=Math.min(nominal,nominal*max/Math.max(1,FieldInk.width(value,nominal,true)));
+        FieldInk.center(g,value,mid,y+(nominal-cap)/2,max,cap,ink,true);
+    }
+
     static String clock(int i) {
         int j = Math.max(0, i);
         return String.format(Locale.ROOT, "%02d:%02d", j / 60, j % 60);
@@ -147,6 +152,9 @@ final class MatchUi {
                     }
                     boolean bl4 = "ENDING".equals(string1);
                     boolean bl2 = "RUNNING".equals(string1);
+                    boolean sharedField=FieldCompass.matchVisible(minecraft,i,j);
+                    boolean occupiedLeft=bl2 && m>=98 && 95<j-45 && ClientState.num("team")>=0
+                        && Settings.bool("radarEnabled");
                     int o;
                     if (bl) {
                         int p = l - l / 2;
@@ -190,9 +198,7 @@ final class MatchUi {
                                 jsonArray2.get(0).getAsInt(),jsonArray2.get(1).getAsInt(),
                                 jsonArray3.get(0).getAsInt(),jsonArray3.get(1).getAsInt(),
                                 label,string3,HudOverlay.teamColor(0),HudOverlay.teamColor(1),
-                                FieldCompass.matchVisible(minecraft,i,j),
-                                bl2 && m>=98 && 95<j-45 && ClientState.num("team")>=0
-                                    && Settings.bool("radarEnabled"));
+                                sharedField,occupiedLeft);
                         } else {
                             String scores=jsonArray2.get(0).getAsInt()+"    "+string3+"    "+jsonArray2.get(1).getAsInt();
                             TeamScoreHud.compact(guiGraphics,m,20,l,scores);
@@ -212,8 +218,9 @@ final class MatchUi {
                         centered(guiGraphics, font, "До возврата: " + string3, k, o + 18, l - 18, -4274505);
                     } else {
                         int ba = ClientState.num("rl");
+                        String string9="";
                         if (!bl && bl2 && "ALIVE".equals(string2) && (bl1 || jsonObject.has("rl") && ba >= 0)) {
-                            String string9 = bl1 ? "Цель: " + ClientState.num("cap") + " очк." : "";
+                            string9 = bl1 ? "Цель: " + ClientState.num("cap") + " очк." : "";
                             if (jsonObject.has("rl") && ba >= 0 && ("ALIVE".equals(string2) || "DOWNED".equals(string2))) {
                                 if (!string9.isEmpty()) {
                                     string9 = string9 + "   /   ";
@@ -222,45 +229,61 @@ final class MatchUi {
                                 string9 = string9 + "Возрождений: " + ba;
                             }
 
-                            int line=Math.min(l,Math.round(FieldInk.width(string9,6.25f,false))+18);
-                            TeamScoreHud.status(guiGraphics,k-line/2,o,line,string9,ba==0);
+                        }
+                        int line=string9.isEmpty()?0:Math.min(l,Math.round(FieldInk.width(string9,6.25f,false))+18);
+                        JsonArray jsonArray1=bl1 && jsonObject.has("caps") && "ALIVE".equals(string2)
+                            ?jsonObject.getAsJsonArray("caps"):null;
+                        int bd=cols(l),be=l/bd,bh=j>=270?3:(j>=185?2:1);
+                        int bm=jsonArray1==null?0:Math.min(jsonArray1.size(),bd*bh);
+                        int oldGridBottom=o+(line>0?14:0)+(bm+bd-1)/bd*31;
+                        String more=jsonArray1!=null && jsonArray1.size()>bm && oldGridBottom+9<j
+                            ?"Ещё "+(jsonArray1.size()-bm)+" · карта M":"";
+                        int moreWidth=more.isEmpty()?0:Math.min(l,Math.round(FieldInk.width(more,6.85f,true))+8);
+                        boolean effects=!localPlayer.m_21220_().isEmpty() || localPlayer.m_5842_()
+                            || localPlayer.m_20146_()<localPlayer.m_6062_();
+                        MatchBottomHud.Layout bottom=sharedField?MatchBottomHud.plan(i,j,line,bm,bd,moreWidth,
+                            FieldDisplay.plan(minecraft,i,j),occupiedLeft,effects):null;
+                        if(line>0) {
+                            TeamScoreHud.status(guiGraphics,k-line/2,bottom==null?o:bottom.statusY(),line,string9,ba==0);
                             o+=14;
                         }
 
-                        if (bl1 && jsonObject.has("caps") && "ALIVE".equals(string2)) {
-                            JsonArray jsonArray1 = jsonObject.getAsJsonArray("caps");
-                            int bd = cols(l);
-                            int be = l / bd;
-                            int bh = j >= 270 ? 3 : (j >= 185 ? 2 : 1);
-                            int bm = Math.min(jsonArray1.size(), bd * bh);
+                        if (jsonArray1!=null) {
 
                             for (int bp = 0; bp < bm; bp++) {
                                 JsonObject jsonObject2 = jsonArray1.get(bp).getAsJsonObject();
-                                int t = o + bp / bd * 31;
-                                int bt = m + bp % bd * be;
-                                int u = be - 3;
+                                int t = bottom==null?o+bp/bd*31:bottom.cardY(bp);
+                                int bt = bottom==null?m+bp%bd*be:bottom.cardX(bp);
+                                int u = bottom==null?be-3:bottom.cardWidth();
                                 int v = jsonObject2.get("o").getAsInt();
                                 boolean bl3 = jsonObject2.get("c").getAsBoolean();
                                 int w = v < 0 ? HudOverlay.pointColor(jsonObject2, -614066) : HudOverlay.teamColor(v);
                                 double f = jsonObject2.get("p").getAsDouble();
                                 int x = progress(f, u - 12);
-                                chrome(guiGraphics, bt, t, u, 29, -317449706, bl3 ? -614066 : -10984878);
-                                centered(guiGraphics, font, jsonObject2.get("n").getAsString(), bt + u / 2, t + 4, u - 9, -987416);
-                                guiGraphics.m_280509_(bt + 6, t + 14, bt + u - 6, t + 17, -12892870);
-                                if (x > 0) {
-                                    guiGraphics.m_280509_(bt + 6, t + 14, bt + 6 + x, t + 17, HudOverlay.teamColor(f < 0.0 ? 1 : 0));
+                                if(bottom==null) {
+                                    chrome(guiGraphics,bt,t,u,29,-317449706,bl3?-614066:-10984878);
+                                    centered(guiGraphics,font,jsonObject2.get("n").getAsString(),bt+u/2,t+4,u-9,-987416);
+                                } else {
+                                    HudInk.card(guiGraphics,bt,t,u,MatchBottomHud.CARD_HEIGHT);
+                                    HudInk.accent(guiGraphics,bt+3,t+3,MatchBottomHud.CARD_HEIGHT-6,bl3?-614066:w);
+                                    pointText(guiGraphics,jsonObject2.get("n").getAsString(),bt+u/2f+1,t+2,u-12,5.5f,-987416);
                                 }
+                                int gaugeY=t+(bottom==null?14:9),gaugeH=bottom==null?3:2;
+                                guiGraphics.m_280509_(bt+6,gaugeY,bt+u-6,gaugeY+gaugeH,-12892870);
+                                if(x>0) guiGraphics.m_280509_(bt+6,gaugeY,bt+6+x,gaugeY+gaugeH,HudOverlay.teamColor(f<0.0?1:0));
 
                                 double g = Math.hypot(
                                     jsonObject2.get("x").getAsDouble() - localPlayer.m_20185_(), jsonObject2.get("z").getAsDouble() - localPlayer.m_20189_()
                                 );
-                                centered(guiGraphics, font, (bl3 ? "! " : "") + (int)g + " м", bt + u / 2, t + 19, u - 9, bl3 ? -614066 : w);
+                                String distance=(bl3?"! ":"")+(int)g+" м";
+                                if(bottom==null) centered(guiGraphics,font,distance,bt+u/2,t+19,u-9,bl3?-614066:w);
+                                else pointText(guiGraphics,distance,bt+u/2f+1,t+13,u-12,5.3f,bl3?-614066:w);
                             }
 
                             o += (bm + bd - 1) / bd * 31;
-                            if (jsonArray1.size() > bm && o + 9 < j) {
-                                centered(guiGraphics, font, "Ещё " + (jsonArray1.size() - bm) + " · карта M", k, o, l - 12, -4274505);
-                                o += 12;
+                            if(!more.isEmpty()) {
+                                centered(guiGraphics,font,more,k,bottom==null?o:bottom.overflowY(),l-12,-4274505);
+                                o+=12;
                             }
                         }
 
