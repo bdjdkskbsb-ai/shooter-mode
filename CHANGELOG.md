@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.119
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.119) · [PR №55](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/55).
+
+- Красная подсветка недопустимой позиции обычного многоклеточного предмета теперь показывает целый след в границах сетки, обрезаясь у края. Правила размещения, поворот и серверные проверки не менялись.
+- 43/43 фактических проверок и 5/5 наблюдаемых проверок кадров. Две сборки побайтно совпали, полный профиль и точный модовый предмет пользователя не проверены.
+
+`shootermode-0.2.1-survival-alpha.119.jar` · 3 442 566 байт
+
+SHA-256 `d088cc395fc58fe6a4e837ba04cefff50ee8b3a6cb763b8a2a03e34f2203afa4`
+
 # 0.2.1-survival-alpha.118
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.118) · [PR №54](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/54).
