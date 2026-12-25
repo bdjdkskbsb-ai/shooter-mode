@@ -69,6 +69,10 @@ public final class ClientHandler {
                                                     return;
                                                 }
 
+                                                if(minecraft.f_91080_ instanceof PrepPauseScreen pause) {
+                                                    pause.receive(minecraft,jsonObject);
+                                                    break;
+                                                }
                                                 if (minecraft.f_91080_ == null
                                                     || minecraft.f_91080_ instanceof AdminScreen
                                                     || minecraft.f_91080_ instanceof ChatScreen) {
@@ -81,6 +85,10 @@ public final class ClientHandler {
                                                 }
                                                 break;
                                             case "survivalCancel":
+                                                if(minecraft.f_91080_ instanceof PrepPauseScreen pause) {
+                                                    pause.invalidate();
+                                                    break;
+                                                }
                                                 if (minecraft.f_91080_ instanceof SurvivalSetupScreen.Transition
                                                     || minecraft.f_91080_ instanceof SelectScreen selectScreen2 && selectScreen2.survival()) {
                                                     minecraft.m_91152_(null);

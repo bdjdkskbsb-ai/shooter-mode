@@ -202,5 +202,11 @@
   "gui.shootermode.pda.return.reason.cooldown": "Повторите запрос чуть позже.",
   "gui.shootermode.pda.return.reason.invalid": "Некорректный запрос возврата.",
   "gui.shootermode.pda.return.reason.commit": "Возврат не выполнен.",
-  "gui.shootermode.pda.return.reason.timeout": "Нет ответа сервера. Возврат отменён."
+  "gui.shootermode.pda.return.reason.timeout": "Нет ответа сервера. Возврат отменён.",
+  "gui.shootermode.prep_pause.resume": "Вернуться к подготовке",
+  "gui.shootermode.prep_pause.waiting": "Обновление подготовки…",
+  "gui.shootermode.prep_pause.retry": "Нет ответа. Повторить",
+  "gui.shootermode.prep_pause.unavailable": "Подготовка недоступна",
+  "gui.shootermode.prep_pause.settings": "Полные настройки доступны вне подготовки.",
+  "gui.shootermode.prep_pause.draft": "Выход недоступен с черновиком жалобы. Вернитесь к подготовке."
 }

@@ -480,8 +480,14 @@ final class SurvivalShopScreen extends SelectScreen {
             } else if (this.economyTab()) {
                 this.tab(Section.STOCK);
             } else if (this.protectedPrep) {
-                this.armed = false;
-                this.status = "Выход ниже  ·  Без покупок";
+                if(this.armed) {
+                    this.armed = false;
+                    this.status = "Выход ниже  ·  Без покупок";
+                } else if(!this.basket.isEmpty() || !this.plan.isEmpty() || this.proposed!=null) {
+                    this.status = "Сначала снимите корзину или план комплекта";
+                } else {
+                    PrepPauseScreen.open(Minecraft.m_91087_(),this);
+                }
             } else {
                 Minecraft.m_91087_().m_91152_(this.rules);
             }
