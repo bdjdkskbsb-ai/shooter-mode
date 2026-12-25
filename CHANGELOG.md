@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.118
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.118) · [PR №54](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/54).
+
+- В подписи HUD КПК и рации по умолчанию остались только Alt+1 и Alt+2: убраны устаревшие квадратные скобки. Настоящие переназначения и читаемая резервная подпись при конфликте сохранены. Управление и механика не менялись.
+- 40/40 фактических проверок и 46/46 наблюдаемых проверок кадров. Две сборки побайтно совпали, полный профиль не проверен.
+
+`shootermode-0.2.1-survival-alpha.118.jar` · 3 442 372 байта
+
+SHA-256 `c2fda122def60e1fa4db31f9a68c3b1071e76f0ae21dc769665317c64d229c7a`
+
 # 0.2.1-survival-alpha.117
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.117) · [PR №53](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/53).
