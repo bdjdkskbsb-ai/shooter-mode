@@ -96,7 +96,7 @@ public final class FieldMovement {
         return true;
     }
 
-    private static boolean room(ServerPlayer serverPlayer, double d) {
+    static boolean room(ServerPlayer serverPlayer, double d) {
         double e = serverPlayer.m_20185_();
         double f = serverPlayer.m_20186_();
         double g = serverPlayer.m_20189_();
@@ -149,7 +149,7 @@ public final class FieldMovement {
                 State state=states.remove(player);
                 if(state!=null) disable(player,state,true);
             } else reset(player, true);
-        } else if (eligible(player) && player.f_36095_ == player.f_36096_) {
+        } else if (!MatchMantlePermit.participant(player) && eligible(player) && player.f_36095_ == player.f_36096_) {
             if ("up".equals(action) || "down".equals(action)) {
                 long now = player.m_284548_().m_46467_();
                 State state = states.computeIfAbsent(player, ignored -> new State());
@@ -171,6 +171,7 @@ public final class FieldMovement {
 
     static void tick(PlayerTickEvent event) {
         if (event.phase == Phase.END && event.player instanceof ServerPlayer player) {
+            MatchPoseServer.tick(player);
             State state = states.get(player);
             if (state == null) return;
             long now = player.m_284548_().m_46467_();
