@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.116
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.116) · [PR №52](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/52).
+
+- В TDM и захвате точек компактное табло по краям, компас и таймер сверху, возрождение и цели снизу; уменьшенные карточки захвата центрируются по строкам. Данные, цвета, правила и F8 сохранены.
+- 589/589 фактических проверок (286 захват, 279 TDM, 24 Survival), 164/164 наблюдаемых кадров. Две сборки побайтно совпали, полный профиль не проверен.
+
+`shootermode-0.2.1-survival-alpha.116.jar` · 3 441 877 байт
+
+SHA-256 `5f48b44f1e8b3cf4b9ef126883f644d4a6c1203ecd082e4ae688873844eab3ed`
+
 # 0.2.1-survival-alpha.115
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.115) · [PR №51](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/51).
