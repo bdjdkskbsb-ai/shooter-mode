@@ -183,9 +183,14 @@ final class FieldDeviceHud {
                 int ink=equipped?FieldInk.GOLD:FieldInk.OLIVE;
                 FieldInk.rect(guiGraphics,x,l,61,17,0xc9161e18);
                 FieldInk.icon(guiGraphics,m==1?FieldAtlas.PDA:FieldAtlas.RADIO,x+3,l+2,13,ink);
-                FieldInk.type(guiGraphics,FieldActions.devicePrimary(m - 1),x+20,l+2,38,5.7f,ink,true);
-                String secondary=FieldActions.deviceSecondary(m-1);
-                if(!secondary.isEmpty()) FieldInk.type(guiGraphics,secondary,x+20,l+9,38,5.1f,ink,false);
+                String primary=FieldActions.deviceUiPrimary(m-1), secondary=FieldActions.deviceUiSecondary(m-1);
+                if(secondary.isEmpty()) {
+                    float cap=Math.min(5.7f,5.7f*37/Math.max(1f,FieldInk.width(primary,5.7f,true)));
+                    FieldInk.center(guiGraphics,primary,x+39,l+(17-cap)/2,38,cap,ink,true);
+                } else {
+                    FieldInk.type(guiGraphics,primary,x+20,l+2,38,5.7f,ink,true);
+                    FieldInk.type(guiGraphics,secondary,x+20,l+9,38,5.1f,ink,false);
+                }
                 x+=65;
             }
         }
