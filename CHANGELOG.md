@@ -1,3 +1,25 @@
+# 0.2.1-survival-alpha.115
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.115) · [PR №51](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/51).
+
+- Обычная поза лёжа активного участника текущего раунда PvP. Z и Ctrl+W при свободном пространстве, поддержка переназначений; прежние ограничения и Survival сохранены. Сетевой протокол 37.
+- 589/589 фактических проверок (154 поза, 82 Ctrl+W, 204 паркур после позы, 120 Survival, 25 низкие уступы, 4 отказ несовместимых версий). Две сборки побайтно совпали; полный профиль не проверен.
+
+`shootermode-0.2.1-survival-alpha.115.jar` · 3 434 592 байта
+
+SHA-256 `461224be2cb2da8371536d142debf898ff4e8fc3fb6582a658fd8e42fe4829e1`
+
+# 0.2.1-survival-alpha.114
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.114) · [PR №50](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/50).
+
+- В обычном командном PvP компактные карточки счёта у краёв экрана: только цифра и полоса цвета команды; небольшой таймер под компасом. Действия, реальные данные и F8 сохранены, другие режимы не изменены.
+- 321/321 игровых проверок (297 нейтральный TDM на двух клиентах и 24 Survival), 59/59 отдельных наблюдаемых проверок кадров. Две сборки побайтно совпали. Полный профиль не проверен.
+
+`shootermode-0.2.1-survival-alpha.114.jar` · 3 423 075 байт
+
+SHA-256 `afb530d053525e682a4b6f050f4223632e1bdb2ae5bd73ba30aeea8a1bc52e29`
+
 # 0.2.1-survival-alpha.113
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.113) · [PR №48](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/48) (интеграция №47).
