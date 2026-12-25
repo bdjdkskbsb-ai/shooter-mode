@@ -966,6 +966,7 @@ final class SurvivalShopScreen extends SelectScreen {
             int k=FieldDeviceSlots.kind(this.actual(string));
             if (k>0) this.moveDevice(string,"d"+k,0,false);
             else if (packStack(this.actual(string))) this.moveDevice(string,"worn",0,false);
+            else if (ordinaryOffhandRecoveryItem(this.actual(string))) this.status="Выберите личную ячейку назначения";
             return;
         }
         if (!nativeId(string) && !this.stored.containsKey(string)) {
@@ -1053,6 +1054,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     boolean deviceDragRoute(BoardPanel.Box box) {
+        if(ordinaryOffhandRecoverySource()) return false;
         return equipmentId(this.drag) || !equipmentTarget(box).isEmpty() || "$40".equals(this.drag);
     }
 
@@ -1085,17 +1087,44 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private static boolean ordinaryNative(String id) { return id.matches("\\$(?:[3-9]|[12][0-9]|3[0-5])"); }
+    /** Only known ordinary vanilla supplies may recover from the otherwise restricted hand. */
+    private static boolean ordinaryOffhandRecoveryItem(ItemStack stack) {
+        if(stack.m_41619_() || !FieldLoadout.ordinaryThirdMismatch(stack) || !BoardMenu.nestable(stack)) return false;
+        var id=net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.m_41720_());
+        if(id==null) return false;
+        return switch(id.toString()) {
+            case "minecraft:paper", "minecraft:bread", "minecraft:apple", "minecraft:carrot", "minecraft:potato",
+                 "minecraft:baked_potato", "minecraft:beetroot", "minecraft:melon_slice", "minecraft:sweet_berries",
+                 "minecraft:glow_berries", "minecraft:cookie", "minecraft:pumpkin_pie", "minecraft:cooked_beef",
+                 "minecraft:cooked_porkchop", "minecraft:cooked_chicken", "minecraft:cooked_mutton",
+                 "minecraft:cooked_rabbit", "minecraft:cooked_cod", "minecraft:cooked_salmon", "minecraft:beef",
+                 "minecraft:porkchop", "minecraft:chicken", "minecraft:mutton", "minecraft:rabbit", "minecraft:cod",
+                 "minecraft:salmon", "minecraft:book", "minecraft:feather", "minecraft:string", "minecraft:stick",
+                 "minecraft:wheat", "minecraft:sugar", "minecraft:coal", "minecraft:charcoal", "minecraft:clay_ball",
+                 "minecraft:brick", "minecraft:leather", "minecraft:iron_ingot", "minecraft:copper_ingot",
+                 "minecraft:gold_ingot", "minecraft:flint" -> true;
+            default -> false;
+        };
+    }
+    private boolean ordinaryOffhandRecoverySource() {
+        return "$40".equals(this.drag) && ordinaryOffhandRecoveryItem(this.held);
+    }
     private boolean ordinaryRecoverySource() { return "$2".equals(this.drag) && FieldLoadout.ordinaryThirdMismatch(this.held); }
     private static boolean packItemId(String id) { return id.matches("p(?:[0-9]|[12][0-9]|3[0-5])"); }
 
     boolean personalDragRoute(BoardPanel.Box box,int x,int y) {
-        return !this.drag.isEmpty() && (packItemId(this.drag)
+        return !this.drag.isEmpty() && (ordinaryOffhandRecoverySource() || packItemId(this.drag)
             || box!=null && ((ordinaryNative(this.drag) || ordinaryRecoverySource()) && x<216
                 || BoardMenu.pack(box.target()) && this.stored.containsKey(this.drag)));
     }
 
     boolean personalCanTo(BoardPanel panel,BoardPanel.Box box,int x,int y) {
         if(!this.prepTransferV1 || !this.deviceReady() || this.held.m_41619_() || this.units<1 || this.units>this.quantity(this.drag)) return false;
+        if(ordinaryOffhandRecoverySource()) {
+            ItemStack current=this.actual("$40");
+            if(x>=216 || box==null || BoardMenu.pack(box.target()) || box.raw()<3 || box.raw()>35
+                    || !ItemStack.m_150942_(current,this.held) || current.m_41613_()!=this.held.m_41613_()) return false;
+        }
         if(packItemId(this.drag) && shelfPoint(x,y)) {
             String target=SupplyDrawing.at(this.positions,x,y);
             if(!target.isEmpty()) {
@@ -1276,6 +1305,10 @@ final class SurvivalShopScreen extends SelectScreen {
 
                 BoardPanel panel=this.panel();
                 BoardPanel.Box deviceBox=i<216 ? panel.hit(i,j) : null;
+                if(ordinaryOffhandRecoverySource()) {
+                    this.movePersonal(panel,deviceBox,i,j);
+                    return;
+                }
                 if (this.deviceDragRoute(deviceBox)) {
                     if (!this.deviceCanTo(panel,deviceBox,i,j)) {
                         this.status="Недоступная ячейка устройства";
@@ -1457,7 +1490,8 @@ final class SurvivalShopScreen extends SelectScreen {
                             this.fromPlan = !string.isEmpty();
                             if (!this.fromPlan && box1 != null && !box1.stack().m_41619_()) {
                                 String device=box1.target()==1100 ? "worn" : deviceTarget(box1);
-                                int l = box1.raw()==40 && (FieldDeviceSlots.kind(box1.stack())>0 || packStack(box1.stack())) ? 40 : owner(box1);
+                                int l = box1.raw()==40 && (FieldDeviceSlots.kind(box1.stack())>0 || packStack(box1.stack())
+                                        || box1.editable() && ordinaryOffhandRecoveryItem(box1.stack())) ? 40 : owner(box1);
                                 if(BoardMenu.pack(box1.target()) && BoardMenu.pack(box1.id()) && box1.editable()) {
                                     string="p"+(box1.id()-1000);
                                 } else if (!device.isEmpty() && box1.editable()) {
