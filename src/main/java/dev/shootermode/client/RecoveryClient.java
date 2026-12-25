@@ -50,6 +50,7 @@ public final class RecoveryClient {
             } else if ("prompt".equals(string1)
                 && minecraft.f_91074_ != null
                 && !ClientState.inMatch()
+                && !(minecraft.f_91080_ instanceof PrepPauseScreen)
                 && !(minecraft.f_91080_ instanceof SurvivalSetupScreen.Transition)
                 && !(minecraft.f_91080_ instanceof SurvivalShopScreen survivalShopScreen && survivalShopScreen.protectedPrep)) {
                 Net.toServer("recovery", "resume");
