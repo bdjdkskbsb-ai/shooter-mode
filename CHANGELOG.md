@@ -1,3 +1,14 @@
+# 0.2.1-survival-alpha.122
+
+[Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.122) · [PR №58](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/58).
+
+- Esc после возврата с локации в защищённой подготовке открывает отдельную паузу: продолжить подготовку или штатно выйти из игры. Снаряжение и незавершённая корзина сохраняются; свежая подготовка не изменена. Выход при незавершённом черновике жалобы недоступен; полного меню настроек в защищённой паузе нет.
+- 126/126 фактических проверок Forge: пауза, возврат, выход и повторный вход, корзина и обычные предметы. Две сборки побайтно совпали. LAN и полный профиль не проверены.
+
+`shootermode-0.2.1-survival-alpha.122.jar` · 3 468 999 байт
+
+SHA-256 `a7a58e45f54eff20f56932376117bc5df2870c3a54717d80a84040dc156d2cb6`
+
 # 0.2.1-survival-alpha.121
 
 [Предварительный выпуск](https://github.com/bdjdkskbsb-ai/shooter-mode/releases/tag/v0.2.1-survival-alpha.121) · [PR №57](https://github.com/bdjdkskbsb-ai/shooter-mode/pull/57).
