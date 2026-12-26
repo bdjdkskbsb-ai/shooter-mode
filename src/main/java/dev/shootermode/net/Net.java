@@ -32,7 +32,7 @@ import net.minecraftforge.network.NetworkEvent.Context;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    private static final String VERSION = "38";
+    private static final String VERSION = "39";
     public static final SimpleChannel CH = NetworkRegistry.newSimpleChannel(new ResourceLocation("shootermode", "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Net() {
@@ -92,6 +92,9 @@ public final class Net {
                                                     break;
                                                 case "npcDialogue":
                                                     SurvivorDialogue.receive(serverPlayer, jsonObject);
+                                                    break;
+                                                case "survivalCatalogRead":
+                                                    dev.shootermode.survival.CatalogBrowse.receive(serverPlayer,jsonObject);
                                                     break;
                                                 case "survivalChoose":
                                                     SurvivalLaunch.choose(serverPlayer, jsonObject);
