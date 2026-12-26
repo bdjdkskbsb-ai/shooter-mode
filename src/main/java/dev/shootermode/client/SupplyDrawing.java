@@ -139,7 +139,10 @@ final class SupplyDrawing {
             } else if (survivalShopScreen.locked && survivalShopScreen.positions.containsKey(survivalShopScreen.selected)) {
                 BoardPanel.label(guiGraphics,font,offer != null ? offer.name() : (!itemStack2.m_41619_() ? itemStack2.m_41786_().getString() : "Позиция"),226,177,208,-1447206);
                 BoardPanel.label(guiGraphics,font,"Количество: " + survivalShopScreen.quantity(survivalShopScreen.selected),226,191,208,-1447206);
-                BoardPanel.label(guiGraphics,font,ownedSelected != null && ownedSelected.anchor() == 0 ? "Позиция предварительная" : "Изменения запрещены",226,205,208,-5918561);
+                if(survivalShopScreen.warehouseView.moveRows().contains(survivalShopScreen.selected)) {
+                    choice(guiGraphics,226,203,208,16,survivalShopScreen.selectiveMoveActive()?"Отменить":"Переместить",
+                        survivalShopScreen.selectiveMoveActive()||survivalShopScreen.canBeginSelectiveMove(),true,i,j);
+                } else BoardPanel.label(guiGraphics,font,ownedSelected != null && ownedSelected.anchor() == 0 ? "Позиция предварительная" : "Изменения запрещены",226,205,208,-5918561);
             } else if (offer != null || !itemStack2.m_41619_()) {
                 BoardPanel.label(guiGraphics, font, offer != null ? offer.name() : itemStack2.m_41786_().getString(), 226, 177, 151, -1447206);
                 BoardPanel.label(guiGraphics, font, "× " + survivalShopScreen.quantity(survivalShopScreen.selected), 385, 177, 48, -5918561);
@@ -157,7 +160,18 @@ final class SupplyDrawing {
                 }
             }
 
-            BoardPanel.label(guiGraphics, font, survivalShopScreen.locked ? "Склад защищён от изменений" : "ЛКМ  Перенос   ПКМ  ½   R  Поворот", 226, 220, 206, -5918561);
+            if(survivalShopScreen.selectiveMoveActive()) {
+                WarehouseGrid.Pos target=survivalShopScreen.selectiveMoveTarget(i,j);
+                if(target!=null) {
+                    WarehouseGrid.Size size=WarehouseGrid.size(survivalShopScreen.selectiveMoveRow,target.rotated());
+                    int x=235+20*target.x(),y=49+20*target.y();
+                    InventoryInk.fill(guiGraphics,x,y,235+20*Math.min(9,target.x()+size.w()),49+20*Math.min(6,target.y()+size.h()),
+                        survivalShopScreen.validSelectiveMoveTarget(target)?-2007972484:-1997578416);
+                }
+            }
+            BoardPanel.label(guiGraphics, font, survivalShopScreen.locked
+                ? (survivalShopScreen.warehouseView.moveRows().isEmpty()?"Склад защищён от изменений":"Только перемещение разрешённых строк")
+                : "ЛКМ  Перенос   ПКМ  ½   R  Поворот", 226, 220, 206, -5918561);
             if (!survivalShopScreen.protectedPrep) {
                 BoardPanel.label(
                     guiGraphics,
@@ -385,11 +399,12 @@ final class SupplyDrawing {
         }
 
         if (selective) {
-            BoardPanel.label(guiGraphics, font, "Переносы/продажи со склада запрещены", 226, 255, 206, -5918561);
+            BoardPanel.label(guiGraphics, font, "Выдача, обмен и продажа запрещены", 226, 255, 206, -5918561);
             BoardPanel.label(guiGraphics, font, bl ? "Ожидаем сервер…" : survivalShopScreen.status.isEmpty()
                 ? "Другие товары можно купить" : survivalShopScreen.status, 226, 265, 206, -19887);
         } else BoardPanel.label(guiGraphics, font, string, 226, 259, 206, bl ? -5918561 : -19887);
-        button(guiGraphics, font, 226, 276, 68, survivalShopScreen.store ? "Закупка" : "Склад", false);
+        if(survivalShopScreen.selectiveMoveActive()) choice(guiGraphics,226,276,68,20,"Закупка",false,false,i,j);
+        else button(guiGraphics, font, 226, 276, 68, survivalShopScreen.store ? "Закупка" : "Склад", false);
         String string1 = survivalShopScreen.store
             ? (survivalShopScreen.armed ? "Подтвердить выход" : "Выйти в мир")
             : (
@@ -397,7 +412,8 @@ final class SupplyDrawing {
                     ? "К экипировке"
                     : (survivalShopScreen.armed ? "Купить за " + survivalShopScreen.spent() : "Проверить заказ")
             );
-        button(guiGraphics, font, 298, 276, 136, string1, true);
+        if(survivalShopScreen.selectiveMoveActive()) choice(guiGraphics,298,276,136,20,string1,false,false,i,j);
+        else button(guiGraphics, font, 298, 276, 136, string1, true);
         return itemStack;
     }
 
