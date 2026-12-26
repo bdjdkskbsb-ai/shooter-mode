@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import dev.shootermode.data.KitUtil;
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.StarterShop;
+import dev.shootermode.survival.CatalogBrowse;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.WarehouseGrid;
 import dev.shootermode.survival.OwnedWarehouseView;
@@ -15,11 +16,9 @@ import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.survival.pack.FieldPacks;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Locale;
 import java.util.Map.Entry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,7 +29,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 final class SurvivalShopScreen extends SelectScreen {
-    static final int CATALOG_LIMIT = 80;
+    static final int CATALOG_LIMIT = CatalogBrowse.PAGE_SIZE;
     static final int LINE_H = 25;
     static final String[] TABS = new String[]{"ВСЁ", "СНАРЯЖ.", "ЗАЩИТА", "ПРИПАСЫ", "СВЯЗЬ", "МЕДИЦИНА", "ЭНЕРГИЯ"};
     enum Section { BUY, CART, STOCK, SELL, ACCOUNT }
@@ -44,6 +43,16 @@ final class SurvivalShopScreen extends SelectScreen {
     final boolean breach;
     final LinkedHashMap<String, SurvivalShopScreen.Offer> offers = new LinkedHashMap<>();
     final LinkedHashMap<String, Integer> basket = new LinkedHashMap<>();
+    final LinkedHashMap<String, Offer> pageOffers = new LinkedHashMap<>();
+    final LinkedHashMap<String, Offer> basketOffers = new LinkedHashMap<>();
+    final java.util.Set<String> cartUnresolved = new java.util.LinkedHashSet<>();
+    String basketRevision = "";
+    String catalogRevision = "", catalogProblem = "";
+    int catalogTotal, filteredTotal, pageIndex, pageCount, catalogSequence;
+    boolean pageReady, catalogStale, cartReviewed;
+    long browseDue;
+    JsonObject browsePending;
+    long browseAt;
     int limit;
     int category;
     int catalogOffset;
@@ -134,179 +143,152 @@ final class SurvivalShopScreen extends SelectScreen {
         }
     }
 
-    private static int group(String id,String string) {
-        // Preserve the server's published supplies descriptor for the existing medical offer.
-        if ("med".equals(id) && "supplies".equals(string)) return 5;
-        return switch (string) {
-            case "protection" -> 2;
-            case "supplies", "provisions" -> 3;
-            case "devices" -> 4;
-            case "medicine" -> 5;
-            case "energy" -> 6;
-            default -> 1;
-        };
-    }
-
-    void readOffers(JsonObject jsonObject) {
-        this.offers.clear();
-        this.stockGrid = new JsonObject();
-        this.stockCounts = new JsonObject();
-        JsonElement jsonElement = jsonObject.get("catalog");
-        JsonElement jsonElement1 = jsonObject.get("kitClaimed");
-        this.claimed = jsonElement1 != null && jsonElement1.isJsonPrimitive() && jsonElement1.getAsJsonPrimitive().isBoolean() && jsonElement1.getAsBoolean();
-        this.limit = number(jsonObject, "budget", -1, 0, 10000000);
-        this.coherent = this.limit >= 0 && jsonElement != null && jsonElement.isJsonArray() && jsonElement.getAsJsonArray().size() <= CATALOG_LIMIT;
-        if (!this.coherent) {
-            this.limit = 0;
-            this.status = "Каталог недоступен. Вернитесь назад и откройте его снова.";
-            this.basket.clear();
-        } else {
-            Iterator iterator = jsonElement.getAsJsonArray().iterator();
-
-            while (true) {
-                JsonObject jsonObject1;
-                String string;
-                int i;
-                int j;
-                ItemStack itemStack;
-                while (true) {
-                    if (!iterator.hasNext()) {
-                        this.basket
-                            .entrySet()
-                            .removeIf(
-                                entry -> this.claimed || !StarterShop.purchasable(entry.getKey())
-                                    || !this.offers.containsKey(entry.getKey()) || entry.getValue() > this.offers.get(entry.getKey()).cap()
-                            );
-                        this.stock.clear();
-                        JsonElement jsonElement5 = jsonObject.get("stock");
-                        if (jsonElement5 != null && jsonElement5.isJsonObject() && jsonElement5.getAsJsonObject().size() <= 18) {
-                            this.stockCounts = jsonElement5.getAsJsonObject();
-                        }
-
-                        JsonElement jsonElement6 = jsonObject.get("stockGrid");
-                        if (jsonElement6 != null && jsonElement6.isJsonObject() && jsonElement6.getAsJsonObject().size() <= 54) {
-                            this.stockGrid = jsonElement6.getAsJsonObject();
-                        }
-
-                        if (jsonElement5 != null && jsonElement5.isJsonObject()) {
-                            for (String string3 : this.offers.keySet()) {
-                                i = number(jsonElement5.getAsJsonObject(), string3, 0, 1, 999);
-                                if (i > 0) {
-                                    this.stock.put(string3, i);
-                                }
-                            }
-                        }
-
-                        this.packSlots = number(jsonObject, "packSlots", 0, 0, 128);
-                        JsonElement jsonElement7 = jsonObject.get("packItems");
-                        this.packItems = jsonElement7 != null && jsonElement7.isJsonArray() && jsonElement7.getAsJsonArray().size() <= 36
-                            ? jsonElement7.getAsJsonArray()
-                            : new JsonArray();
-                        return;
-                    }
-
-                    JsonElement jsonElement2 = (JsonElement)iterator.next();
-                    if (jsonElement2.isJsonObject()) {
-                        jsonObject1 = jsonElement2.getAsJsonObject();
-                        string = value(jsonObject1, "id", "", 120);
-                        if (!string.isBlank() && !this.offers.containsKey(string)) {
-                            i = number(jsonObject1, "p", -1, 1, 10000000);
-                            j = number(jsonObject1, "cap", 0, 1, 999);
-                            String string1 = value(jsonObject1, "stack", "", 8000);
-                            if (i >= 0 && j > 0 && !string1.isEmpty()) {
-                                try {
-                                    itemStack = KitUtil.decode(string1);
-                                    break;
-                                } catch (RuntimeException runtimeException) {
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (itemStack != null && !itemStack.m_41619_()) {
-                    String string2 = itemStack.m_41786_().getString();
-                    if (string2.isBlank()) {
-                        string2 = value(jsonObject1, "n", string, 90);
-                    }
-
-                    if (string2.length() > 90) {
-                        string2 = string2.substring(0, 89) + "…";
-                    }
-
-                    ArrayList arrayList = new ArrayList(4);
-                    JsonElement jsonElement3 = jsonObject1.get("requires");
-                    if (jsonElement3 != null && jsonElement3.isJsonArray() && jsonElement3.getAsJsonArray().size() <= 8) {
-                        for (JsonElement jsonElement4 : jsonElement3.getAsJsonArray()) {
-                            if (jsonElement4.isJsonPrimitive() && jsonElement4.getAsJsonPrimitive().isString() && jsonElement4.getAsString().length() <= 120) {
-                                arrayList.add(jsonElement4.getAsString());
-                            }
-                        }
-                    }
-
-                    String string4 = value(jsonObject1, "equipSlot", "", 32);
-                    int k = number(jsonObject1, "armorSlot", -1, 36, 39);
-                    if (k >= 36) {
-                        string4 = "armor:" + k;
-                    }
-
-                    this.offers
-                        .put(
-                            string,
-                            new SurvivalShopScreen.Offer(
-                                string,
-                                string2,
-                                i,
-                                j,
-                                group(string,value(jsonObject1, "group", "equipment", 32)),
-                                itemStack,
-                                number(jsonObject1, "units", 1, 1, 999),
-                                string4,
-                                List.copyOf(arrayList),
-                                value(jsonObject1, "group", "equipment", 32)
-                            )
-                        );
-                }
-            }
+    /** Parse only bounded server offer projections. Never infer identity from display text. */
+    private static LinkedHashMap<String,Offer> decodeOffers(JsonElement element,int max) {
+        if(element==null||!element.isJsonArray()||element.getAsJsonArray().size()>max)throw new IllegalArgumentException();
+        LinkedHashMap<String,Offer> result=new LinkedHashMap<>();
+        for(JsonElement e:element.getAsJsonArray()){
+            JsonObject row=e.getAsJsonObject();
+            String id=value(row,"id","",16), item=value(row,"item","",120), kind=value(row,"group","",32);
+            int price=number(row,"p",-1,1,10000000), cap=number(row,"cap",-1,1,999), units=number(row,"units",-1,1,999);
+            String encoded=value(row,"stack","",8000), label=value(row,"n","",90);
+            if(!CatalogBrowse.id(id)||item.isEmpty()||kind.isEmpty()||price<1||cap<1||units<1||encoded.isEmpty()||label.isEmpty()||result.containsKey(id)
+                ||!row.has("buy")||!row.get("buy").isJsonPrimitive()||!row.getAsJsonPrimitive("buy").isBoolean()
+                ||!row.has("previewOnly")||!row.get("previewOnly").isJsonPrimitive()||!row.getAsJsonPrimitive("previewOnly").isBoolean())throw new IllegalArgumentException();
+            boolean buy=row.get("buy").getAsBoolean(),previewOnly=row.get("previewOnly").getAsBoolean();
+            if(previewOnly?(buy||StarterShop.knownLegacy(id)):!StarterShop.knownLegacy(id))throw new IllegalArgumentException();
+            ItemStack icon=KitUtil.decode(encoded);
+            var registered=icon==null||icon.m_41619_()?null:net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(icon.m_41720_());
+            if(registered==null||!registered.toString().equals(item)||icon.m_41613_()!=units)throw new IllegalArgumentException();
+            String name=icon.m_41786_().getString();if(name.isBlank())name=label;if(name.length()>90)name=name.substring(0,89)+"…";
+            JsonArray requires=row.getAsJsonArray("requires");if(requires.size()>8)throw new IllegalArgumentException();
+            ArrayList<String> dependencies=new ArrayList<>();
+            for(JsonElement dependency:requires){if(!dependency.isJsonPrimitive()||!dependency.getAsJsonPrimitive().isString()||!CatalogBrowse.id(dependency.getAsString())||dependencies.contains(dependency.getAsString()))throw new IllegalArgumentException();dependencies.add(dependency.getAsString());}
+            String slot=value(row,"equipSlot","",32);int armor=number(row,"armorSlot",-1,36,39);
+            if(row.has("armorSlot")&&armor<36||row.has("equipSlot")&&!java.util.Set.of("primary","secondary","backpack").contains(slot)||armor>=36&&!slot.isEmpty())throw new IllegalArgumentException();
+            if(armor>=36)slot="armor:"+armor;
+            if(!StarterShop.knownGroup(kind)
+                ||!StarterShop.trustedPreview(id,item,kind,price,cap,units,slot,dependencies,buy))throw new IllegalArgumentException();
+            result.put(id,new Offer(id,name,price,cap,CatalogBrowse.category(id,kind),icon,units,slot,List.copyOf(dependencies),kind,buy,previewOnly));
         }
+        return result;
     }
 
-    List<SurvivalShopScreen.Offer> catalog() {
-        return this.cart ? this.selected() : this.offers.values().stream()
-            .filter(offer -> StarterShop.purchasable(offer.id()))
-            .filter(offer -> this.category == 0 || offer.group() == this.category)
-            .filter(offer -> this.search.isBlank()
-                || offer.name().toLowerCase(Locale.ROOT).contains(this.search.toLowerCase(Locale.ROOT).strip())
-                || offer.id().toLowerCase(Locale.ROOT).contains(this.search.toLowerCase(Locale.ROOT).strip())
-                || String.valueOf(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(offer.icon().m_41720_()))
-                    .toLowerCase(Locale.ROOT).contains(this.search.toLowerCase(Locale.ROOT).strip()))
-            .toList();
+    void readOffers(JsonObject response) {
+        this.offers.clear();this.stock.clear();this.stockGrid=new JsonObject();this.stockCounts=new JsonObject();
+        this.claimed=response.has("kitClaimed")&&response.get("kitClaimed").isJsonPrimitive()&&response.getAsJsonPrimitive("kitClaimed").isBoolean()&&response.get("kitClaimed").getAsBoolean();
+        this.limit=number(response,"budget",-1,0,10000000);
+        this.coherent=this.limit>=0;
+        try{this.offers.putAll(decodeOffers(response.get("ownedOffers"),18));if(this.offers.values().stream().anyMatch(Offer::previewOnly))throw new IllegalArgumentException();}catch(RuntimeException invalid){this.coherent=false;}
+        if(response.has("stock")&&response.get("stock").isJsonObject()&&response.getAsJsonObject("stock").size()<=18)this.stockCounts=response.getAsJsonObject("stock");
+        if(response.has("stockGrid")&&response.get("stockGrid").isJsonObject()&&response.getAsJsonObject("stockGrid").size()<=54)this.stockGrid=response.getAsJsonObject("stockGrid");
+        this.packSlots=number(response,"packSlots",0,0,128);
+        this.packItems=response.has("packItems")&&response.get("packItems").isJsonArray()&&response.getAsJsonArray("packItems").size()<=36?response.getAsJsonArray("packItems"):new JsonArray();
+        this.browsePending=null;this.pageOffers.clear();this.pageReady=false;this.cartReviewed=false;this.catalogOffset=this.focus=this.pageIndex=this.pageCount=this.filteredTotal=0;
+        this.catalogRevision="";this.catalogTotal=0;this.catalogStale=false;this.catalogProblem="Каталог недоступен";
+        try{
+            JsonObject header=response.getAsJsonObject("catalogHeader");
+            String revision=value(header,"revision","",64);int total=number(header,"total",-1,0,CatalogBrowse.DATASET_MAX);
+            if(header.size()==3&&"OK".equals(value(header,"status","",16))&&CatalogBrowse.revision(revision)&&total>=0){this.catalogRevision=revision;this.catalogTotal=total;this.catalogProblem="";}
+        }catch(RuntimeException ignored){}
+        this.browseDue=System.nanoTime();
     }
 
-    private List<SurvivalShopScreen.Offer> selected() {
-        ArrayList arrayList = new ArrayList();
-
-        for (String string : this.basket.keySet()) {
-            SurvivalShopScreen.Offer offer = this.offers.get(string);
-            if (offer != null) {
-                arrayList.add(offer);
-            }
-        }
-
-        return arrayList;
+    List<Offer> catalog() { return this.cart ? this.selected() : List.copyOf(this.pageOffers.values()); }
+    boolean cartNeedsReview(String id){return !this.basketRevision.equals(this.catalogRevision)||this.cartUnresolved.contains(id);}
+    private List<Offer> selected() {
+        ArrayList<Offer> result=new ArrayList<>();for(String id:this.basket.keySet()){Offer offer=this.basketOffers.get(id);if(offer!=null)result.add(offer);}return result;
     }
-
     long spent() {
-        long l = 0L;
+        long total=0L;for(var entry:this.basket.entrySet()){Offer offer=this.basketOffers.get(entry.getKey());if(offer==null)return -1L;total+=(long)offer.price()*entry.getValue();}return total;
+    }
+    Offer knownOffer(String id){Offer offer=this.offers.get(id);if(offer==null)offer=this.basketOffers.get(id);if(offer==null)offer=this.pageOffers.get(id);return offer;}
+    private static boolean sameOffer(Offer a,Offer b){return a.id().equals(b.id())&&a.price()==b.price()&&a.cap()==b.cap()&&a.units()==b.units()&&a.kind().equals(b.kind())&&a.slot().equals(b.slot())&&a.requires().equals(b.requires())&&a.buy()==b.buy()&&a.previewOnly()==b.previewOnly()&&a.icon().m_41720_()==b.icon().m_41720_();}
 
-        for (Entry entry : this.basket.entrySet()) {
-            SurvivalShopScreen.Offer offer = this.offers.get(entry.getKey());
-            if (offer != null) {
-                l += (long)offer.price() * ((Integer)entry.getValue()).intValue();
-            }
+    JsonObject basketWire(){JsonObject result=new JsonObject();this.basket.forEach(result::addProperty);return result;}
+    private void resetPage(int page){
+        this.pageIndex=page;this.catalogOffset=this.focus=0;this.pageReady=false;this.pageOffers.clear();this.armed=false;this.browsePending=null;
+        this.browseDue=System.nanoTime()+150_000_000L;
+    }
+    void turnPage(int delta){if(this.pageReady&&this.pageIndex+delta>=0&&this.pageIndex+delta<this.pageCount)this.resetPage(this.pageIndex+delta);}
+    private void refreshCatalog(){
+        if(this.askedAt!=0L)return;
+        if(this.catalogStale||this.catalogRevision.isEmpty())this.send("sync",this.request("warehouse"));
+        else this.resetPage(this.pageIndex);
+    }
+    private void failBrowse(String reason,boolean stale){
+        this.browsePending=null;this.browseDue=0L;this.pageReady=false;this.pageOffers.clear();this.cartReviewed=false;this.armed=false;
+        this.catalogStale|=stale;this.catalogProblem=reason;this.status=reason;
+    }
+    private void browseTick(){
+        if(this.browsePending!=null&&System.nanoTime()-this.browseAt>8_500_000_000L)this.failBrowse("Нет ответа каталога. Обновите список.",false);
+        if(this.section!=Section.BUY||this.askedAt!=0L||this.browsePending!=null||this.browseDue==0L||System.nanoTime()<this.browseDue||this.catalogStale||this.catalogRevision.isEmpty())return;
+        this.browseDue=0L;
+        try{JsonObject extra=new JsonObject();extra.addProperty("query",CatalogBrowse.normalize(this.search));extra.addProperty("category",this.category);extra.addProperty("page",this.pageIndex);this.browse("page",extra);}
+        catch(RuntimeException invalid){this.failBrowse("Некорректный запрос каталога",false);}
+    }
+    private void browse(String op,JsonObject extra){
+        if(this.askedAt!=0L||this.browsePending!=null||!CatalogBrowse.quote(this.quote)||!CatalogBrowse.revision(this.catalogRevision)||this.catalogStale)return;
+        if(this.catalogSequence==CatalogBrowse.MAX_SEQUENCE){this.failBrowse("Обновите каталог",true);return;}
+        JsonObject request=extra.deepCopy();request.addProperty("op",op);request.addProperty("quote",this.quote);request.addProperty("revision",this.catalogRevision);request.addProperty("request",++this.catalogSequence);
+        this.browsePending=request;this.browseAt=System.nanoTime();this.catalogProblem="Ожидаем каталог…";Net.toServer("survivalCatalogRead",request.toString());
+    }
+    static boolean receiveCatalog(String type,String payload){
+        if(!"survivalCatalogResult".equals(type))return false;
+        if(!(Minecraft.m_91087_().f_91080_ instanceof SurvivalShopScreen screen)||screen.browsePending==null)return true;
+        try{if(payload==null||payload.length()>524288)throw new IllegalArgumentException();screen.catalogResult(JsonParser.parseString(payload).getAsJsonObject());}
+        catch(RuntimeException invalid){screen.failBrowse("Некорректный ответ каталога",false);}return true;
+    }
+    private void catalogResult(JsonObject result){
+        JsonObject pending=this.browsePending;if(pending==null)return;
+        // Request/quote correlation first: delayed results never replace the active view or draft.
+        if(number(result,"request",-1,1,CatalogBrowse.MAX_SEQUENCE)!=pending.get("request").getAsInt()
+            ||!value(result,"quote","",36).equals(this.quote)||!this.quote.equals(pending.get("quote").getAsString()))return;
+        if(!value(result,"op","",8).equals(pending.get("op").getAsString())||!value(result,"revision","",64).equals(this.catalogRevision))throw new IllegalArgumentException();
+        String op=pending.get("op").getAsString();
+        if(op.equals("page")&&(!value(result,"query","",64).equals(pending.get("query").getAsString())||number(result,"category",-1,0,6)!=pending.get("category").getAsInt()||number(result,"page",-1,0,25)!=pending.get("page").getAsInt())
+            ||op.equals("preset")&&number(result,"preset",-1,0,3)!=pending.get("preset").getAsInt()
+            ||op.equals("review")&&(!result.has("basket")||!result.get("basket").equals(pending.get("basket"))))throw new IllegalArgumentException();
+        this.browsePending=null;
+        if(this.askedAt!=0L||(!op.equals("review")&&this.section!=Section.BUY)||(op.equals("review")&&this.section!=Section.BUY&&this.section!=Section.CART))return;
+        String status=value(result,"status","",16);
+        if(!status.equals("OK")){
+            if(status.equals("BUSY")&&op.equals("page")){this.browseDue=System.nanoTime()+150_000_000L;return;}
+            this.failBrowse(status.equals("STALE")||status.equals("DENIED")?"Каталог изменился. Обновите список.":"Каталог недоступен. Повторите.",status.equals("STALE")||status.equals("DENIED"));return;
         }
-
-        return l;
+        var rows=decodeOffers(result.get("rows"),op.equals("page")?CatalogBrowse.PAGE_SIZE:op.equals("review")?CatalogBrowse.CART_MAX:CatalogBrowse.PRESET_MAX);
+        for(var entry:rows.entrySet()){
+            String id=entry.getKey();Offer offer=entry.getValue();var owned=this.warehouseView.rows().get(id);
+            if(owned!=null&&(!owned.available()||!this.offers.containsKey(id)||!sameOffer(this.offers.get(id),offer)))throw new IllegalArgumentException();
+            Offer draft=this.basketOffers.get(id);
+            if(draft!=null&&this.basketRevision.equals(this.catalogRevision)&&!sameOffer(draft,offer))throw new IllegalArgumentException();
+        }
+        this.catalogProblem="";
+        if(op.equals("page")){
+            int total=number(result,"total",-1,0,CatalogBrowse.DATASET_MAX),filtered=number(result,"filtered",-1,0,CatalogBrowse.DATASET_MAX),pages=number(result,"pages",-1,0,26),page=pending.get("page").getAsInt();
+            if(total!=this.catalogTotal||filtered<0||filtered>total||pages!=(filtered+CatalogBrowse.PAGE_SIZE-1)/CatalogBrowse.PAGE_SIZE||page>=Math.max(1,pages)||rows.size()!=Math.min(CatalogBrowse.PAGE_SIZE,filtered-page*CatalogBrowse.PAGE_SIZE))throw new IllegalArgumentException();
+            String previous="";int category=pending.get("category").getAsInt();
+            for(Offer offer:rows.values()){
+                if(previous.compareTo(offer.id())>=0||category!=0&&offer.group()!=category
+                    ||(offer.previewOnly()?(offer.buy()||StarterShop.knownLegacy(offer.id())):(!offer.buy()||!StarterShop.knownPurchasable(offer.id()))))throw new IllegalArgumentException();
+                previous=offer.id();
+            }
+            this.pageOffers.clear();this.pageOffers.putAll(rows);this.pageCount=pages;this.pageIndex=page;this.filteredTotal=filtered;this.pageReady=true;
+        }else if(op.equals("review")){
+            if(!this.basketWire().equals(pending.get("basket")))return;
+            if(rows.values().stream().anyMatch(o->o.previewOnly()||!o.buy()||!StarterShop.knownPurchasable(o.id()))||!this.basket.keySet().containsAll(rows.keySet())||!result.has("valid")||!result.get("valid").isJsonPrimitive()||!result.getAsJsonPrimitive("valid").isBoolean())throw new IllegalArgumentException();
+            this.basketOffers.putAll(rows);this.cartUnresolved.clear();this.cartUnresolved.addAll(this.basket.keySet());this.cartUnresolved.removeAll(rows.keySet());
+            boolean complete=this.cartUnresolved.isEmpty()&&rows.values().stream().allMatch(o->o.buy()&&StarterShop.knownPurchasable(o.id()));
+            if(complete)this.basketRevision=this.catalogRevision;
+            this.cartReviewed=result.get("valid").getAsBoolean()&&complete;
+            this.armed=this.cartReviewed;this.status=this.cartReviewed?"Подтвердите покупку на "+this.spent():value(result,"problem","Корзина изменилась: проверьте позиции",200);
+            if(this.status.isEmpty())this.status="Корзина изменилась: проверьте позиции";
+        }else{
+            List<String> allowed=CatalogBrowse.presetIds(pending.get("preset").getAsInt());int previous=-1;
+            for(Offer offer:rows.values()){int index=allowed.indexOf(offer.id());if(index<=previous||offer.previewOnly()||!offer.buy()||!StarterShop.knownPurchasable(offer.id()))throw new IllegalArgumentException();previous=index;}
+            int added=0;for(Offer offer:rows.values())if(!this.stock.containsKey(offer.id())&&!this.basket.containsKey(offer.id())&&(offer.requires().isEmpty()||offer.requires().stream().anyMatch(id->this.stock.containsKey(id)||this.basket.containsKey(id)))){int prior=this.basket.size();this.edit(offer,1);added+=this.basket.size()-prior;}
+            this.status="В корзину добавлено позиций  "+added;
+        }
     }
 
     private boolean slotAvailable(SurvivalShopScreen.Offer offer) {
@@ -369,6 +351,9 @@ final class SurvivalShopScreen extends SelectScreen {
         this.stockCounts = new JsonObject();
         this.offers.clear();
         this.basket.clear();
+        this.basketOffers.clear();this.cartUnresolved.clear();this.basketRevision="";
+        this.pageOffers.clear();
+        this.pageReady=false;this.cartReviewed=false;this.browsePending=null;this.catalogRevision="";
         this.plan.clear();
         this.proposed = null;
         this.placed = new JsonArray();
@@ -390,6 +375,7 @@ final class SurvivalShopScreen extends SelectScreen {
         this.warehouseView = OwnedWarehouseView.invalid();
         this.positions = Map.of();
         this.stored.clear();
+        String previousQuote=this.quote;
         this.quote = "";
         this.readOffers(jsonObject);
         boolean storedValid = true;
@@ -420,6 +406,7 @@ final class SurvivalShopScreen extends SelectScreen {
             this.invalidateWarehouse();
             return;
         }
+        if (!this.quote.equals(previousQuote)) this.catalogSequence=0;
         if (jsonObject.has("board")) {
             this.state = BoardPanel.State.read(jsonObject.getAsJsonObject("board"));
         }
@@ -434,7 +421,7 @@ final class SurvivalShopScreen extends SelectScreen {
             var registered = offer == null ? null : net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(offer.icon().m_41720_());
             JsonObject exact = null;
             int matches = 0;
-            for (JsonElement element : jsonObject.getAsJsonArray("catalog")) {
+            for (JsonElement element : jsonObject.getAsJsonArray("ownedOffers")) {
                 if (element.isJsonObject() && value(element.getAsJsonObject(), "id", "", 120).equals(entry.getKey())) {
                     exact = element.getAsJsonObject();
                     matches++;
@@ -450,12 +437,14 @@ final class SurvivalShopScreen extends SelectScreen {
                 break;
             }
         }
+        if (!this.offers.keySet().equals(this.warehouseView.rows().entrySet().stream().filter(e->e.getValue().available()).map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet()))) this.warehouseView=OwnedWarehouseView.invalid();
         if (this.warehouseView.reason().equals("PACKET")) {
             this.invalidateWarehouse();
             return;
         }
         this.locked = !this.warehouseView.reason().equals("OK");
         this.positions = this.warehouseView.positions();
+        this.warehouseView.rows().forEach((id,row)->this.stock.put(id,row.count()));
         if (this.warehouseView.hidden()) {
             this.stock.clear();
             this.stored.clear();
@@ -495,8 +484,7 @@ final class SurvivalShopScreen extends SelectScreen {
         this.searchInput.m_94144_(this.search);
         this.searchInput.m_94151_(text -> {
             this.search = text;
-            this.catalogOffset = this.focus = 0;
-            this.armed = false;
+            this.resetPage(0);
         });
         this.cashInput = new EditBox(this.f_96547_,229,179,98,15,Component.m_237113_("Количество наличных"));
         this.cashInput.m_94199_(5);
@@ -561,6 +549,7 @@ final class SurvivalShopScreen extends SelectScreen {
     public void m_86600_() {
         if (this.searchInput != null) this.searchInput.m_94120_();
         if (this.cashInput != null) this.cashInput.m_94120_();
+        this.browseTick();
         if (this.askedAt != 0L && System.nanoTime() - this.askedAt > 8500000000L) {
             this.armed = false;
             this.askedAt = 0L;
@@ -601,10 +590,10 @@ final class SurvivalShopScreen extends SelectScreen {
             }
             if ("purchase".equals(string) || "sync".equals(string)) {
                 if ("purchase".equals(string) || !this.economyTab()) {
-                    this.basket.clear();
-                    this.section = Section.STOCK;
-                    this.cart = false;
-                    this.store = true;
+                    if ("purchase".equals(string)) {
+                        this.basket.clear();this.basketOffers.clear();this.cartUnresolved.clear();this.basketRevision="";
+                        this.section = Section.STOCK;this.cart=false;this.store=true;
+                    }
                 }
                 this.status = "Склад обновлён";
             }
@@ -638,74 +627,34 @@ final class SurvivalShopScreen extends SelectScreen {
         }
     }
 
-    void edit(SurvivalShopScreen.Offer offer, int i) {
-        if (offer != null && StarterShop.purchasable(offer.id()) && this.askedAt == 0L) {
-            int j = this.basket.getOrDefault(offer.id(), 0) + i;
-            this.armed = false;
-            if (j <= 0) {
-                this.basket.remove(offer.id());
-                this.status = "";
-            } else if (j + this.stock.getOrDefault(offer.id(), 0) > offer.cap()) {
-                this.status = "Достигнут лимит на складе";
-            } else if (!this.slotAvailable(offer)) {
-                this.status = "Уже выбрано основное оружие";
-            } else if (this.spent() + offer.price() > this.limit) {
-                this.status = "Не хватает денег";
-            } else {
-                this.basket.put(offer.id(), j);
-                this.status = "";
-            }
-        }
+    void edit(Offer offer,int delta) {
+        if(offer==null||this.askedAt!=0L)return;
+        int prior=this.basket.getOrDefault(offer.id(),0), n=prior+delta;
+        this.armed=false;this.cartReviewed=false;
+        if(this.browsePending!=null&&"review".equals(value(this.browsePending,"op","",8)))this.browsePending=null;
+        if(n<=0){this.basket.remove(offer.id());this.basketOffers.remove(offer.id());this.cartUnresolved.remove(offer.id());if(this.basket.isEmpty())this.basketRevision="";this.status="";return;}
+        if(delta>0&&(!offer.buy()||!StarterShop.knownPurchasable(offer.id())||this.catalogStale||this.catalogRevision.isEmpty()))return;
+        if(delta>0&&!this.basket.isEmpty()&&this.cartNeedsReview(offer.id())){this.status="Сначала проверьте корзину";return;}
+        if(delta>0&&prior==0&&this.basket.size()>=CatalogBrowse.CART_MAX){this.status="В корзине не более 16 позиций";return;}
+        if(delta>0&&n+this.stock.getOrDefault(offer.id(),0)>offer.cap()){this.status="Достигнут лимит на складе";return;}
+        if(delta>0&&!this.slotAvailable(offer)){this.status="Ячейка комплекта уже выбрана";return;}
+        long spent=this.spent();if(delta>0&&(spent<0||spent+offer.price()>this.limit)){this.status="Не хватает денег";return;}
+        if(this.basket.isEmpty())this.basketRevision=this.catalogRevision;
+        this.basket.put(offer.id(),n);if(delta>0||!this.basketOffers.containsKey(offer.id()))this.basketOffers.put(offer.id(),offer);this.status="";
     }
 
     void suggest(int i) {
-        if (i >= 0 && i < 4 && this.askedAt == 0L) {
-            String[] strings = switch (i) {
-                case 0 -> new String[]{"pda", "radio", "pack", "bread"};
-                case 1 -> new String[]{"field-r", "ammo-r", "pro-torso", "ration"};
-                case 2 -> new String[]{"field-s", "ammo-s", "pack", "radio", "med"};
-                default -> new String[]{"med", "pack", "radio", "bread"};
-            };
-            int j = 0;
-
-            for (String string : strings) {
-                SurvivalShopScreen.Offer offer = this.offers.get(string);
-                if (offer != null
-                    && !this.stock.containsKey(string)
-                    && !this.basket.containsKey(string)
-                    && (
-                        offer.requires().isEmpty()
-                            || !offer.requires().stream().noneMatch(string1 -> this.basket.containsKey(string1) || this.stock.containsKey(string1))
-                    )) {
-                    int k = this.basket.size();
-                    this.edit(offer, 1);
-                    j += this.basket.size() - k;
-                }
-            }
-
-            this.armed = false;
-            this.status = "В корзину добавлено позиций  " + j;
-        }
+        if(i>=0&&i<4&&this.askedAt==0L&&this.browsePending==null){JsonObject extra=new JsonObject();extra.addProperty("preset",i);this.browse("preset",extra);}
     }
 
     private void checkout() {
-        if (this.askedAt == 0L && this.coherent) {
-            if (this.basket.isEmpty()) {
-                this.tab(true, false);
-            } else if (this.locked) {
-                this.status = "Предмет на складе недоступен";
-            } else if (!this.armed) {
-                this.armed = true;
-                this.status = "Подтвердите покупку на " + this.spent();
-            } else {
-                JsonObject jsonObject = this.request("purchase");
-                JsonObject jsonObject1 = new JsonObject();
-                this.basket.forEach(jsonObject1::addProperty);
-                jsonObject.add("basket", jsonObject1);
-                jsonObject.addProperty("quote", this.quote);
-                this.send("purchase", jsonObject);
-            }
-        }
+        if(this.askedAt!=0L||!this.coherent)return;
+        if(this.basket.isEmpty()){this.tab(true,false);return;}
+        if(this.locked){this.status="Предмет на складе недоступен";return;}
+        if(this.catalogStale||this.catalogRevision.isEmpty()){this.status="Обновите каталог";return;}
+        if(this.browsePending!=null)return;
+        if(!this.cartReviewed||!this.armed){JsonObject extra=new JsonObject();extra.add("basket",this.basketWire());this.browse("review",extra);return;}
+        JsonObject request=this.request("purchase");request.add("basket",this.basketWire());request.addProperty("quote",this.quote);request.addProperty("revision",this.catalogRevision);this.send("purchase",request);
     }
 
     static String area(int i) {
@@ -781,6 +730,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void tab(Section next) {
+        if(this.section!=next&&this.browsePending!=null){this.browsePending=null;this.browseDue=0L;}
         this.section = next;
         this.store = next == Section.STOCK;
         this.cart = next == Section.CART;
@@ -789,6 +739,7 @@ final class SurvivalShopScreen extends SelectScreen {
         this.cancelHand();
         this.catalogOffset = 0;
         this.focus = 0;
+        if(next==Section.BUY&&!this.pageReady&&this.browsePending==null&&!this.catalogStale)this.browseDue=System.nanoTime();
         this.economy.clearConfirmation();
         this.clearTextFocus();
         if ((this.store || this.economyTab()) && this.quote.isEmpty()) {
@@ -1512,10 +1463,12 @@ final class SurvivalShopScreen extends SelectScreen {
                     int category=categoryAt(j,k);
                     if(category>=0){
                         this.category=category;
-                        this.catalogOffset=this.focus=0;
-                        this.armed=false;
+                        this.resetPage(0);
                     }
                     return true;
+                }
+                if(this.section==Section.BUY&&j>=226&&j<434&&k>=213&&k<234){
+                    if(j<260)this.turnPage(-1);else if(j>=400)this.turnPage(1);else this.refreshCatalog();return true;
                 }
                 if (!this.store && j < 216) {
                     BoardPanel.Box box = this.panel().hit(j, k);
@@ -1672,7 +1625,9 @@ final class SurvivalShopScreen extends SelectScreen {
         if (this.section == Section.SELL) {
             this.economy.scroll(d < 0.0 ? 1 : -1);
         } else if (!this.store && !this.economyTab()) {
-            this.catalogOffset = Math.max(0, Math.min(this.catalog().size() - this.catalogRows(), this.catalogOffset + (d < 0.0 ? 1 : -1)));
+            int delta=d<0.0?1:-1;int max=Math.max(0,this.catalog().size()-this.catalogRows());
+            if(this.section==Section.BUY&&this.pageReady&&(delta>0&&this.catalogOffset>=max||delta<0&&this.catalogOffset==0))this.turnPage(delta);
+            else this.catalogOffset=Math.max(0,Math.min(max,this.catalogOffset+delta));
         }
 
         return true;
@@ -1724,6 +1679,7 @@ final class SurvivalShopScreen extends SelectScreen {
                         return true;
                     }
 
+                    if(this.section==Section.BUY&&this.pageReady&&(j>0&&this.focus==list.size()-1||j<0&&this.focus==0)){this.turnPage(j);return true;}
                     this.focus = Math.max(0, Math.min(list.size() - 1, this.focus + j));
                     if (this.focus < this.catalogOffset) {
                         this.catalogOffset = this.focus;
@@ -1806,7 +1762,7 @@ final class SurvivalShopScreen extends SelectScreen {
         }
     }
 
-    record Offer(String id, String name, int price, int cap, int group, ItemStack icon, int units, String slot, List<String> requires, String kind) {
+    record Offer(String id, String name, int price, int cap, int group, ItemStack icon, int units, String slot, List<String> requires, String kind, boolean buy, boolean previewOnly) {
     }
 
     record Pick(int n, int slot, boolean turn) {
