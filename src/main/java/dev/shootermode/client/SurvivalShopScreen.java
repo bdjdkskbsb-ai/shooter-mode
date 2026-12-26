@@ -11,6 +11,7 @@ import dev.shootermode.survival.CatalogBrowse;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.WarehouseGrid;
 import dev.shootermode.survival.OwnedWarehouseView;
+import dev.shootermode.survival.SelectiveWarehouseSale;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.FieldLoadout;
@@ -471,7 +472,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
         this.units = Math.max(1, Math.min(this.units, this.quantity(this.selected)));
         this.coherent = this.coherent & !this.quote.isEmpty();
-        this.economy.read(jsonObject);
+        this.economy.read(jsonObject, SelectiveWarehouseSale.read(jsonObject,this.warehouseView,this.stored));
         if (this.cashInput != null) this.cashInput.m_94144_("1");
         this.clearTextFocus();
     }
@@ -589,8 +590,8 @@ final class SurvivalShopScreen extends SelectScreen {
             if (this.warehouseView.reason().equals("PACKET")) return;
             this.status = "selectiveMove".equals(string) ? "Перемещение выполнено" :
                 ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string) || "personalMove".equals(string)) ? "Перенос выполнен" : "";
-            if ("sale".equals(string) || "cash".equals(string)) {
-                this.status = "sale".equals(string) ? "Продажа выполнена" : "Счёт обновлён";
+            if ("sale".equals(string) || "selectiveSale".equals(string) || "cash".equals(string)) {
+                this.status = "cash".equals(string) ? "Счёт обновлён" : "Продажа выполнена";
                 this.plan.clear();
                 this.proposed = null;
                 return;
@@ -779,9 +780,17 @@ final class SurvivalShopScreen extends SelectScreen {
         var sale = this.economy.current();
         boolean warehouseSale = this.section==Section.SELL && sale!=null
             && (sale.source().equals("stored") || sale.source().equals("catalog"));
-        return this.economy.enabled && this.askedAt == 0L && this.coherent
-            && !this.quote.isEmpty() && this.plan.isEmpty() && this.proposed == null
-            && (!this.locked || !warehouseSale);
+        boolean base=this.economy.enabled && this.askedAt==0L && this.coherent
+            && !this.quote.isEmpty() && this.plan.isEmpty() && this.proposed==null;
+        if(this.section==Section.SELL && sale!=null && sale.selective()) {
+            var pos=this.positions.get(sale.key());
+            return base && this.locked && this.deviceReady() && !this.selectiveMoveActive() && this.drag.isEmpty()
+                && !this.catalogStale && this.browsePending==null && CatalogBrowse.quote(this.quote)
+                && CatalogBrowse.revision(this.catalogRevision) && this.warehouseView.purchaseWhileLocked()
+                && !this.warehouseView.hidden() && this.warehouseView.moveRows().contains(sale.key())
+                && pos!=null && pos.encode()==sale.anchor() && this.quantity(sale.key())==sale.n();
+        }
+        return base && (!this.locked || !warehouseSale);
     }
     boolean hasPlan() { return !this.plan.isEmpty() || this.proposed != null; }
 
@@ -841,7 +850,8 @@ final class SurvivalShopScreen extends SelectScreen {
                 this.status = "Нет доступного количества или баланс полон";
                 return;
             }
-            candidate = new PreparationEconomy.Confirmation(this.quote,"sale",sale.source(),sale.key(),this.economy.amount,sale.unit());
+            candidate = new PreparationEconomy.Confirmation(this.quote,sale.selective()?"selectiveSale":"sale",sale.saleSource(),sale.key(),
+                this.economy.amount,sale.unit(),sale.selective()?this.catalogRevision:"",sale.selective()?sale.anchor():0);
         } else {
             int amount = this.cashAmount();
             if (amount < 1 || amount > this.cashAvailable()) {
@@ -849,19 +859,23 @@ final class SurvivalShopScreen extends SelectScreen {
                 this.status = "Введите доступное количество";
                 return;
             }
-            candidate = new PreparationEconomy.Confirmation(this.quote,this.economy.cashOp,"","",amount,1);
+            candidate = new PreparationEconomy.Confirmation(this.quote,this.economy.cashOp,"","",amount,1,"",0);
         }
         this.clearTextFocus();
         if (!candidate.equals(this.economy.confirmation)) {
             this.economy.confirmation = candidate;
-            this.status = (candidate.op().equals("sale") ? "К зачислению +" : "Подтвердите обмен: ") + candidate.total();
+            this.status = ((candidate.op().equals("sale") || candidate.op().equals("selectiveSale")) ? "К зачислению +" : "Подтвердите обмен: ") + candidate.total();
             return;
         }
         JsonObject request = this.request("warehouse");
         request.addProperty("quote",candidate.quote());
         JsonObject operation = new JsonObject();
         operation.addProperty("n", candidate.n());
-        if (candidate.op().equals("sale")) {
+        if (candidate.op().equals("selectiveSale")) {
+            request.addProperty("revision",candidate.revision());operation.addProperty("source",candidate.source());
+            operation.addProperty("key",candidate.key());operation.addProperty("from",candidate.anchor());operation.addProperty("unit",candidate.unit());
+            request.add("selectiveSale",operation);this.send("selectiveSale",request);
+        } else if (candidate.op().equals("sale")) {
             operation.addProperty("source",candidate.source());
             operation.addProperty("key",candidate.key());
             request.add("sale",operation);

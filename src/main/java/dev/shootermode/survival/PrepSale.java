@@ -67,6 +67,17 @@ final class PrepSale {
         return 0;
     }
 
+    // Narrow helpers for the dedicated locked ordinary-food sale. Generic sale paths are unchanged.
+    static boolean selectiveEligible(ServerPlayer player) { return eligible(player); }
+    static int selectiveCatalogBid(StarterShop.Offer offer) {
+        if(!WarehouseIntegrity.ordinaryMoveCatalog(offer.id()))return 0;
+        int single=unit(offer);
+        return single>0 && StarterShop.make(offer,offer.units()).m_41613_()==offer.units() ? single*offer.units() : 0;
+    }
+    static int selectiveStoredBid(ItemStack stack, StarterShop.Offer offer) {
+        return WarehouseIntegrity.ordinaryMoveCatalog(offer.id()) ? bid(stack,Map.of(offer.id(),offer)) : 0;
+    }
+
     private static void describeOne(JsonArray result, String source, String key, ItemStack stack, int n, int unit) {
         String item = id(stack);
         if (n < 1 || unit < 1 || item.isEmpty()) return;

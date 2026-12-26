@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import dev.shootermode.survival.SelectiveWarehouseSale;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +27,9 @@ final class PreparationEconomy {
     String cashOp = "deposit";
     Confirmation confirmation;
 
-    void read(JsonObject packet) {
+    void read(JsonObject packet) { read(packet,Map.of()); }
+
+    void read(JsonObject packet,Map<String,SelectiveWarehouseSale.Row> selective) {
         clearConfirmation();
         enabled = packet.has("economyEnabled") && packet.get("economyEnabled").isJsonPrimitive()
             && packet.getAsJsonPrimitive("economyEnabled").isBoolean() && packet.get("economyEnabled").getAsBoolean();
@@ -58,8 +62,19 @@ final class PreparationEconomy {
                 String label = SurvivalShopScreen.value(row,"label","",120);
                 if (label.isBlank()) label = icon.m_41619_() ? item : icon.m_41786_().getString();
                 if (label.isBlank()) label = "Предмет";
-                values.add(new Source(source,key,n,unit,label,icon));
+                values.add(new Source(source,key,n,unit,label,icon,0));
             }
+        }
+        // The separate, all-or-nothing validated list is not accepted through saleSources.
+        for (var row:selective.values()) {
+            var id=ResourceLocation.m_135820_(row.item());
+            if(id==null || !ForgeRegistries.ITEMS.containsKey(id))continue;
+            var registered=ForgeRegistries.ITEMS.getValue(id);
+            if(registered==null)continue;
+            ItemStack icon=new ItemStack(registered);
+            if(icon.m_41619_())continue;
+            values.add(new Source(row.source().equals("catalog")?"lockedCatalog":"lockedStored",row.key(),row.count(),row.unit(),
+                icon.m_41786_().getString(),icon,row.anchor()));
         }
         sources = List.copyOf(values);
         selected = -1;
@@ -121,20 +136,26 @@ final class PreparationEconomy {
         confirmation=null;
     }
 
-    record Source(String source,String key,int n,int unit,String label,ItemStack icon) {
+    boolean hasSelective() {return sources.stream().anyMatch(Source::selective);}
+
+    record Source(String source,String key,int n,int unit,String label,ItemStack icon,int anchor) {
+        boolean selective() {return source.equals("lockedCatalog") || source.equals("lockedStored");}
+        String saleSource() {return source.equals("lockedCatalog")?"catalog":source.equals("lockedStored")?"stored":source; }
         String location() {
             return switch (source) {
                 case "slot" -> "Инвентарь";
                 case "stored" -> "Склад";
                 case "catalog" -> "Заказ · комплект";
                 case "pack" -> "Рюкзак";
+                case "lockedCatalog" -> "Заказ · разрешено";
+                case "lockedStored" -> "Склад · разрешено";
                 default -> "";
             };
         }
-        String denomination() { return source.equals("catalog") ? "компл." : "шт."; }
+        String denomination() { return source.equals("catalog") || source.equals("lockedCatalog") ? "компл." : "шт."; }
     }
 
-    record Confirmation(String quote,String op,String source,String key,int n,int unit) {
+    record Confirmation(String quote,String op,String source,String key,int n,int unit,String revision,int anchor) {
         long total() { return (long)n*unit; }
     }
 }
