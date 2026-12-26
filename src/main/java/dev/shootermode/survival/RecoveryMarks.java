@@ -85,7 +85,7 @@ public final class RecoveryMarks extends SavedData {
                     jsonObject.addProperty("dim", "minecraft:overworld");
                     jsonObject.addProperty("exact", true);
                     jsonObject.addProperty("radius", 0);
-                    jsonObject.addProperty("body", "ПКМ — открыть рюкзак. Вещи может забрать любой игрок.");
+                    jsonObject.addProperty("body", "ПКМ — открыть. Shift+ПКМ — забрать целиком. Рюкзак доступен всем.");
                     jsonArray.add(jsonObject);
                 }
             });
