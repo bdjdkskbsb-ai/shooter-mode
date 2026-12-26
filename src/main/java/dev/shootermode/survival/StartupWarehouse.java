@@ -7,7 +7,6 @@ import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.survival.pack.StartupPack;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -17,7 +16,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 final class StartupWarehouse {
-    private static final String STOCK = "shootermode_survival_warehouse_v1";
     static final String GRID = "shootermode_survival_warehouse_grid_v1";
     static final int MAX_ROWS = 18;
 
@@ -25,55 +23,18 @@ final class StartupWarehouse {
     }
 
     static Map<String, Integer> read(CompoundTag compoundTag) {
-        LinkedHashMap linkedHashMap = new LinkedHashMap();
-        CompoundTag compoundTag1 = compoundTag.m_128469_("shootermode_survival_warehouse_v1");
-
-        for (StarterShop.Offer offer : StarterShop.all()) {
-            if (compoundTag1.m_128425_(offer.id(), 3)) {
-                int i = compoundTag1.m_128451_(offer.id());
-                if (i > 0) {
-                    linkedHashMap.put(offer.id(), Math.min(i, offer.max()));
-                }
-            }
-        }
-
-        return linkedHashMap;
-    }
-
-    static void write(CompoundTag compoundTag, Map<String, Integer> map) {
-        CompoundTag compoundTag1 = new CompoundTag();
-
-        for (StarterShop.Offer offer : StarterShop.all()) {
-            int i = map.getOrDefault(offer.id(), 0);
-            if (i > 0 && i <= offer.max()) {
-                compoundTag1.m_128405_(offer.id(), i);
-            }
-        }
-
-        compoundTag.m_128365_("shootermode_survival_warehouse_v1", compoundTag1);
+        return WarehouseIntegrity.read(compoundTag);
     }
 
     static Map<String, WarehouseGrid.Pos> placements(CompoundTag compoundTag, Map<String, Integer> map) {
-        CompoundTag compoundTag1 = compoundTag.m_128469_("shootermode_survival_warehouse_grid_v1");
-        LinkedHashMap linkedHashMap = new LinkedHashMap();
-        var linkedHashSet = new LinkedHashSet<>(map.keySet());
-        linkedHashSet.addAll(PersonalStock.ids(compoundTag));
-
-        for (String string : linkedHashSet) {
-            if (compoundTag1.m_128425_(string, 3)) {
-                WarehouseGrid.Pos pos = WarehouseGrid.Pos.decode(compoundTag1.m_128451_(string));
-                if (pos != null) {
-                    linkedHashMap.put(string, pos);
-                }
-            }
-        }
-
-        return WarehouseGrid.repair(linkedHashSet, linkedHashMap);
+        return WarehouseIntegrity.placements(compoundTag, map);
     }
 
     static void addStock(JsonObject jsonObject, CompoundTag compoundTag) {
         JsonObject jsonObject1 = new JsonObject();
-        var map = read(compoundTag);
+        Map<String, Integer> map = read(compoundTag);
+        // A corrupt (>18 rows) save remains exact on disk, but never expands the bounded wire projection.
+        if (map.size() > MAX_ROWS) map = Map.of();
 
         for (Entry entry : map.entrySet()) {
             jsonObject1.addProperty((String)entry.getKey(), (Number)entry.getValue());
@@ -84,12 +45,15 @@ final class StartupWarehouse {
         placements(compoundTag, map).forEach((string, pos) -> jsonObject2.addProperty(string, pos.encode()));
         jsonObject.add("stockGrid", jsonObject2);
         PersonalStock.describe(compoundTag, jsonObject);
+        if (!WarehouseIntegrity.mutable(compoundTag)) jsonObject.addProperty("stockLocked", true);
     }
 
     static String move(ServerPlayer serverPlayer, JsonObject jsonObject, CompoundTag compoundTag) {
         if (!jsonObject.has("move")) {
             return "";
         } else {
+            CompoundTag before = compoundTag.m_6426_();
+            if (!WarehouseIntegrity.mutable(before)) return WarehouseIntegrity.LOCK;
             JsonElement jsonElement = jsonObject.get("move");
             if (jsonElement != null && jsonElement.isJsonObject()) {
                 JsonObject jsonObject1 = jsonElement.getAsJsonObject();
@@ -101,19 +65,20 @@ final class StartupWarehouse {
                     } else {
                         WarehouseGrid.Pos pos = WarehouseGrid.Pos.decode(gridCode(jsonObject1, "from"));
                         WarehouseGrid.Pos pos1 = WarehouseGrid.Pos.decode(gridCode(jsonObject1, "to"));
-                        var map = read(compoundTag);
-                        var map1 = placements(compoundTag, map);
-                        int i = PersonalStock.count(compoundTag, string, map.getOrDefault(string, 0));
+                        var map = read(before);
+                        var map1 = placements(before, map);
+                        int i = PersonalStock.count(before, string, map.getOrDefault(string, 0));
                         if (i < 1 || pos == null || pos1 == null || !pos.equals(map1.get(string)) || StarterShop.quantity(jsonObject1.get("n")) != i) {
                             return "Склад уже изменился. Положение обновлено.";
                         } else if (!WarehouseGrid.canMove(map1, string, pos1)) {
                             return "Предмет не помещается сюда.";
                         } else {
-                            CompoundTag compoundTag1 = new CompoundTag();
-                            map1.forEach((string2, pos3) -> compoundTag1.m_128405_(string2, (string2.equals(string) ? pos1 : pos3).encode()));
-                            compoundTag.m_128365_("shootermode_survival_warehouse_grid_v1", compoundTag1);
-                            serverPlayer.getPersistentData().m_128365_("PlayerPersisted", compoundTag);
-                            return "";
+                            Map<String, WarehouseGrid.Pos> nextPositions = new LinkedHashMap<>(map1);
+                            nextPositions.put(string, pos1);
+                            CompoundTag next = before.m_6426_();
+                            if (!WarehouseIntegrity.seal(next, map, nextPositions)
+                                || !before.equals(serverPlayer.getPersistentData().m_128469_(PersonalStock.ROOT))) return WarehouseIntegrity.LOCK;
+                            return commitRoot(serverPlayer, before, next) ? "" : WarehouseIntegrity.LOCK;
                         }
                     }
                 } else {
@@ -139,6 +104,7 @@ final class StartupWarehouse {
         JsonElement jsonElement = jsonObject.get("take");
         if (jsonElement != null && jsonElement.isJsonObject()) {
             JsonObject jsonObject1 = jsonElement.getAsJsonObject();
+            if (jsonObject1.size() > 0 && !WarehouseIntegrity.mutable(compoundTag)) return StartupWarehouse.Planned.no(WarehouseIntegrity.LOCK);
             if (jsonObject1.size() > MAX_ROWS) {
                 return StartupWarehouse.Planned.no("Слишком много позиций к выдаче.");
             } else {
@@ -340,7 +306,7 @@ final class StartupWarehouse {
                 StartupPack.Plan plan = StartupPack.prepareExact(serverPlayer, itemStack, List.copyOf(arrayList));
                 return plan == null
                     ? StartupWarehouse.Planned.no("Рюкзак не надет, уже занят или не хватает места. Склад не изменён.")
-                    : new StartupWarehouse.Planned(new StartupWarehouse.Plan(List.copyOf(arrayList1), plan, Map.copyOf(map), Map.copyOf(linkedHashMap)), null);
+                    : new StartupWarehouse.Planned(new StartupWarehouse.Plan(List.copyOf(arrayList1), plan, Map.copyOf(map), Map.copyOf(linkedHashMap), WarehouseIntegrity.snapshot(compoundTag)), null);
             }
         } else {
             return StartupWarehouse.Planned.no("Не удалось прочитать список со склада.");
@@ -349,7 +315,9 @@ final class StartupWarehouse {
 
     static boolean valid(ServerPlayer serverPlayer, StartupWarehouse.Plan plan, CompoundTag compoundTag) {
         if (serverPlayer.f_36096_ == serverPlayer.f_36095_ && serverPlayer.f_36095_.m_142621_().m_41619_()) {
-            if (read(compoundTag).equals(plan.before()) && StartupPack.valid(serverPlayer, plan.pack())) {
+            if (WarehouseIntegrity.snapshot(compoundTag).equals(plan.raw()) && read(compoundTag).equals(plan.before())
+                && (plan.before().equals(plan.after()) || WarehouseIntegrity.mutable(compoundTag))
+                && StartupPack.valid(serverPlayer, plan.pack())) {
                 Inventory inventory = serverPlayer.m_150109_();
                 LinkedHashMap linkedHashMap = new LinkedHashMap();
 
@@ -391,24 +359,55 @@ final class StartupWarehouse {
         }
     }
 
-    static CompoundTag apply(ServerPlayer serverPlayer, StartupWarehouse.Plan plan) {
-        CompoundTag compoundTag = serverPlayer.getPersistentData().m_128469_("PlayerPersisted");
-        if (valid(serverPlayer, plan, compoundTag) && StartupPack.apply(serverPlayer, plan.pack())) {
-            Inventory inventory = serverPlayer.m_150109_();
-
-            for (StartupWarehouse.Slot slot : plan.slots()) {
-                inventory.m_6836_(slot.index(), slot.stack());
-            }
-
-            CompoundTag compoundTag1 = serverPlayer.getPersistentData().m_128469_("PlayerPersisted");
-            write(compoundTag1, plan.after());
-            return compoundTag1;
-        } else {
-            return null;
+    /** Commit a detached root or restore the original on failure, before returning success. */
+    static boolean commitRoot(ServerPlayer player, CompoundTag before, CompoundTag next) {
+        CompoundTag data = player.getPersistentData();
+        if (!before.equals(data.m_128469_(PersonalStock.ROOT))) return false;
+        if (before.equals(next)) return true;
+        boolean committed = false;
+        try {
+            data.m_128365_(PersonalStock.ROOT, next);
+            committed = next.equals(data.m_128469_(PersonalStock.ROOT));
+            return committed;
+        } catch (RuntimeException failure) {
+            return false;
+        } finally {
+            if (!committed) data.m_128365_(PersonalStock.ROOT, before.m_6426_());
         }
     }
 
-    record Plan(List<StartupWarehouse.Slot> slots, StartupPack.Plan pack, Map<String, Integer> before, Map<String, Integer> after) {
+    static CompoundTag apply(ServerPlayer player, StartupWarehouse.Plan plan) {
+        CompoundTag before = player.getPersistentData().m_128469_(PersonalStock.ROOT).m_6426_();
+        if (!valid(player, plan, before)) return null;
+        CompoundTag next = before.m_6426_();
+        // Empty departure is intentionally allowed even with a quarantined warehouse. It must not rewrite it.
+        if (!plan.before().equals(plan.after())) {
+            Map<String, WarehouseGrid.Pos> positions = new LinkedHashMap<>(placements(before, plan.before()));
+            for (String id : plan.before().keySet()) if (!plan.after().containsKey(id)) positions.remove(id);
+            if (!WarehouseIntegrity.seal(next, plan.after(), positions)) return null;
+        }
+        Inventory inventory = player.m_150109_();
+        Map<Integer, ItemStack> old = new LinkedHashMap<>();
+        for (Slot slot : plan.slots()) old.put(slot.index(), inventory.m_8020_(slot.index()).m_41777_());
+        boolean committed = false;
+        try {
+            for (Slot slot : plan.slots()) {
+                inventory.m_6836_(slot.index(), slot.stack().m_41777_());
+                if (!PersonalStock.write(slot.stack()).equals(PersonalStock.write(inventory.m_8020_(slot.index())))) return null;
+            }
+            // Commit the stock root and any prepared pack together, with the original root as the guard.
+            if (!StartupPack.commitPrepared(player, plan.pack(), before, next)) return null;
+            committed = true;
+            return player.getPersistentData().m_128469_(PersonalStock.ROOT);
+        } catch (RuntimeException failure) {
+            return null;
+        } finally {
+            if (!committed) old.forEach(inventory::m_6836_);
+        }
+    }
+
+    record Plan(List<StartupWarehouse.Slot> slots, StartupPack.Plan pack, Map<String, Integer> before,
+            Map<String, Integer> after, WarehouseIntegrity.Snapshot raw) {
     }
 
     record Planned(StartupWarehouse.Plan plan, String error) {
