@@ -203,6 +203,88 @@ public final class FieldGrid {
         return fits(j -> map.containsKey(j) ? (ItemStack)map.get(j) : inventory.m_8020_(j), itemStack, i, turned(itemStack), -1);
     }
 
+    /** Guard only already carried sealed recovery bags. Ordinary layouts without
+     * a seal keep the existing vanilla/native behavior. */
+    public static boolean preservesSeals(Inventory inv, int dst, ItemStack incoming) {
+        if (!BoardMenu.grid(dst) || !hasSeal(inv)) return true;
+        Layout before=layout(inv::m_8020_,-1);
+        Layout after=layout(i-> i==dst?incoming:inv.m_8020_(i),-1);
+        for(int raw=9;raw<36;raw++) {
+            if (raw==dst || !dev.shootermode.survival.SealedRecoveryBackpack.is(inv.m_8020_(raw))) continue;
+            if (Integer.bitCount(after.masks[raw-9])<Integer.bitCount(before.masks[raw-9])) return false;
+        }
+        return true;
+    }
+
+    public static boolean hasSeal(Inventory inv) {
+        for (int i=0;i<41;i++) if (dev.shootermode.survival.SealedRecoveryBackpack.is(inv.m_8020_(i))) return true;
+        return false;
+    }
+
+    public static int firstVacancyPreservingSeal(Inventory inv,ItemStack incoming) {
+        if(!hasSeal(inv))return inv.m_36062_();
+        for(int i=0;i<36;i++)if(inv.m_8020_(i).m_41619_() && preservesSeals(inv,i,incoming))return i;
+        return -1;
+    }
+
+    /** A vanilla automatic insertion can merge a stack before placing the
+     * remainder into its first physical empty slot. In the exceptional case that
+     * this could compress a seal, refuse rather than silently overlap. */
+    public static boolean safeNativeAdd(Inventory inv,int explicit,ItemStack incoming) {
+        if (!hasSeal(inv) || incoming.m_41619_()) return true;
+        if(explicit>=0) return explicit<41
+            && !dev.shootermode.survival.SealedRecoveryBackpack.is(inv.m_8020_(explicit))
+            && preservesSeals(inv,explicit,incoming);
+        int count=incoming.m_41613_();
+        if(count>incoming.m_41741_()) return false;
+        int merge=inv.m_36050_(incoming);
+        if(!incoming.m_41768_() && merge>=0) {
+            ItemStack existing=inv.m_8020_(merge);
+            if (Math.min(existing.m_41741_(),inv.m_6893_())-existing.m_41613_()>=count) return true;
+        }
+        int dst=inv.m_36062_();
+        return dst<0 || preservesSeals(inv,dst,incoming);
+    }
+
+    /** A first vacant physical cell may be covered; use a later suitable
+     * vacant anchor when the entire incoming ordinary stack fits. Explicit
+     * slot insertions are never redirected, and recursion is only one step
+     * to a prevalidated different explicit slot. */
+    public static boolean redirectNativeAdd(Inventory inv,int explicit,ItemStack incoming) {
+        if(explicit>=0 || incoming.m_41619_()
+                || incoming.m_41613_()>Math.min(inv.m_6893_(),incoming.m_41741_()))return false;
+        for(int raw=0;raw<36;raw++) {
+            if(inv.m_8020_(raw).m_41619_() && preservesSeals(inv,raw,incoming))
+                return inv.m_36040_(raw,incoming);
+        }
+        return false;
+    }
+
+    /** For returning an existing cursor item or other native insertion, only
+     * one independently valid empty 2x2 personal anchor can receive a seal. */
+    public static boolean insertNativeSeal(Inventory inv,int explicit,ItemStack incoming) {
+        if (!dev.shootermode.survival.SealedRecoveryBackpack.validTransport(incoming)) return false;
+        for (int i=0;i<41;i++) if (inv.m_8020_(i)==incoming) return false;
+        for(int raw=9;raw<36;raw++) {
+            if(explicit>=0 && explicit!=raw) continue;
+            ItemStack previous=inv.m_8020_(raw);
+            if(!previous.m_41619_() || !stageExact(inv,Map.of(),incoming,raw)) continue;
+            ItemStack copy=incoming.m_41777_();
+            CompoundTag exact=incoming.m_41739_(new CompoundTag());
+            boolean consumed=false;
+            try {
+                inv.m_6836_(raw,copy);
+                if (!exact.equals(inv.m_8020_(raw).m_41739_(new CompoundTag()))) return false;
+                incoming.m_41764_(0);
+                consumed=true;
+                inv.m_6596_();
+                return true;
+            } finally {
+                if (!consumed && inv.m_8020_(raw)==copy) inv.m_6836_(raw,previous);
+            }
+        }
+        return false;
+    }
     public static void receive(ServerPlayer serverPlayer, JsonObject jsonObject) {
         if (serverPlayer.m_6084_()
             && !serverPlayer.m_213877_()
@@ -231,6 +313,8 @@ public final class FieldGrid {
                                         if (itemStack.m_41619_() || !itemStack1.m_41619_() || !slot.m_8010_(serverPlayer)) {
                                             return;
                                         }
+                                        if ((dev.shootermode.survival.SealedRecoveryBackpack.is(itemStack) || hasSeal(inventory))
+                                                && !dev.shootermode.survival.RecoverySealReturns.canAcquire(serverPlayer,itemStack))return;
 
                                         ItemStack itemStack2 = copyTurn(itemStack, false);
                                         slot.m_5852_(ItemStack.f_41583_);

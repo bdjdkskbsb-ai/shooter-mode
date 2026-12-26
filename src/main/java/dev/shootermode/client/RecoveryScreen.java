@@ -193,6 +193,7 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
                 if(!status.isEmpty())InventoryInk.text(g,status,13,262,198,f_97732_.status()==1?InventoryInk.VALID:InventoryInk.ALERT);
             }
             InventoryInk.hint(g,13,278,198,"Esc","Закрыть");
+            InventoryInk.text(g,"Shift+ПКМ в мире: забрать целиком",13,289,198,InventoryInk.QUIET);
         } finally { fit.end(g); }
     }
     @Override public int getGuiLeft(){return 0;}

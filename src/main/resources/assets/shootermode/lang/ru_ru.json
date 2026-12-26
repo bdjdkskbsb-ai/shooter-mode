@@ -208,5 +208,19 @@
   "gui.shootermode.prep_pause.retry": "Нет ответа. Повторить",
   "gui.shootermode.prep_pause.unavailable": "Подготовка недоступна",
   "gui.shootermode.prep_pause.settings": "Полные настройки доступны вне подготовки.",
-  "gui.shootermode.prep_pause.draft": "Выход недоступен с черновиком жалобы. Вернитесь к подготовке."
+  "gui.shootermode.prep_pause.draft": "Выход недоступен с черновиком жалобы. Вернитесь к подготовке.",
+  "item.shootermode.sealed_recovery_backpack": "Запечатанный рюкзак",
+  "item.shootermode.sealed_recovery_backpack.hint": "ПКМ по рюкзаку в своём полевом инвентаре — разложить",
+  "item.shootermode.sealed_recovery_backpack.drop": "Выбросить на землю — разложить; не экипируется",
+  "gui.shootermode.recovery.whole.ok": "Целый рюкзак в грузе. ПКМ по нему в инвентаре — разложить.",
+  "gui.shootermode.recovery.whole.no_space": "Нет свободных 2 × 2 ячеек в грузе. Рюкзак остался на земле.",
+  "gui.shootermode.recovery.whole.invalid": "Рюкзак слишком велик, пуст, содержит недоступные записи или изменился. Содержимое сохранено.",
+  "gui.shootermode.recovery.deploy.ok": "Рюкзак разложен рядом. Закройте инвентарь для обыска.",
+  "gui.shootermode.recovery.deploy.invalid": "Рюкзак изменился или недоступен.",
+  "gui.shootermode.recovery.deploy.no_ground": "Нет свободной земли рядом. Рюкзак сохранён.",
+  "gui.shootermode.recovery.drop_blocked": "Рюкзак сохранён. Shift+ПКМ — забрать целиком в свободные 2 × 2 ячейки.",
+  "gui.shootermode.recovery.drop_outside": "Shift+ПКМ — забрать целиком. Разложить содержимое можно в полевом режиме.",
+  "gui.shootermode.recovery.return_pending": "Не удалось положить или выбросить предмет. Он безопасно сохранён до следующей попытки.",
+  "gui.shootermode.recovery.return_restored": "Сохранённый предмет возвращён.",
+  "gui.shootermode.recovery.return_reserve": "Возврат предметов временно заблокирован. Предмет остался в ячейке; используйте прямой перенос или освободите место."
 }

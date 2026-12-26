@@ -7,7 +7,11 @@
   "mixins": [
     "Sbw088Origins",
     "FieldCraftClicks",
-    "FieldCraftRecipes"
+    "FieldCraftRecipes",
+    "RecoverySealSlots",
+    "RecoverySealInventory",
+    "RecoverySealTarget",
+    "RecoverySealHopper"
   ],
   "client": [
     "FieldCamera",

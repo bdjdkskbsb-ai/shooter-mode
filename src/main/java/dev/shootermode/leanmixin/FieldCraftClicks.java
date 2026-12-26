@@ -14,7 +14,8 @@ abstract class FieldCraftClicks {
     @Inject(method = "m_150399_(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void shooterMode$noFieldCraft(int slot, int button, ClickType type, Player player, CallbackInfo info) {
         AbstractContainerMenu menu = (AbstractContainerMenu)(Object)this;
-        if (FieldCraftPolicy.rejectClick(menu, slot, type, player)) {
+        if (FieldCraftPolicy.rejectClick(menu, slot, type, player)
+                || dev.shootermode.survival.SealedRecoveryBackpack.rejectNativeClick(menu,slot,button,type,player)) {
             menu.m_182423_();
             info.cancel();
         }

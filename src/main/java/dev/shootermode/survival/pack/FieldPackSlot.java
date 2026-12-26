@@ -59,7 +59,7 @@ final class FieldPackSlot {
 
                             Inventory inventory = serverPlayer.m_150109_();
                             boolean bl = "slotEquip".equals(string);
-                            int j = bl ? -1 : inventory.m_36062_();
+                            int j = bl ? -1 : FieldGrid.firstVacancyPreservingSeal(inventory,itemStack1);
                             if (bl || j >= 0 && j < 36 && inventory.m_8020_(j).m_41619_()) {
                                 ItemStack itemStack2 = bl ? itemStack : ItemStack.f_41583_;
                                 worn.worn = itemStack2;

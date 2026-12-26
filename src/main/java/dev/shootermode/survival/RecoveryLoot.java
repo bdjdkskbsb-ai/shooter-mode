@@ -1,6 +1,15 @@
 package dev.shootermode.survival;
 
 import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.BoardMenu;
+import dev.shootermode.net.Net;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonElement;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.ClipContext;
 import dev.shootermode.survival.npc.NpcDeathLoot;
 import dev.shootermode.survival.npc.SurvivorNpc;
 import dev.shootermode.survival.pack.FieldLoadout;
@@ -38,6 +47,8 @@ import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import java.util.function.BooleanSupplier;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteract;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteractSpecific;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -49,6 +60,8 @@ public final class RecoveryLoot {
     static final String OWNER = "ShooterLostOwnerV1";
     static final String ITEMS = "ShooterLostItemsV1";
     public static final String NPC = "ShooterNpcLootV1";
+    static final String ORIGIN = "ShooterRecoveryOriginV1";
+
     private static final Map<ServerLevel, Map<UUID, RecoveryLoot.Candidate>> pending = new WeakHashMap<>();
     private static final Set<UUID> busy = new HashSet<>();
     private static final Set<UUID> claimants = new HashSet<>();
@@ -62,6 +75,8 @@ public final class RecoveryLoot {
         iEventBus.addListener(EventPriority.LOWEST, RecoveryLoot::tick);
         iEventBus.addListener(RecoveryLoot::interact);
         iEventBus.addListener(RecoveryLoot::specific);
+        iEventBus.addListener(EventPriority.HIGHEST, RecoveryLoot::guardPickup);
+        iEventBus.addListener(RecoverySealReturns::tick);
         iEventBus.addListener(RecoveryLoot::leave);
         iEventBus.addListener(EventPriority.LOWEST, RecoveryLoot::joined);
     }
@@ -80,6 +95,7 @@ public final class RecoveryLoot {
         LinkedHashMap<UUID, ItemEntity> drops = new LinkedHashMap<>();
         for (ItemEntity item : event.getDrops()) {
             if (item != null && item.getClass() == ItemEntity.class
+                    && !SealedRecoveryBackpack.is(item.m_32055_())
                     && (!npc || NpcDeathLoot.matches(item, source.m_20148_()))) {
                 drops.putIfAbsent(item.m_20148_(), item);
             }
@@ -117,7 +133,7 @@ public final class RecoveryLoot {
         return itemStack.m_41613_() == itemStack1.m_41613_() && ItemStack.m_150942_(itemStack, itemStack1);
     }
 
-    private static CompoundTag encode(ItemStack itemStack) {
+    static CompoundTag encode(ItemStack itemStack) {
         if (itemStack.m_41619_()) {
             return null;
         } else {
@@ -178,6 +194,12 @@ public final class RecoveryLoot {
     }
 
     private static void joined(EntityJoinLevelEvent entityJoinLevelEvent) {
+        if (!entityJoinLevelEvent.isCanceled()
+                && entityJoinLevelEvent.getLevel() instanceof ServerLevel itemLevel
+                && entityJoinLevelEvent.getEntity().getClass() == ItemEntity.class) {
+            ItemEntity item=(ItemEntity)entityJoinLevelEvent.getEntity();
+            if (SealedRecoveryBackpack.is(item.m_32055_())) SealedRecoveryBackpack.protect(item);
+        }
         if (!entityJoinLevelEvent.isCanceled() && entityJoinLevelEvent.getLevel() instanceof ServerLevel serverLevel && bag(entityJoinLevelEvent.getEntity())) {
             Entity entity = entityJoinLevelEvent.getEntity();
             if (!entity.getPersistentData().m_128471_(NPC)
@@ -202,18 +224,39 @@ public final class RecoveryLoot {
         click(entityInteractSpecific, entityInteractSpecific.getTarget());
     }
 
+    private static void guardPickup(EntityItemPickupEvent event) {
+        if (SealedRecoveryBackpack.protectedDrop(event.getItem())) event.setCanceled(true);
+    }
+
     private static void click(PlayerInteractEvent playerInteractEvent, Entity entity) {
         if (!playerInteractEvent.isCanceled()
             && playerInteractEvent.getEntity() instanceof ServerPlayer serverPlayer
-            && bag(entity)
-            && Reentry.inScope(serverPlayer)) {
+            && (bag(entity) && Reentry.inScope(serverPlayer)
+                || entity.getClass()==ItemEntity.class && SealedRecoveryBackpack.is(((ItemEntity)entity).m_32055_())
+                    && SealedRecoveryBackpack.nativeSurvival(serverPlayer))) {
             playerInteractEvent.setCancellationResult(InteractionResult.SUCCESS);
             playerInteractEvent.setCanceled(true);
-            if (playerInteractEvent.getHand() == InteractionHand.MAIN_HAND && canOpen(serverPlayer, entity)) {
-                // Whole-container pickup belongs to the next stage. Never sweep the contents
-                // when the player intended to carry the intact bag.
+            if (playerInteractEvent.getHand()!=InteractionHand.MAIN_HAND) return;
+            if (entity instanceof ItemEntity item) {
+                if (!accessibleDrop(serverPlayer,item)) return;
                 if (serverPlayer.m_6144_()) {
-                    serverPlayer.m_5661_(Component.m_237113_("Подбор целого рюкзака пока недоступен."), true);
+                    WholeResult result=takeDroppedWhole(serverPlayer,item);
+                    serverPlayer.m_5661_(Component.m_237115_("gui.shootermode.recovery.whole."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
+                } else {
+                    if(!Reentry.inScope(serverPlayer)) {
+                        serverPlayer.m_5661_(Component.m_237115_("gui.shootermode.recovery.drop_outside"),true);
+                        return;
+                    }
+                    Interaction converted=convertDrop(item,serverPlayer);
+                    if (converted==null || !RecoveryMenu.open(serverPlayer,converted))
+                        serverPlayer.m_5661_(Component.m_237115_("gui.shootermode.recovery.drop_blocked"),true);
+                }
+                return;
+            }
+            if (canOpen(serverPlayer, entity)) {
+                if (serverPlayer.m_6144_()) {
+                    WholeResult result=takeWhole(serverPlayer,entity);
+                    serverPlayer.m_5661_(Component.m_237115_("gui.shootermode.recovery.whole."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
                 } else {
                     ListTag current=contents(entity);
                     if (current!=null && current.isEmpty()) {
@@ -405,6 +448,277 @@ public final class RecoveryLoot {
         }
 
         return i;
+    }
+
+    enum WholeResult { OK, NO_SPACE, INVALID }
+    enum DeployResult { OK, NO_GROUND, INVALID }
+
+    /** One legal cargo slot receives an intact sealed item; never distribute rows. */
+    static WholeResult takeWhole(ServerPlayer player, Entity entity) {
+        if (!canOpen(player,entity)) return WholeResult.INVALID;
+        UUID id=entity.m_20148_(), who=player.m_20148_();
+        if (!busy.add(id)) return WholeResult.INVALID;
+        if (!claimants.add(who)) { busy.remove(id); return WholeResult.INVALID; }
+        try {
+            ListTag rows=contents(entity);
+            CompoundTag data=entity.getPersistentData();
+            if (rows==null || rows.isEmpty() || !data.m_128403_(OWNER)
+                    || data.m_128423_(ORIGIN)!=null && !data.m_128403_(ORIGIN)
+                    || data.m_128423_(NPC)!=null && !data.m_128425_(NPC,1)) return WholeResult.INVALID;
+            UUID owner=data.m_128342_(OWNER), origin=data.m_128403_(ORIGIN)?data.m_128342_(ORIGIN):id;
+            boolean npc=data.m_128471_(NPC);
+            ItemStack sealed=SealedRecoveryBackpack.create(owner,npc,origin,rows,data.m_128403_(ORIGIN));
+            SealedRecoveryBackpack.Payload exact=SealedRecoveryBackpack.read(sealed);
+            if (exact==null) return WholeResult.INVALID;
+            return storeWhole(player,entity,sealed,()->canOpen(player,entity)
+                && contents(entity)==rows && bounded(rows) && rows.equals(exact.rows())
+                && data.m_128403_(OWNER) && owner.equals(data.m_128342_(OWNER))
+                && npc==data.m_128471_(NPC)
+                && (data.m_128403_(ORIGIN)?data.m_128342_(ORIGIN):id).equals(origin));
+        } finally { busy.remove(id);claimants.remove(who); }
+    }
+
+    private static boolean accessibleDrop(ServerPlayer player,ItemEntity item) {
+        return mayCarry(player) && present(player.m_284548_(),item)
+            && SealedRecoveryBackpack.protectedDrop(item)
+            && player.m_20280_(item)<=20.25 && player.m_142582_(item);
+    }
+
+    private static WholeResult takeDroppedWhole(ServerPlayer player,ItemEntity item) {
+        if (!accessibleDrop(player,item)) return WholeResult.INVALID;
+        UUID id=item.m_20148_(),who=player.m_20148_();
+        if(!busy.add(id)) return WholeResult.INVALID;
+        if(!claimants.add(who)) {busy.remove(id);return WholeResult.INVALID;}
+        try {
+            ItemStack before=item.m_32055_();
+            var payload=SealedRecoveryBackpack.read(before);
+            CompoundTag exact=payload==null?null:encode(before);
+            if(exact==null) return WholeResult.INVALID;
+            ItemStack sealed=SealedRecoveryBackpack.create(payload.owner(),payload.npc(),payload.origin(),payload.rows(),true);
+            return storeWhole(player,item,sealed,()->accessibleDrop(player,item)
+                && item.m_32055_()==before && exact.equals(encode(before)));
+        } finally {busy.remove(id);claimants.remove(who);}
+    }
+
+    private static WholeResult storeWhole(ServerPlayer player,Entity source,ItemStack sealed,BooleanSupplier unchanged) {
+        CompoundTag itemTag=encode(sealed);
+        if (itemTag==null || !unchanged.getAsBoolean()) return WholeResult.INVALID;
+        Inventory inventory=player.m_150109_();
+        BoardMenu board=BoardMenu.inspect(player,player.f_36095_);
+        if (board==null || !board.personal()) return WholeResult.INVALID;
+        int dst=-1;
+        for (int i=9;i<36;i++) {
+            Slot slot=player.f_36095_.m_38853_(board.slot(i));
+            if (slot.f_40218_==inventory && slot.m_150661_()==i
+                    && slot.m_6659_() && slot.m_5857_(sealed) && slot.m_5866_(sealed)>=1
+                    && inventory.m_8020_(i).m_41619_() && FieldGrid.stageExact(inventory,Map.of(),sealed,i)) {
+                dst=i;break;
+            }
+        }
+        if (dst<0) return WholeResult.NO_SPACE;
+        ItemStack previous=inventory.m_8020_(dst);
+        if (!unchanged.getAsBoolean() || !previous.m_41619_()
+                || !FieldGrid.stageExact(inventory,Map.of(),sealed,dst)) return WholeResult.INVALID;
+        boolean inserted=false,retired=false;
+        try {
+            inserted=true;
+            inventory.m_6836_(dst,sealed);
+            if (!itemTag.equals(encode(inventory.m_8020_(dst))) || FieldGrid.isOverflow(inventory,dst)
+                    || !unchanged.getAsBoolean()) return WholeResult.INVALID;
+            try { source.m_146870_(); }
+            finally { retired=source.m_213877_(); }
+            return retired?WholeResult.OK:WholeResult.INVALID;
+        } catch (RuntimeException failure) {
+            return retired?WholeResult.OK:WholeResult.INVALID;
+        } finally {
+            if(inserted&&!retired&&inventory.m_8020_(dst)==sealed)inventory.m_6836_(dst,previous);
+            if(retired && source instanceof Interaction)RecoveryMarks.of(player.m_284548_()).forget(source.m_20148_());
+            inventory.m_6596_();player.f_36095_.m_38946_();
+        }
+    }
+
+    /** The personal UI sends only a current inventory anchor and opaque carry ticket. */
+    public static void receiveDeploy(ServerPlayer player, JsonObject json) {
+        if (json==null || json.size()!=2) return;
+        JsonElement rawValue=json.get("raw"), carryValue=json.get("carry");
+        if (rawValue==null || !rawValue.isJsonPrimitive() || !rawValue.getAsJsonPrimitive().isNumber()
+                || !rawValue.getAsString().matches("[0-9]{1,2}") || carryValue==null
+                || !carryValue.isJsonPrimitive() || !carryValue.getAsJsonPrimitive().isString()) return;
+        int raw=Integer.parseInt(rawValue.getAsString());
+        String carry=carryValue.getAsString();
+        if (raw>40 || carry.length()!=36) return;
+        UUID ticket=UUID.fromString(carry);
+        if (!ticket.toString().equals(carry)) return;
+        DeployResult result=deploy(player,raw,ticket);
+        String code=result.name().toLowerCase(java.util.Locale.ROOT);
+        player.m_5661_(Component.m_237115_("gui.shootermode.recovery.deploy."+code),true);
+        Net.toPlayer(player,"recoveryDeployResult",code);
+    }
+
+    /** Existing revision-checked BoardTransfer only; exact expected stack is
+     * verified before direct ground deployment, with no transient loose item. */
+    public static boolean deployBoardSeal(ServerPlayer player,int raw,ItemStack expected) {
+        if (raw<9 || raw>=36 || !SealedRecoveryBackpack.validTransport(expected)) return false;
+        ItemStack current=player.m_150109_().m_8020_(raw);
+        if (!same(current,expected) || !java.util.Objects.equals(encode(current),encode(expected))) return false;
+        DeployResult result=deploy(player,raw,SealedRecoveryBackpack.carryId(expected));
+        player.m_5661_(Component.m_237115_("gui.shootermode.recovery.deploy."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
+        return result==DeployResult.OK;
+    }
+
+    private static boolean mayDeploy(ServerPlayer player) { return Reentry.inScope(player) && mayCarry(player); }
+
+    private static boolean mayCarry(ServerPlayer player) {
+        return SealedRecoveryBackpack.nativeSurvival(player) && !Reentry.guarded(player)
+            && !dev.shootermode.game.GameManager.active() && player.m_6084_()
+            && !player.m_213877_() && player.f_36096_==player.f_36095_
+            && player.f_36095_.getClass()==InventoryMenu.class && player.f_36095_.m_142621_().m_41619_();
+    }
+
+    static DeployResult deploy(ServerPlayer player,int raw,UUID carry) {
+        if (!mayDeploy(player) || raw<0 || raw>40 || carry==null) return DeployResult.INVALID;
+        UUID who=player.m_20148_();
+        if (!claimants.add(who)) return DeployResult.INVALID;
+        try {
+            Inventory inventory=player.m_150109_();
+            BoardMenu board=BoardMenu.inspect(player,player.f_36095_);
+            if(board==null || !board.personal()) return DeployResult.INVALID;
+            Slot slot=player.f_36095_.m_38853_(board.slot(raw));
+            if (slot.f_40218_!=inventory || slot.m_150661_()!=raw || !slot.m_6659_() || !slot.m_8010_(player))
+                return DeployResult.INVALID;
+            ItemStack exactStack=inventory.m_8020_(raw);
+            SealedRecoveryBackpack.Payload payload=SealedRecoveryBackpack.read(exactStack);
+            CompoundTag exact=payload==null?null:encode(exactStack);
+            if (payload==null || exact==null || !carry.equals(payload.carry())) return DeployResult.INVALID;
+            BlockPos ground=groundNear(player);
+            if (ground==null) return DeployResult.NO_GROUND;
+            ServerLevel level=player.m_284548_();
+            Interaction spawned=spawnSeal(level,ground,payload,player);
+            if (spawned==null) return DeployResult.NO_GROUND;
+            boolean consumed=false;
+            try {
+                if (!mayDeploy(player) || inventory.m_8020_(raw)!=exactStack || !exact.equals(encode(exactStack))
+                        || !exactBag(level,spawned,payload)) return DeployResult.INVALID;
+                inventory.m_6836_(raw,ItemStack.f_41583_);
+                consumed=inventory.m_8020_(raw).m_41619_();
+                return consumed?DeployResult.OK:DeployResult.INVALID;
+            } catch (RuntimeException failure) {
+                consumed=inventory.m_8020_(raw).m_41619_();
+                return consumed?DeployResult.OK:DeployResult.INVALID;
+            } finally {
+                if (!consumed) discardSpawn(level,spawned);
+                inventory.m_6596_();
+                player.f_36095_.m_38946_();
+            }
+        } finally { claimants.remove(who); }
+    }
+
+    private static BlockPos groundNear(ServerPlayer player) {
+        if (!player.m_20096_()) return null;
+        Vec3 facing=player.m_20154_();
+        double length=Math.hypot(facing.f_82479_,facing.f_82481_);
+        double dx=length>.01?facing.f_82479_/length:1, dz=length>.01?facing.f_82481_/length:0;
+        double x=player.m_20185_(), y=player.m_20186_(), z=player.m_20189_();
+        // Nearby ground only. Try forward, right, left, behind, never through a wall.
+        for (double[] direction:new double[][]{{dx,dz},{-dz,dx},{dz,-dx},{-dx,-dz}}) {
+            BlockPos pos=BlockPos.m_274561_(x+1.5*direction[0],y+.01,z+1.5*direction[1]);
+            if (safeGround(player.m_284548_(),pos,player)
+                    && player.m_284548_().m_45547_(new ClipContext(new Vec3(x,y+.45,z),
+                        new Vec3(pos.m_123341_()+.5,pos.m_123342_()+.45,pos.m_123343_()+.5),
+                        ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,player)).m_6662_()==HitResult.Type.MISS)
+                return pos;
+        }
+        return null;
+    }
+
+    private static boolean safeGround(ServerLevel level,BlockPos pos,Entity excluded) {
+        if (pos.m_123342_()<=level.m_141937_() || pos.m_123342_()+1>=level.m_151558_()
+                || !level.m_46805_(pos) || !level.m_46805_(pos.m_7495_())) return false;
+        AABB space=new AABB(pos.m_123341_()+.001,pos.m_123342_()+.002,pos.m_123343_()+.001,
+            pos.m_123341_()+.999,pos.m_123342_()+1.01,pos.m_123343_()+.999);
+        return level.m_6857_().m_61935_(space)
+            && level.m_8055_(pos.m_7495_()).m_60783_(level,pos.m_7495_(),Direction.UP)
+            && level.m_6425_(pos).m_76178_() && level.m_45756_(excluded,space)
+            && level.m_6249_(excluded,space,other->!other.m_213877_()).isEmpty();
+    }
+
+    private static Interaction spawnSeal(ServerLevel level, BlockPos ground, SealedRecoveryBackpack.Payload payload, Entity excluded) {
+        if (!safeGround(level,ground,excluded)) return null;
+        return spawnSealAt(level,ground.m_123341_()+.5,ground.m_123342_()+.01,ground.m_123343_()+.5,payload,excluded,true);
+    }
+
+    private static Interaction spawnSealAt(ServerLevel level,double x,double y,double z,
+                                          SealedRecoveryBackpack.Payload payload,Entity excluded,boolean clear) {
+        if (!Double.isFinite(x+y+z) || y<level.m_141937_() || y>=level.m_151558_()) return null;
+        BlockPos pos=BlockPos.m_274561_(x,y,z);
+        if(!level.m_46805_(pos) || !level.m_6857_().m_61937_(pos)) return null;
+        EntityType<?> type=ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("minecraft:interaction"));
+        if (type==null || !(type.m_20615_(level) instanceof Interaction interaction)) return null;
+        interaction.m_6034_(x,y,z);
+        if(clear && (!level.m_45756_(excluded,interaction.m_20191_())
+                || !level.m_6249_(excluded,interaction.m_20191_(),e->!e.m_213877_()).isEmpty())) return null;
+        interaction.m_6593_(Component.m_237113_(NAME));
+        CompoundTag data=interaction.getPersistentData();
+        data.m_128362_(OWNER,payload.owner());
+        data.m_128362_(ORIGIN,payload.origin());
+        if (payload.npc()) data.m_128379_(NPC,true);
+        data.m_128365_(ITEMS,payload.rows().m_6426_());
+        boolean ready=false;
+        try {
+            ready=level.m_7967_(interaction) && exactBag(level,interaction,payload);
+            return ready?interaction:null;
+        } catch (RuntimeException failure) { return null; }
+        finally { if (!ready) discardSpawn(level,interaction); }
+    }
+
+    private static boolean exactBag(ServerLevel level,Interaction entity,SealedRecoveryBackpack.Payload payload) {
+        if (entity.m_213877_() || level.m_8791_(entity.m_20148_())!=entity || !bag(entity)) return false;
+        CompoundTag data=entity.getPersistentData();
+        ListTag rows=contents(entity);
+        return data.m_128403_(OWNER) && payload.owner().equals(data.m_128342_(OWNER))
+            && data.m_128403_(ORIGIN) && payload.origin().equals(data.m_128342_(ORIGIN))
+            && payload.npc()==data.m_128471_(NPC) && bounded(rows) && payload.rows().equals(rows);
+    }
+
+    private static void discardSpawn(ServerLevel level,Interaction entity) {
+        try { if (!entity.m_213877_()) entity.m_146870_(); }
+        finally { RecoveryMarks.of(level).forget(entity.m_20148_()); }
+    }
+
+    /** Each protected item converts independently; no finite queue, retry
+     * deadline, or falling through to regular pickup/expiry. A visible loose seal
+     * blocked by ground can be retrieved with the same explicit Shift+RMB. */
+    static boolean convertSettled(ItemEntity item) {
+        if(!item.m_20096_() || item.f_19797_%10!=0) return false;
+        return convertDrop(item,null)!=null;
+    }
+
+    private static Interaction convertDrop(ItemEntity item,ServerPlayer requester) {
+        if(!(item.m_9236_() instanceof ServerLevel level) || !present(level,item)
+                || !SurvivalEvents.activeIn(level) || !SealedRecoveryBackpack.protectedDrop(item)
+                || requester!=null&&!accessibleDrop(requester,item)) return null;
+        UUID id=item.m_20148_();
+        if(!busy.add(id)) return null;
+        try {
+            ItemStack before=item.m_32055_();
+            var payload=SealedRecoveryBackpack.read(before);
+            CompoundTag exact=payload==null?null:encode(before);
+            if(exact==null) return null;
+            // Natural settled position supports slabs as well as full blocks. If
+            // nearby entities or a narrow gap prevent conversion, retain the
+            // protected targetable item rather than displacing it through terrain.
+            Interaction spawned=spawnSealAt(level,item.m_20185_(),item.m_20186_()+.01,
+                item.m_20189_(),payload,item,true);
+            if(spawned==null) return null;
+            boolean retired=false;
+            try {
+                if(present(level,item) && item.m_32055_()==before && exact.equals(encode(before))
+                    && exactBag(level,spawned,payload) && (requester==null || canOpen(requester,spawned)))
+                    try { item.m_146870_(); } finally { retired=item.m_213877_(); }
+                return retired?spawned:null;
+            } catch(RuntimeException failure) { return retired?spawned:null; }
+            finally { if(!retired) discardSpawn(level,spawned); }
+        } finally {busy.remove(id);}
     }
 
     private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops, boolean npc) {

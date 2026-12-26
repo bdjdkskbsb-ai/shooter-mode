@@ -88,7 +88,7 @@ public final class FieldPacks {
                                 }
                             }
                         } else {
-                            int i = serverPlayer.m_150109_().m_36062_();
+                            int i = FieldGrid.firstVacancyPreservingSeal(serverPlayer.m_150109_(),itemStack);
                             if (i < 0) {
                                 feedback(serverPlayer, "full");
                             } else {
@@ -112,7 +112,8 @@ public final class FieldPacks {
         } else {
             Item item = itemStack.m_41720_();
             ResourceLocation resourceLocation = ForgeRegistries.ITEMS.getKey(item);
-            return !(item instanceof FieldPacks.PackItem)
+            return !dev.shootermode.survival.SealedRecoveryBackpack.is(itemStack)
+                && !(item instanceof FieldPacks.PackItem)
                 && !(item instanceof BundleItem)
                 && !(item instanceof BlockItem blockItem && blockItem.m_40614_() instanceof ShulkerBoxBlock)
                 && itemStack.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().isEmpty()

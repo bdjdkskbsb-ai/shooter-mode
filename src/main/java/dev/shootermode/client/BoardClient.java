@@ -61,6 +61,11 @@ public final class BoardClient {
     }
 
     public static boolean receive(String string, String string1) {
+        if ("recoveryDeployResult".equals(string)) {
+            if (Minecraft.m_91087_().f_91080_ instanceof BoardScreen boardScreen)
+                boardScreen.recoveryDeployResult(string1);
+            return true;
+        }
         if (!"fieldBoard".equals(string)) {
             return false;
         } else {

@@ -231,6 +231,13 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         }
     }
 
+    void recoveryDeployResult(String result) {
+        if (this.personalField && ("ok".equals(result) || "invalid".equals(result) || "no_ground".equals(result))) {
+            this.warn(Component.m_237115_("gui.shootermode.recovery.deploy."+result).getString());
+            this.request();
+        }
+    }
+
     private void warn(String string) {
         this.status = string;
         this.notice = 55;
@@ -433,6 +440,20 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             {
                 BoardPanel.Box box = this.at(d, e);
                 if (box != null && box.editable()) {
+                    if (this.personalField && i==1 && !m_96638_() && this.f_97732_.m_142621_().m_41619_()
+                            && this.menu.movable(box.id())
+                            && dev.shootermode.survival.SealedRecoveryBackpack.is(box.stack())) {
+                        var carry=dev.shootermode.survival.SealedRecoveryBackpack.carryId(box.stack());
+                        int raw=this.menu.raw(box.id());
+                        if (!this.waiting && carry!=null && raw>=0 && raw<=40) {
+                            JsonObject deploy=new JsonObject();
+                            deploy.addProperty("raw",raw);
+                            deploy.addProperty("carry",carry.toString());
+                            Net.toServer("recoveryDeploy",deploy.toString());
+                            this.warn("Разложение рюкзака...");
+                        }
+                        return true;
+                    }
                     if (box.target() == 1100 && this.state.blocked && this.menu.personal()) {
                         if (this.f_97732_.m_142621_().m_41619_()) {
                             ClientBootstrap.sendPack("open");
@@ -693,7 +714,11 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             color = allowed ? InventoryInk.VALID : InventoryInk.ALERT;
         } else if (cell != null && !cell.stack().m_41619_()) {
             int w = cell.width(), h = cell.height();
-            if(cell.raw()==2 && FieldLoadout.ordinaryThirdMismatch(cell.stack())) {
+            if(this.personalField && this.menu.movable(cell.id())
+                    && dev.shootermode.survival.SealedRecoveryBackpack.is(cell.stack())) {
+                detail="ПКМ — разложить";
+                color=InventoryInk.GOLD;
+            } else if(cell.raw()==2 && FieldLoadout.ordinaryThirdMismatch(cell.stack())) {
                 detail=Component.m_237115_("gui.shootermode.reserved.recovery_short").getString();
                 color=InventoryInk.ALERT;
             } else if (cell.compressed(this.menu)) {
