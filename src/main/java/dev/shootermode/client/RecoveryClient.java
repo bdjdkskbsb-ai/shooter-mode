@@ -32,6 +32,7 @@ public final class RecoveryClient {
     }
 
     public static void register() {
+        RecoveryBodySettling.registerConfig();
         IEventBus iEventBus = MinecraftForge.EVENT_BUS;
         iEventBus.addListener(RecoveryClient::tick);
         iEventBus.addListener(RecoveryClient::logout);
@@ -41,6 +42,10 @@ public final class RecoveryClient {
     }
 
     public static boolean receive(String string, String string1) {
+        if ("recoverySettle".equals(string)) {
+            RecoveryBodySettling.receive(Minecraft.m_91087_(),string1,targets);
+            return true;
+        }
         if (!"recovery".equals(string)) {
             return false;
         } else {
@@ -80,12 +85,15 @@ public final class RecoveryClient {
 
     private static void tick(ClientTickEvent clientTickEvent) {
         if (clientTickEvent.phase == Phase.END) {
-            step(Minecraft.m_91087_());
+            Minecraft mc=Minecraft.m_91087_();
+            step(mc);
+            RecoveryBodySettling.maintain(mc,System.nanoTime());
         }
     }
 
     private static void logout(LoggingOut loggingOut) {
         targets.clear();
+        RecoveryBodySettling.reset();
         deceased = null;
         remaining = 0;
     }
@@ -99,6 +107,7 @@ public final class RecoveryClient {
     private static void left(EntityLeaveLevelEvent entityLeaveLevelEvent) {
         if (entityLeaveLevelEvent.getLevel() instanceof ClientLevel && entityLeaveLevelEvent.getEntity() instanceof Interaction interaction) {
             targets.remove(interaction);
+            RecoveryBodySettling.left(interaction);
         }
     }
 
@@ -109,6 +118,8 @@ public final class RecoveryClient {
                 PoseStack poseStack = renderLevelStageEvent.getPoseStack();
                 Camera camera = renderLevelStageEvent.getCamera();
                 Vec3 vec3 = camera.m_90583_();
+                long now=System.nanoTime();
+                RecoveryBodySettling.maintain(minecraft,now);
 
                 for (Interaction interaction : targets) {
                     if (!interaction.m_213877_()
@@ -118,7 +129,8 @@ public final class RecoveryClient {
                         var axis=RestingRecoveryBody.visualAxis(interaction);
                         if(axis!=null) {
                             if(renderLevelStageEvent.getFrustum().m_113029_(interaction.m_20191_()))
-                                RecoveryBodyVisual.render(minecraft,interaction,axis,poseStack,camera,vec3);
+                                RecoveryBodyVisual.render(minecraft,interaction,axis,poseStack,camera,vec3,
+                                    RecoveryBodySettling.fraction(interaction,now));
                         } else if("Рюкзак · ПКМ".equals(interaction.m_7770_().getString()))
                             RecoveryPackVisual.render(minecraft, interaction, poseStack, camera, vec3);
                     }
