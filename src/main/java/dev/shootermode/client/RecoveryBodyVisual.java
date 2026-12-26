@@ -16,14 +16,15 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.ModelEvent;
 
 /** One shared original static model. No live character renderer, skins,
- * per-body animation, physics, or continual support sampling. */
+ * physics, or continual support sampling. A bounded optional
+ * client transform settles into this exact same asset. */
 final class RecoveryBodyVisual {
     private static final ResourceLocation MODEL = new ResourceLocation("shootermode","recovery_body");
     private RecoveryBodyVisual() {}
     static void registerModels(ModelEvent.RegisterAdditional event) { event.register(MODEL); }
 
     static void render(Minecraft mc, Interaction target, RestingRecoveryBody.Axis axis,
-                       PoseStack pose, Camera camera, Vec3 eye) {
+                       PoseStack pose, Camera camera, Vec3 eye, float remaining) {
         BakedModel model=mc.m_91304_().getModel(MODEL);
         if (model==null || model==mc.m_91304_().m_119409_()
                 || !RestingRecoveryBody.box(target,axis).equals(target.m_20191_())) {
@@ -35,6 +36,13 @@ final class RecoveryBodyVisual {
             pose.m_85837_(target.m_20185_()-eye.f_82479_,target.m_20186_()-eye.f_82480_,
                 target.m_20189_()-eye.f_82481_);
             if(axis==RestingRecoveryBody.Axis.X)pose.m_252781_(Axis.f_252436_.m_252977_(90F));
+            // Optional near-ground settling. Every original cuboid corner
+            // stays within the unchanged collider throughout the sweep.
+            if(remaining>0 && remaining<=1) {
+                pose.m_85837_(0,.10*remaining,0);
+                pose.m_252781_(new org.joml.Quaternionf().rotationX(
+                    (float)Math.toRadians(-2.5*remaining)));
+            }
             // The baked model is centered by ItemRenderer; seat its lowest
             // y vertex at the authoritative interaction floor.
             pose.m_85837_(0,.5,0);
