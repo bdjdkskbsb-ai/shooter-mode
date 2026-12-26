@@ -1,6 +1,7 @@
 package dev.shootermode.survival.npc;
 
 import dev.shootermode.survival.SurvivalEvents;
+import dev.shootermode.survival.SurvivalEventStatus;
 import dev.shootermode.survival.SurvivalLaunch;
 import java.util.List;
 import java.util.Set;
@@ -87,10 +88,16 @@ public final class SupplyDrop extends SavedData {
         SupplyDrop drop = get(level);
         if (!SurvivalEvents.activeIn(level)) {
             if (drop.site != null) drop.finish(level);
+            SurvivalEventStatus.dropInactive(level);
             return;
         }
         if (drop.site == null) drop.schedule(level);
-        else drop.advance(level);
+        else {
+            drop.advance(level);
+            SurvivalEventStatus.dropSample(level, drop.remaining,
+                drop.site == null ? SurvivalEventStatus.DropPhase.UNKNOWN :
+                    drop.landed ? SurvivalEventStatus.DropPhase.LANDED : SurvivalEventStatus.DropPhase.PRESENT);
+        }
     }
 
     private static boolean playing(ServerPlayer player) {
@@ -98,11 +105,17 @@ public final class SupplyDrop extends SavedData {
     }
 
     private void schedule(ServerLevel level) {
-        if (level.m_6907_().stream().noneMatch(SupplyDrop::playing)) return;
+        if (level.m_6907_().stream().noneMatch(SupplyDrop::playing)) {
+            SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.PAUSED);
+            return;
+        }
         RandomSource random = level.m_213780_();
         if (remaining < 0) remaining = 900 + random.m_188503_(601);
         m_77762_();
-        if (--remaining > 0) return;
+        if (--remaining > 0) {
+            SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.WAITING);
+            return;
+        }
         List<ServerPlayer> players = level.m_6907_().stream().filter(SupplyDrop::playing).toList();
         BlockPos from = players.get(random.m_188503_(players.size())).m_20183_();
         int offset = random.m_188503_(SITES.length);
@@ -118,9 +131,11 @@ public final class SupplyDrop extends SavedData {
             landed = false;
             SupplyDropSync.send(level, site, start);
             sound(level, 0.7F);
+            SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.PRESENT);
             return;
         }
         remaining = 60; // A bounded retry even on a map without an eligible location.
+        SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.RETRY);
     }
 
     /** Sample the approach at block intervals. No path search, tickets or reads outside ticking chunks. */

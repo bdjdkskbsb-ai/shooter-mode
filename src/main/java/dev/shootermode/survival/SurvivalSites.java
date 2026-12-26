@@ -183,6 +183,7 @@ public final class SurvivalSites extends SavedData {
             }
 
             if (survivalSites.seeded.size() < 8192) {
+                SurvivalEventStatus.cacheSample(serverLevel, l, survivalSites.nextNaturalCacheAllowed);
                 if (l >= survivalSites.nextVehicleSuccessAllowed) {
                     ServerPlayer serverPlayer = (ServerPlayer)list.get(Math.floorMod(survivalSites.vehiclePlayerCursor++, list.size()));
                     if (survivalSites.vehicle(serverLevel, terrainSurvey, list, serverPlayer)) {
@@ -197,8 +198,14 @@ public final class SurvivalSites extends SavedData {
                     if (!bl && naturalCacheWins(serverLevel.f_46441_.m_188503_(3))) {
                         BlockPos blockPos = ((ServerPlayer)list.get(Math.floorMod(survivalSites.playerCursor++, list.size()))).m_20183_();
                         survivalSites.cache(serverLevel, terrainSurvey, list, blockPos);
+                        SurvivalEventStatus.cacheRoll(serverLevel, l, survivalSites.nextNaturalCacheAllowed, SurvivalEventStatus.CacheRoll.ATTEMPTED);
+                    } else {
+                        SurvivalEventStatus.cacheRoll(serverLevel, l, survivalSites.nextNaturalCacheAllowed,
+                            bl ? SurvivalEventStatus.CacheRoll.INITIAL_DELAY : SurvivalEventStatus.CacheRoll.MISSED);
                     }
                 }
+            } else {
+                SurvivalEventStatus.cacheBlocked(serverLevel, l);
             }
         }
     }
