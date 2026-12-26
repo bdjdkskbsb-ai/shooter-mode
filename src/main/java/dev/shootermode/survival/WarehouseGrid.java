@@ -17,15 +17,28 @@ public final class WarehouseGrid {
     }
 
     public static WarehouseGrid.Size size(String string, boolean bl) {
+        WarehouseGrid.Size size = shape(string);
+        if (size == null) throw new IllegalArgumentException("unknown warehouse footprint");
+        return bl ? new WarehouseGrid.Size(size.h(), size.w()) : size;
+    }
+
+    private static WarehouseGrid.Size shape(String string) {
+        if (string == null) return null;
         if (string.length() == 6 && string.charAt(0) == '@' && string.charAt(3) == '_') {
             int i = string.charAt(1) - '0';
             int j = string.charAt(2) - '0';
             if (i >= 1 && i <= 9 && j >= 1 && j <= 9) {
-                return bl ? new WarehouseGrid.Size(j, i) : new WarehouseGrid.Size(i, j);
+                return new WarehouseGrid.Size(i, j);
             }
         }
-        WarehouseGrid.Size size = legacySize(string);
-        return bl ? new WarehouseGrid.Size(size.h(), size.w()) : size;
+        return catalogSize(string);
+    }
+
+    /** A catalog footprint is trusted only for an explicitly known descriptor. */
+    static WarehouseGrid.Size catalogSize(String id) {
+        if (StarterShop.knownLegacy(id)) return legacySize(id);
+        StarterShop.Extension extension = StarterShop.extension(id);
+        return extension == null ? null : new WarehouseGrid.Size(extension.width(), extension.height());
     }
 
     /** Frozen Alpha122 purchased-row dimensions. New catalog dimensions must not alter these. */
@@ -44,7 +57,9 @@ public final class WarehouseGrid {
         if (pos == null) {
             return 0L;
         } else {
-            WarehouseGrid.Size size = size(string, pos.rotated());
+            WarehouseGrid.Size base = shape(string);
+            if (base == null) return 0L;
+            WarehouseGrid.Size size = pos.rotated() ? new WarehouseGrid.Size(base.h(), base.w()) : base;
             if (pos.x() >= 0 && pos.y() >= 0 && pos.x() <= 9 - size.w() && pos.y() <= 6 - size.h()) {
                 long l = 0L;
                 long m = (1L << size.w()) - 1L;
@@ -124,12 +139,14 @@ public final class WarehouseGrid {
 
     /** Never fallback to clearing existing valid anchors for legacy warehouse ownership. */
     public static Map<String, WarehouseGrid.Pos> preserve(Set<String> set, Map<String, WarehouseGrid.Pos> map) {
+        if (set.stream().anyMatch(id -> shape(id) == null)) return Map.of();
         ArrayList<String> ids = new ArrayList<>(set);
         ids.sort(Comparator.<String>comparingInt(id -> size(id, false).w() * size(id, false).h()).reversed().thenComparing(id -> id));
         return pack(ids, map);
     }
 
     public static Map<String, WarehouseGrid.Pos> repair(Set<String> set, Map<String, WarehouseGrid.Pos> map) {
+        if (set.stream().anyMatch(id -> shape(id) == null)) return Map.of();
         ArrayList arrayList = new ArrayList(set);
         arrayList.sort(
             Comparator.<String>comparingInt(string -> size(string, false).w() * size(string, false).h()).reversed().thenComparing(string -> (String)string)

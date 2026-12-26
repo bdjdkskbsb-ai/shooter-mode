@@ -37,7 +37,10 @@ public final class CatalogBrowse {
         case "bread"->"хлеб bread";case "apple"->"яблоко apple";case "carrot"->"морковь carrot";
         case "baked-potato"->"печёный картофель baked potato";case "ration"->"стейк говядина cooked beef";
         case "cooked-chicken"->"жареная курица cooked chicken";case "cooked-pork"->"жареная свинина cooked pork";
-        case "cooked-cod"->"жареная треска cooked cod";case "pda"->"кпк pda";case "radio"->"рация radio";case "pack"->"рюкзак backpack";
+        case "cooked-cod"->"жареная треска cooked cod";
+        case "cooked-salmon"->"жареный лосось cooked salmon";case "cooked-mutton"->"жареная баранина cooked mutton";
+        case "beetroot"->"свёкла свекла beetroot";case "dried-kelp"->"сушёная ламинария сушеная ламинария dried kelp";
+        case "cookie"->"печенье cookie";case "pumpkin-pie"->"тыквенный пирог pumpkin pie";case "pda"->"кпк pda";case "radio"->"рация radio";case "pack"->"рюкзак backpack";
         default->"";
     };}
     public static boolean id(String s){return s!=null&&s.matches("[a-z0-9][a-z0-9_-]{0,15}");}
@@ -55,8 +58,8 @@ public final class CatalogBrowse {
     record Page(int filtered,int pages,List<Row> rows) {}
     static Page page(List<Row> rows,String query,int category,int page){
         if(rows.size()>DATASET_MAX||category<0||category>6||page<0||page>=((DATASET_MAX+PAGE_SIZE-1)/PAGE_SIZE))throw new IllegalArgumentException();
-        Set<String> ids=new HashSet<>();for(Row row:rows)if(!id(row.id())||!ids.add(row.id())||row.previewOnly()&&(row.purchasable()||StarterShop.knownLegacy(row.id()))
-            ||!row.previewOnly()&&(!StarterShop.knownLegacy(row.id())||row.purchasable()!=StarterShop.knownPurchasable(row.id())))throw new IllegalArgumentException();
+        Set<String> ids=new HashSet<>();for(Row row:rows)if(!id(row.id())||!ids.add(row.id())||row.previewOnly()&&(row.purchasable()||StarterShop.knownCatalog(row.id()))
+            ||!row.previewOnly()&&(!StarterShop.knownCatalog(row.id())||row.purchasable()!=StarterShop.knownPurchasable(row.id())))throw new IllegalArgumentException();
         List<Row> selected=rows.stream().sorted(Comparator.comparing(Row::id)).filter(r->r.purchasable()||r.previewOnly())
             .filter(r->category==0||category(r.id(),r.offer().group())==category)
             .filter(r->query.isEmpty()||r.search().contains(query)).toList();
@@ -73,10 +76,13 @@ public final class CatalogBrowse {
         try{
             MessageDigest d=MessageDigest.getInstance("SHA-256");
             // Hash all trusted descriptors and their current known availability/metadata, not serialized icons.
-            for(StarterShop.Offer legacy:StarterShop.legacyOffers().stream().sorted(Comparator.comparing(StarterShop.Offer::id)).toList()){
-                StarterShop.Offer o=live.get(legacy.id());
-                digest(d,legacy.id());digest(d,Boolean.toString(o!=null));digest(d,Boolean.toString(StarterShop.purchasable(legacy.id())));
-                StarterShop.Offer meta=o==null?legacy:o;
+            for(StarterShop.Offer trusted:StarterShop.catalogOffers().stream().sorted(Comparator.comparing(StarterShop.Offer::id)).toList()){
+                StarterShop.Offer o=live.get(trusted.id());
+                var size=WarehouseGrid.catalogSize(trusted.id());
+                digest(d,trusted.id());digest(d,Integer.toString(StarterShop.descriptorVersion(trusted.id())));
+                digest(d,Integer.toString(size.w()));digest(d,Integer.toString(size.h()));
+                digest(d,Boolean.toString(o!=null));digest(d,Boolean.toString(StarterShop.purchasable(trusted.id())));
+                StarterShop.Offer meta=o==null?trusted:o;
                 for(String f:List.of(meta.item(),meta.group(),Integer.toString(meta.price()),Integer.toString(meta.max()),Integer.toString(meta.units()),Integer.toString(meta.armorSlot()),String.join(",",meta.requires())))digest(d,f);
                 if(o!=null){
                     var stack=StarterShop.make(o,o.units());

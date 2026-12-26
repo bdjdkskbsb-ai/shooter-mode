@@ -156,7 +156,7 @@ final class SurvivalShopScreen extends SelectScreen {
                 ||!row.has("buy")||!row.get("buy").isJsonPrimitive()||!row.getAsJsonPrimitive("buy").isBoolean()
                 ||!row.has("previewOnly")||!row.get("previewOnly").isJsonPrimitive()||!row.getAsJsonPrimitive("previewOnly").isBoolean())throw new IllegalArgumentException();
             boolean buy=row.get("buy").getAsBoolean(),previewOnly=row.get("previewOnly").getAsBoolean();
-            if(previewOnly?(buy||StarterShop.knownLegacy(id)):!StarterShop.knownLegacy(id))throw new IllegalArgumentException();
+            if(previewOnly?(buy||StarterShop.knownCatalog(id)):!StarterShop.knownCatalog(id))throw new IllegalArgumentException();
             ItemStack icon=KitUtil.decode(encoded);
             var registered=icon==null||icon.m_41619_()?null:net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(icon.m_41720_());
             if(registered==null||!registered.toString().equals(item)||icon.m_41613_()!=units)throw new IllegalArgumentException();
@@ -270,7 +270,7 @@ final class SurvivalShopScreen extends SelectScreen {
             String previous="";int category=pending.get("category").getAsInt();
             for(Offer offer:rows.values()){
                 if(previous.compareTo(offer.id())>=0||category!=0&&offer.group()!=category
-                    ||(offer.previewOnly()?(offer.buy()||StarterShop.knownLegacy(offer.id())):(!offer.buy()||!StarterShop.knownPurchasable(offer.id()))))throw new IllegalArgumentException();
+                    ||(offer.previewOnly()?(offer.buy()||StarterShop.knownCatalog(offer.id())):(!offer.buy()||!StarterShop.knownPurchasable(offer.id()))))throw new IllegalArgumentException();
                 previous=offer.id();
             }
             this.pageOffers.clear();this.pageOffers.putAll(rows);this.pageCount=pages;this.pageIndex=page;this.filteredTotal=filtered;this.pageReady=true;
