@@ -187,8 +187,9 @@ public final class RecoveryLoot {
 
                     if (listTag.isEmpty()) {
                         interaction.m_146870_();
-                    } else if (!candidate.npc) {
-                        RecoveryMarks.of(serverLevel).note(interaction.m_20148_(), candidate.owner, candidate.pos);
+                    } else {
+                        if (!candidate.npc) RecoveryMarks.of(serverLevel).note(interaction.m_20148_(), candidate.owner, candidate.pos);
+                        RecoveryBodyPulse.fresh(serverLevel,interaction);
                     }
                 }
             }

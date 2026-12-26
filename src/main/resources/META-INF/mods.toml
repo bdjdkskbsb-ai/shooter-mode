@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="shootermode"
-version="0.2.1-survival-alpha.134"
+version="0.2.1-survival-alpha.135"
 displayName="Shooter Mode"
 authors="Shooter Mode"
 description='''Свободное выживание в обычном мире, кооператив и командные матчи.'''
