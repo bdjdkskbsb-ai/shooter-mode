@@ -269,6 +269,16 @@ public final class FieldInventoryScreen extends AbstractContainerScreen<Inventor
             int k = i >= 0 && i < 31 ? 1 << i : 0;
             this.gridButtons &= ~k;
             int l = this.gridAt(d, e);
+            if (this.grid != null && i==1 && !m_96638_() && FieldUiState.activeGame(this.f_96541_)
+                    && this.carried().m_41619_() && this.pendingGridOp==null && this.pressSlot<0) {
+                int anchor=l>=0?FieldGrid.owner(this.grid,l):this.playerSlotAt(d,e);
+                if (anchor>=5 && dev.shootermode.survival.SealedRecoveryBackpack.is(this.stackAt(anchor))) {
+                    var carry=dev.shootermode.survival.SealedRecoveryBackpack.carryId(this.stackAt(anchor));
+                    if(carry!=null) Net.toServer("recoveryDeploy","{\"raw\":"+inventoryIndex(anchor)+",\"carry\":\""+carry+"\"}");
+                    this.gridButtons |= k;
+                    return true;
+                }
+            }
             if (this.grid != null && i == 0 && !m_96638_() && this.carried().m_41619_() && this.pendingGridOp == null) {
                 int m = l >= 0 ? FieldGrid.owner(this.grid, l) : this.playerSlotAt(d, e);
                 if (m >= 5 && !this.stackAt(m).m_41619_()) {
