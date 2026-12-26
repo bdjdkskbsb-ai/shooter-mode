@@ -399,9 +399,9 @@ final class SupplyDrawing {
         }
 
         if (selective) {
-            BoardPanel.label(guiGraphics, font, "Выдача, обмен и продажа запрещены", 226, 255, 206, -5918561);
+            BoardPanel.label(guiGraphics, font, survivalShopScreen.economy.hasSelective()?"Выдача и обмен запрещены":"Выдача, обмен и продажа запрещены", 226, 255, 206, -5918561);
             BoardPanel.label(guiGraphics, font, bl ? "Ожидаем сервер…" : survivalShopScreen.status.isEmpty()
-                ? "Другие товары можно купить" : survivalShopScreen.status, 226, 265, 206, -19887);
+                ? (survivalShopScreen.economy.hasSelective()?"Разрешённые покупки и продажи":"Другие товары можно купить") : survivalShopScreen.status, 226, 265, 206, -19887);
         } else BoardPanel.label(guiGraphics, font, string, 226, 259, 206, bl ? -5918561 : -19887);
         if(survivalShopScreen.selectiveMoveActive()) choice(guiGraphics,226,276,68,20,"Закупка",false,false,i,j);
         else button(guiGraphics, font, 226, 276, 68, survivalShopScreen.store ? "Закупка" : "Склад", false);
