@@ -238,6 +238,10 @@ public final class BoardTransfer {
      * optional specialist add-on gear, the worn backpack itself or its device slots. */
     private static boolean ordinaryDropItem(ItemStack stack) {
         if(stack.m_41619_() || stack.m_41613_()>stack.m_41741_()) return false;
+        // The only portable-container exception is the exact, validated sealed
+        // recovery item. Its ground representation is restored by RecoveryLoot.
+        if (dev.shootermode.survival.SealedRecoveryBackpack.is(stack))
+            return dev.shootermode.survival.SealedRecoveryBackpack.validTransport(stack);
         ResourceLocation id=ForgeRegistries.ITEMS.getKey(stack.m_41720_());
         return id!=null && (stack.m_150930_(CurrencyItems.BANKNOTE.get()) || id.m_135827_().equals("minecraft"))
             && FieldLoadout.ordinaryThirdMismatch(stack) && BoardMenu.nestable(stack);
@@ -274,7 +278,7 @@ public final class BoardTransfer {
             int id=Integer.parseInt(source);
             if(BoardMenu.pack(id)) {
                 before=PrepPackSale.items(player).getOrDefault(id-1000,EMPTY);
-                if(!ordinaryDropItem(before)) return false;
+                if(!ordinaryDropItem(before) || dev.shootermode.survival.SealedRecoveryBackpack.is(before)) return false;
                 packPlan=PrepPackSale.plan(player,id-1000,before,before.m_41613_());
                 if(packPlan==null) return false;
                 root=player.getPersistentData().m_128469_("PlayerPersisted").m_6426_();
@@ -285,6 +289,10 @@ public final class BoardTransfer {
                 before=slot.m_7993_().m_41777_();
                 if(!exact(before,ticket.slots[id])) return false;
             }
+        }
+        if (dev.shootermode.survival.SealedRecoveryBackpack.is(before)) {
+            return !cursor && packPlan==null && slot!=null
+                && dev.shootermode.survival.RecoveryLoot.deployBoardSeal(player,slot.m_150661_(),before);
         }
         if(!ordinaryDropItem(before)) return false;
         ItemStack moving=before.m_255036_(one?1:before.m_41613_());
