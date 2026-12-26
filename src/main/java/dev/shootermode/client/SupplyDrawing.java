@@ -79,6 +79,18 @@ final class SupplyDrawing {
                 String string2 = (String)entry.getKey();
                 SurvivalShopScreen.Offer offer2 = survivalShopScreen.offers.get(string2);
                 ItemStack itemStack1 = offer2 == null ? survivalShopScreen.actual(string2) : offer2.icon();
+                var owned = survivalShopScreen.warehouseView.rows().get(string2);
+                if (owned != null && !owned.available()) {
+                    WarehouseGrid.Pos pos = (WarehouseGrid.Pos)entry.getValue();
+                    int x = 235 + 20 * pos.x(), y = 49 + 20 * pos.y();
+                    int width = 20 * (pos.rotated() ? owned.height() : owned.width());
+                    int height = 20 * (pos.rotated() ? owned.width() : owned.height());
+                    BoardPanel.tile(guiGraphics, x, y, width, height,
+                        string2.equals(survivalShopScreen.selected) ? InventoryInk.PAPER : AdminInk.STRONG, InventoryInk.LOCKED);
+                    BoardPanel.label(guiGraphics,font,"×"+owned.count(),x+2,y+2,width-4,-19887);
+                    BoardPanel.label(guiGraphics,font,owned.anchor() == 0 ? "?" : "–",x+2,y+height-11,width-4,-5918561);
+                    continue;
+                }
                 if (!itemStack1.m_41619_()) {
                     WarehouseGrid.Pos pos = (WarehouseGrid.Pos)entry.getValue();
                     WarehouseGrid.Size size = WarehouseGrid.size(string2, pos.rotated());
@@ -100,19 +112,35 @@ final class SupplyDrawing {
                         BoardPanel.label(guiGraphics, font, "✓", k + m / 2 - 4, l + n / 2 - 4, 12, -7549294);
                     }
 
+                    if (owned != null && owned.anchor() == 0) {
+                        BoardPanel.label(guiGraphics,font,"?",k+2,l+2,10,-19887);
+                    }
                     if (bl1 && p > 0) {
                         itemStack = itemStack1;
                     }
                 }
             }
 
-            if (survivalShopScreen.positions.isEmpty() && survivalShopScreen.drag.isEmpty()) {
+            if (survivalShopScreen.warehouseView.hidden()) {
+                BoardPanel.label(guiGraphics, font, survivalShopScreen.warehouseView.warning(), 235, 87, 180, -19887);
+                BoardPanel.label(guiGraphics, font, "Данные не показаны", 235, 101, 180, -1447206);
+                BoardPanel.label(guiGraphics, font, "Изменения запрещены", 235, 115, 180, -5918561);
+            } else if (survivalShopScreen.positions.isEmpty() && survivalShopScreen.drag.isEmpty()) {
                 BoardPanel.label(guiGraphics, font, "Склад пуст", 290, 105, 104, -5918561);
             }
 
             SurvivalShopScreen.Offer offer = survivalShopScreen.offers.get(survivalShopScreen.selected);
             ItemStack itemStack2 = survivalShopScreen.actual(survivalShopScreen.selected);
-            if (offer != null || !itemStack2.m_41619_()) {
+            var ownedSelected = survivalShopScreen.warehouseView.rows().get(survivalShopScreen.selected);
+            if (ownedSelected != null && !ownedSelected.available()) {
+                BoardPanel.label(guiGraphics, font, ownedSelected.item(), 226, 177, 208, -1447206);
+                BoardPanel.label(guiGraphics, font, "Недоступен · ×" + ownedSelected.count() + " (" + ownedSelected.units() + " шт./ед.)", 226, 191, 208, -19887);
+                BoardPanel.label(guiGraphics, font, ownedSelected.anchor() == 0 ? "Позиция предварительная" : "Исходная позиция сохранена", 226, 205, 208, -5918561);
+            } else if (survivalShopScreen.locked && survivalShopScreen.positions.containsKey(survivalShopScreen.selected)) {
+                BoardPanel.label(guiGraphics,font,offer != null ? offer.name() : (!itemStack2.m_41619_() ? itemStack2.m_41786_().getString() : "Позиция"),226,177,208,-1447206);
+                BoardPanel.label(guiGraphics,font,"Количество: " + survivalShopScreen.quantity(survivalShopScreen.selected),226,191,208,-1447206);
+                BoardPanel.label(guiGraphics,font,ownedSelected != null && ownedSelected.anchor() == 0 ? "Позиция предварительная" : "Изменения запрещены",226,205,208,-5918561);
+            } else if (offer != null || !itemStack2.m_41619_()) {
                 BoardPanel.label(guiGraphics, font, offer != null ? offer.name() : itemStack2.m_41786_().getString(), 226, 177, 151, -1447206);
                 BoardPanel.label(guiGraphics, font, "× " + survivalShopScreen.quantity(survivalShopScreen.selected), 385, 177, 48, -5918561);
                 button(guiGraphics, font, 226, 194, 24, "−", false);
@@ -129,7 +157,7 @@ final class SupplyDrawing {
                 }
             }
 
-            BoardPanel.label(guiGraphics, font, "ЛКМ  Перенос   ПКМ  ½   R  Поворот", 226, 220, 206, -5918561);
+            BoardPanel.label(guiGraphics, font, survivalShopScreen.locked ? "Склад защищён от изменений" : "ЛКМ  Перенос   ПКМ  ½   R  Поворот", 226, 220, 206, -5918561);
             if (!survivalShopScreen.protectedPrep) {
                 BoardPanel.label(
                     guiGraphics,
@@ -335,7 +363,7 @@ final class SupplyDrawing {
             button(guiGraphics, font, 226, 237, 208, "Продолжить без покупок", !bl);
         }
 
-        String string = bl ? "Ожидаем сервер…" : (survivalShopScreen.locked ? "Предмет недоступен · склад сохранён" : survivalShopScreen.status);
+        String string = bl ? "Ожидаем сервер…" : (survivalShopScreen.locked ? (survivalShopScreen.warehouseView.warning().isEmpty() ? "Склад защищён" : survivalShopScreen.warehouseView.warning()) : survivalShopScreen.status);
         if (string.isEmpty() && box!=null && box.raw()==2 && FieldLoadout.ordinaryThirdMismatch(box.stack()))
             string=net.minecraft.network.chat.Component.m_237115_("gui.shootermode.reserved.recovery_short").getString();
         if (string.isEmpty() && survivalShopScreen.protectedPrep) {
@@ -434,6 +462,7 @@ final class SupplyDrawing {
             BoardPanel.label(g,font,"После обмена  "+(shop.limit+(deposit?amount:-amount)),226,240,208,InventoryInk.OLIVE);
         }
         String status=busy?"Ожидаем сервер…":!data.enabled?data.problem:shop.hasPlan()?"Сначала снимите план комплекта":shop.status;
+        if (status.isEmpty() && shop.locked) status=shop.warehouseView.warning();
         if (status.isEmpty()) status=shop.section==SurvivalShopScreen.Section.SELL
             ? "ЛКМ: выбрать   ·   колесо: список" : "Введите сумму или выберите «Всё»";
         BoardPanel.label(g,font,status,226,259,208,data.enabled?InventoryInk.GOLD:InventoryInk.ALERT);

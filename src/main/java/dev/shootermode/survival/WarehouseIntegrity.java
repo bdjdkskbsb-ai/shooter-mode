@@ -112,38 +112,121 @@ final class WarehouseIntegrity {
         }
     }
 
-    static boolean mutable(CompoundTag root) {
-        if (!compoundOrAbsent(root, STOCK) || !compoundOrAbsent(root, DESCRIPTORS)
-            || !compoundOrAbsent(root, StartupWarehouse.GRID) || !PersonalStock.available(root)) return false;
+    static String structuralReason(CompoundTag root) {
+        if (!compoundOrAbsent(root, STOCK)) return "STOCK";
+        if (!compoundOrAbsent(root, DESCRIPTORS)) return "DESCRIPTOR";
+        if (!compoundOrAbsent(root, StartupWarehouse.GRID)) return "GRID";
+        if (!PersonalStock.available(root)) return "STORED";
         Map<String, Integer> counts = read(root);
         CompoundTag stock = root.m_128469_(STOCK);
-        if (!countsValid(counts) || !stock.m_128431_().equals(counts.keySet()) || !available(counts)) return false;
+        if (counts.size() > StartupWarehouse.MAX_ROWS) return "LIMIT";
+        if (!countsValid(counts) || !stock.m_128431_().equals(counts.keySet())) return "STOCK";
         // Missing sidecar means an old save; a present partial, changed or unknown sidecar is quarantined.
-        if (root.m_128441_(DESCRIPTORS) && !root.m_128469_(DESCRIPTORS).equals(descriptors(counts.keySet()))) return false;
+        if (root.m_128441_(DESCRIPTORS) && !root.m_128469_(DESCRIPTORS).equals(descriptors(counts.keySet()))) return "DESCRIPTOR";
         Set<String> ids = new LinkedHashSet<>(counts.keySet());
         ids.addAll(PersonalStock.ids(root));
         CompoundTag grid = root.m_128469_(StartupWarehouse.GRID);
         Map<String, WarehouseGrid.Pos> anchors = new LinkedHashMap<>();
         Map<String, WarehouseGrid.Pos> stale = new LinkedHashMap<>();
         for (String id : grid.m_128431_()) {
-            if (!knownPosition(id) || !grid.m_128425_(id, 3)) return false;
+            if (!knownPosition(id) || !grid.m_128425_(id, 3)) return "GRID";
             WarehouseGrid.Pos pos = WarehouseGrid.Pos.decode(grid.m_128451_(id));
-            if (pos == null || !WarehouseGrid.valid(Map.of(id, pos))) return false;
+            if (pos == null || !WarehouseGrid.valid(Map.of(id, pos))) return "GRID";
             if (ids.contains(id)) anchors.put(id, pos);
             else if (LEGACY.containsKey(id)) stale.put(id, pos); // only catalog withdrawal is proven to leave stale positions
-            else return false;
+            else return "GRID";
         }
-        if (!WarehouseGrid.valid(anchors)) return false;
+        if (!WarehouseGrid.valid(anchors)) return "GRID";
         // Alpha122 left a position after final withdrawal of a known catalog row. Such an
         // unowned valid legacy position is harmless only if it does not conflict with owned anchors.
         for (var entry : stale.entrySet()) {
             Map<String, WarehouseGrid.Pos> check = new LinkedHashMap<>(anchors);
             check.put(entry.getKey(), entry.getValue());
-            if (!WarehouseGrid.valid(check)) return false;
+            if (!WarehouseGrid.valid(check)) return "GRID";
         }
         Map<String, WarehouseGrid.Pos> projected = placements(root, counts);
         return projected.keySet().equals(ids) && WarehouseGrid.valid(projected)
-            && projected.entrySet().containsAll(anchors.entrySet());
+            && projected.entrySet().containsAll(anchors.entrySet()) ? "OK" : "GRID";
+    }
+
+    static boolean mutable(CompoundTag root) {
+        return structuralReason(root).equals("OK") && available(read(root));
+    }
+
+    /** Read-only, bounded presentation. Raw untrusted data never crosses this view. */
+    static void describe(CompoundTag root, com.google.gson.JsonObject response) {
+        var view = new com.google.gson.JsonObject();
+        var rows = new com.google.gson.JsonArray();
+        var gridView = new com.google.gson.JsonObject();
+        var stockView = new com.google.gson.JsonObject();
+        String reason = structuralReason(root);
+        if (reason.equals("OK")) {
+            Map<String, Integer> counts = read(root);
+            Set<String> live;
+            try {
+                live = counts.isEmpty() ? Set.of() : StarterShop.available().keySet();
+            } catch (RuntimeException unavailable) {
+                live = null;
+                reason = "AVAILABILITY";
+            }
+            if (live != null) {
+                CompoundTag actual = root.m_128469_(StartupWarehouse.GRID);
+                Map<String, WarehouseGrid.Pos> positions = placements(root, counts);
+                positions.forEach((id, pos) -> gridView.addProperty(id, pos.encode()));
+                for (var entry : counts.entrySet()) {
+                    String id = entry.getKey();
+                    StarterShop.Offer offer = LEGACY.get(id);
+                    WarehouseGrid.Size size = WarehouseGrid.legacySize(id);
+                    boolean usable = live.contains(id);
+                    if (!usable) reason = "UNAVAILABLE";
+                    var row = new com.google.gson.JsonObject();
+                    row.addProperty("id", id);
+                    row.addProperty("version", 1);
+                    row.addProperty("max", offer.max());
+                    row.addProperty("price", offer.price());
+                    row.addProperty("n", entry.getValue());
+                    row.addProperty("units", offer.units());
+                    row.addProperty("w", size.w());
+                    row.addProperty("h", size.h());
+                    row.addProperty("item", offer.item());
+                    row.addProperty("category", offer.group());
+                    row.addProperty("anchor", actual.m_128425_(id, 3) ? actual.m_128451_(id) : 0);
+                    row.addProperty("display", positions.get(id).encode());
+                    row.addProperty("available", usable);
+                    rows.add(row);
+                    stockView.addProperty(id, entry.getValue());
+                }
+            }
+        }
+        boolean hidden = !reason.equals("OK") && !reason.equals("UNAVAILABLE");
+        if (hidden) response.add("stored", new com.google.gson.JsonObject());
+        else PersonalStock.describe(root, response);
+        view.addProperty("reason", reason);
+        view.addProperty("hidden", hidden);
+        view.add("rows", rows);
+        response.add("warehouseView", view);
+        response.add("stock", stockView);
+        response.add("stockGrid", gridView);
+        response.addProperty("stockLocked", !reason.equals("OK"));
+    }
+
+    static boolean availabilityHidden(com.google.gson.JsonObject response) {
+        return response.has("warehouseView") && response.getAsJsonObject("warehouseView").get("reason").getAsString().equals("AVAILABILITY");
+    }
+
+    /** Projection-only failure: preserve a more specific structural quarantine reason
+     * and omit all catalog/warehouse data, without touching saved tags or mutation gates. */
+    static void hideAvailability(com.google.gson.JsonObject response) {
+        if (!response.has("warehouseView")) return;
+        var view = response.getAsJsonObject("warehouseView");
+        if (!view.get("hidden").getAsBoolean()) view.addProperty("reason", "AVAILABILITY");
+        view.addProperty("hidden", true);
+        view.add("rows", new com.google.gson.JsonArray());
+        response.add("stock", new com.google.gson.JsonObject());
+        response.add("stockGrid", new com.google.gson.JsonObject());
+        response.add("stored", new com.google.gson.JsonObject());
+        response.add("catalog", new com.google.gson.JsonArray());
+        response.addProperty("stockLocked", true);
     }
 
     /** Call on a detached, prevalidated transaction copy only; write all three warehouse keys together.

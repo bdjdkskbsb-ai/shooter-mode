@@ -126,6 +126,21 @@ public final class StarterShop {
     }
 
     static void describe(JsonObject jsonObject, boolean bl, JsonObject stock) {
+        // A persistent catalog lookup failure must not prevent the protected response
+        // from reaching preparation. No partial purchase offer list is trusted.
+        try {
+            if (WarehouseIntegrity.availabilityHidden(jsonObject)) {
+                jsonObject.add("catalog", new JsonArray());
+                return;
+            }
+            describeAvailable(jsonObject, bl, stock);
+        } catch (RuntimeException unavailable) {
+            jsonObject.add("catalog", new JsonArray());
+            WarehouseIntegrity.hideAvailability(jsonObject);
+        }
+    }
+
+    private static void describeAvailable(JsonObject jsonObject, boolean bl, JsonObject stock) {
         jsonObject.addProperty("budget", bl ? 0 : 1200);
         JsonArray jsonArray = new JsonArray();
         var map = available();

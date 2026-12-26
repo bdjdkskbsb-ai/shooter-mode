@@ -81,6 +81,19 @@ final class PrepSale {
     }
 
     static void describe(ServerPlayer player, CompoundTag root, JsonObject result) {
+        try {
+            if (WarehouseIntegrity.availabilityHidden(result)) {
+                result.add("saleSources", new JsonArray());
+                return;
+            }
+            describeAvailable(player, root, result);
+        } catch (RuntimeException unavailable) {
+            WarehouseIntegrity.hideAvailability(result);
+            result.add("saleSources", new JsonArray());
+        }
+    }
+
+    private static void describeAvailable(ServerPlayer player, CompoundTag root, JsonObject result) {
         JsonArray sources = new JsonArray();
         if (eligible(player)) {
             Map<String, StarterShop.Offer> offers = StarterShop.available();
