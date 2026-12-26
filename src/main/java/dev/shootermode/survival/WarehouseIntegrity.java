@@ -174,6 +174,61 @@ final class WarehouseIntegrity {
         return Set.copyOf(missing);
     }
 
+    // Explicit, already-existing ordinary catalog/stored identities. Repositioning
+    // under a warehouse lock never grants permission to any other item class.
+    private static final Set<String> MOVE_CATALOG = Set.of("bread","ration","apple","carrot","baked-potato",
+        "cooked-chicken","cooked-pork","cooked-cod","cooked-salmon","cooked-mutton","beetroot","dried-kelp","cookie","pumpkin-pie");
+    private static final Set<String> MOVE_STORED = Set.of("minecraft:bread","minecraft:cooked_beef","minecraft:apple",
+        "minecraft:carrot","minecraft:baked_potato","minecraft:cooked_chicken","minecraft:cooked_porkchop",
+        "minecraft:cooked_cod","minecraft:cooked_salmon","minecraft:cooked_mutton","minecraft:beetroot",
+        "minecraft:dried_kelp","minecraft:cookie","minecraft:pumpkin_pie","minecraft:paper","minecraft:wooden_hoe");
+
+    static boolean ordinaryMoveCatalog(String id) { return MOVE_CATALOG.contains(id) && StarterShop.knownPurchasable(id); }
+    static boolean ordinaryMoveStored(String item) { return MOVE_STORED.contains(item); }
+
+    static Set<String> selectiveMoveRows(CompoundTag root, Set<String> live) {
+        try {
+            if (selectiveLockedRows(root, live).isEmpty()) return Set.of();
+            Set<String> result = new LinkedHashSet<>();
+            for (String id : read(root).keySet())
+                if (live.contains(id) && ordinaryMoveCatalog(id)) result.add(id);
+            result.addAll(PersonalStock.selectiveMoveStored(root));
+            return result.size() <= 54 ? Set.copyOf(result) : Set.of();
+        } catch (RuntimeException unavailable) {
+            return Set.of();
+        }
+    }
+
+    /** Reposition only a single existing ordinary row in the complete committed
+     * locked partition. No repack, replacement, stack reconstruction or general seal. */
+    static boolean sealSelectiveMove(CompoundTag before, CompoundTag next, String id, int n,
+                                     WarehouseGrid.Pos from, WarehouseGrid.Pos to, Set<String> live) {
+        if (!before.equals(next) || from == null || to == null || from.equals(to)) return false;
+        Set<String> movable = selectiveMoveRows(before, live);
+        Set<String> missing = selectiveLockedRows(before, live);
+        if (!movable.contains(id) || missing.isEmpty() || missing.contains(id)) return false;
+        Map<String,Integer> counts = read(before);
+        Map<String,WarehouseGrid.Pos> positions = placements(before, counts);
+        CompoundTag grid = before.m_128469_(StartupWarehouse.GRID).m_6426_();
+        if (!grid.m_128425_(id,3) || grid.m_128451_(id) != from.encode() || !from.equals(positions.get(id))
+            || n < 1 || PersonalStock.count(before,id,counts.getOrDefault(id,0)) != n
+            || !WarehouseGrid.canMove(positions,id,to)) return false;
+        Map<String,WarehouseGrid.Pos> target = new LinkedHashMap<>(positions);
+        target.put(id,to);
+        for (String key : grid.m_128431_())
+            if (!key.equals(id) && target.get(key).encode() != grid.m_128451_(key)) return false;
+        grid.m_128405_(id,to.encode());
+        CompoundTag checked = before.m_6426_();
+        checked.m_128365_(StartupWarehouse.GRID,grid);
+        if (!selectiveLockedRows(checked,live).equals(missing) || !selectiveMoveRows(checked,live).equals(movable)
+            || !placements(checked,counts).equals(target)) return false;
+        CompoundTag unchanged=checked.m_6426_();
+        unchanged.m_128365_(StartupWarehouse.GRID,before.m_128469_(StartupWarehouse.GRID).m_6426_());
+        if (!unchanged.equals(before)) return false;
+        next.m_128365_(StartupWarehouse.GRID,grid);
+        return true;
+    }
+
     /** Dedicated purchase-only seal; never grants permission to an ordinary warehouse route.
      * Preserve every existing raw descriptor and anchor, including unavailable rows and
      * stored personal items. Append only new trusted purchases in genuinely free cells. */
@@ -232,6 +287,7 @@ final class WarehouseIntegrity {
         var stockView = new com.google.gson.JsonObject();
         String reason = structuralReason(root);
         boolean purchaseWhileLocked = false;
+        var moveRows = new com.google.gson.JsonArray();
         if (reason.equals("OK")) {
             Map<String, Integer> counts = read(root);
             Set<String> live;
@@ -269,6 +325,7 @@ final class WarehouseIntegrity {
                     stockView.addProperty(id, entry.getValue());
                 }
                 purchaseWhileLocked = reason.equals("UNAVAILABLE") && !selectiveLockedRows(root, live).isEmpty();
+                if (purchaseWhileLocked) selectiveMoveRows(root,live).stream().sorted().forEach(moveRows::add);
             }
         }
         boolean hidden = !reason.equals("OK") && !reason.equals("UNAVAILABLE");
@@ -277,6 +334,7 @@ final class WarehouseIntegrity {
         view.addProperty("reason", reason);
         view.addProperty("hidden", hidden);
         view.addProperty("purchaseWhileLocked", purchaseWhileLocked);
+        view.add("moveRows",moveRows);
         view.add("rows", rows);
         response.add("warehouseView", view);
         response.add("stock", stockView);
@@ -296,6 +354,7 @@ final class WarehouseIntegrity {
         if (!view.get("hidden").getAsBoolean()) view.addProperty("reason", "AVAILABILITY");
         view.addProperty("hidden", true);
         view.addProperty("purchaseWhileLocked", false);
+        view.add("moveRows",new com.google.gson.JsonArray());
         view.add("rows", new com.google.gson.JsonArray());
         response.add("stock", new com.google.gson.JsonObject());
         response.add("stockGrid", new com.google.gson.JsonObject());
