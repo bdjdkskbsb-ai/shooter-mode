@@ -390,6 +390,13 @@ final class SurvivalShopScreen extends SelectScreen {
         }
 
         this.placed = jsonObject.has("placed") ? jsonObject.getAsJsonArray("placed") : new JsonArray();
+        if (this.locked) {
+            // No pending warehouse withdrawal can be valid while the server is conserving quarantined rows.
+            // This is a preview only, not ownership; clear it so native actions and empty departure remain usable.
+            this.plan.clear();
+            this.proposed = null;
+            this.placed = new JsonArray();
+        }
         LinkedHashMap linkedHashMap = new LinkedHashMap();
         var linkedHashSet = new LinkedHashSet<>(this.stock.keySet());
         linkedHashSet.addAll(this.stored.keySet());
@@ -401,7 +408,7 @@ final class SurvivalShopScreen extends SelectScreen {
             }
         }
 
-        this.positions = WarehouseGrid.repair(linkedHashSet, linkedHashMap);
+        this.positions = WarehouseGrid.preserve(linkedHashSet, linkedHashMap);
         this.medical = jsonObject.has("medical") && jsonObject.get("medical").getAsBoolean();
         this.missing = number(jsonObject, "ammoWarning", -1, 0, 36);
         this.protectedPrep = jsonObject.has("protectedPrep") && jsonObject.get("protectedPrep").getAsBoolean();
@@ -524,7 +531,7 @@ final class SurvivalShopScreen extends SelectScreen {
         if (!string1.isEmpty()) {
             this.status = string1;
             this.proposed = null;
-            if (jsonObject.has("arranged")) {
+            if (jsonObject.has("arranged") && !(jsonObject.has("stockLocked") && jsonObject.get("stockLocked").getAsBoolean())) {
                 this.quote = value(jsonObject, "quote", this.quote, 64);
             } else {
                 this.read(jsonObject);
@@ -632,6 +639,8 @@ final class SurvivalShopScreen extends SelectScreen {
         if (this.askedAt == 0L && this.coherent) {
             if (this.basket.isEmpty()) {
                 this.tab(true, false);
+            } else if (this.locked) {
+                this.status = "Предмет на складе недоступен";
             } else if (!this.armed) {
                 this.armed = true;
                 this.status = "Подтвердите покупку на " + this.spent();
@@ -664,6 +673,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void preview(Map<String, SurvivalShopScreen.Pick> map) {
+        if (this.locked && !map.isEmpty()) { this.status="Предмет на складе недоступен"; return; }
         JsonObject jsonObject = this.request("warehouse");
         jsonObject.add("take", this.items(map));
         this.proposed = map;
@@ -682,6 +692,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void depart() {
+        if (this.locked && !this.plan.isEmpty()) { this.status="Предмет на складе недоступен"; return; }
         if (this.askedAt == 0L && this.coherent) {
             if (!this.armed) {
                 this.armed = true;
@@ -748,8 +759,14 @@ final class SurvivalShopScreen extends SelectScreen {
         }
         return -1;
     }
-    boolean economyReady() { return this.economy.enabled && this.askedAt == 0L && this.coherent
-        && !this.quote.isEmpty() && this.plan.isEmpty() && this.proposed == null && !this.locked; }
+    boolean economyReady() {
+        var sale = this.economy.current();
+        boolean warehouseSale = this.section==Section.SELL && sale!=null
+            && (sale.source().equals("stored") || sale.source().equals("catalog"));
+        return this.economy.enabled && this.askedAt == 0L && this.coherent
+            && !this.quote.isEmpty() && this.plan.isEmpty() && this.proposed == null
+            && (!this.locked || !warehouseSale);
+    }
     boolean hasPlan() { return !this.plan.isEmpty() || this.proposed != null; }
 
     private void clearTextFocus() {
@@ -1009,6 +1026,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void rearrange(String string, int i, int j, boolean bl) {
+        if (this.locked) { this.status="Предмет на складе недоступен"; return; }
         WarehouseGrid.Pos pos = this.positions.get(string);
         if (pos != null) {
             if (i >= 235 && j >= 49 && i < 415 && j < 169) {
@@ -1065,12 +1083,12 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private boolean deviceReady() {
-        return this.equipmentPrep && this.askedAt==0L && !this.locked && !this.quote.isEmpty() &&
+        return this.equipmentPrep && this.askedAt==0L && !this.quote.isEmpty() &&
             this.plan.isEmpty() && this.proposed==null && !this.fromPlan;
     }
 
     boolean deviceCanTo(BoardPanel panel,BoardPanel.Box box,int x,int y) {
-        if (!this.deviceReady()) return false;
+        if (!this.deviceReady() || this.locked && (shelfPoint(x,y) || !nativeId(this.drag) && !equipmentId(this.drag))) return false;
         ItemStack moving=this.movingDevice(this.drag);
         int kind=FieldDeviceSlots.kind(moving);
         String target=equipmentTarget(box);
@@ -1126,6 +1144,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     boolean personalCanTo(BoardPanel panel,BoardPanel.Box box,int x,int y) {
         if(!this.prepTransferV1 || !this.deviceReady() || this.held.m_41619_() || this.units<1 || this.units>this.quantity(this.drag)) return false;
+        if(this.locked && (shelfPoint(x,y) || this.stored.containsKey(this.drag))) return false;
         if(ordinaryOffhandRecoverySource()) {
             ItemStack current=this.actual("$40");
             if(x>=216 || box==null || BoardMenu.pack(box.target()) || box.raw()<3 || box.raw()>35
@@ -1185,6 +1204,10 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void moveDevice(String from,String to,int at,boolean turn) {
+        if (this.locked && ((!nativeId(from) && !equipmentId(from)) || (!nativeId(to) && !equipmentId(to)))) {
+            this.status="Предмет на складе недоступен";
+            return;
+        }
         if (!this.deviceReady()) {
             this.status="Сначала снимите план комплекта или обновите склад";
             return;
