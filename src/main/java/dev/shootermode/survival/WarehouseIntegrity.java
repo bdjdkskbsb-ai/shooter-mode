@@ -13,13 +13,13 @@ final class WarehouseIntegrity {
     static final String STOCK = "shootermode_survival_warehouse_v1";
     static final String DESCRIPTORS = "shootermode_survival_warehouse_descriptors_v1";
     static final String LOCK = "Предмет на складе недоступен. Склад сохранён.";
-    private static final Map<String, StarterShop.Offer> LEGACY = legacy();
+    private static final Map<String, StarterShop.Offer> CATALOG = catalog();
 
     private WarehouseIntegrity() {}
 
-    private static Map<String, StarterShop.Offer> legacy() {
+    private static Map<String, StarterShop.Offer> catalog() {
         Map<String, StarterShop.Offer> result = new LinkedHashMap<>();
-        for (StarterShop.Offer offer : StarterShop.legacyOffers()) result.put(offer.id(), offer);
+        for (StarterShop.Offer offer : StarterShop.catalogOffers()) result.put(offer.id(), offer);
         return java.util.Collections.unmodifiableMap(result);
     }
 
@@ -40,7 +40,7 @@ final class WarehouseIntegrity {
     }
 
     private static boolean countValid(String id, int n) {
-        StarterShop.Offer offer = LEGACY.get(id);
+        StarterShop.Offer offer = CATALOG.get(id);
         return offer != null && n > 0 && n <= offer.max();
     }
 
@@ -48,18 +48,18 @@ final class WarehouseIntegrity {
     static Map<String, Integer> read(CompoundTag root) {
         Map<String, Integer> result = new LinkedHashMap<>();
         CompoundTag stock = root.m_128469_(STOCK);
-        for (String id : LEGACY.keySet()) {
+        for (String id : CATALOG.keySet()) {
             if (stock.m_128425_(id, 3) && countValid(id, stock.m_128451_(id)))
                 result.put(id, stock.m_128451_(id));
         }
         return result;
     }
 
-    /** Only the frozen, server-authored legacy catalog may define a row. */
+    /** Only a frozen, server-authored catalog descriptor may define an owned row. */
     private static CompoundTag descriptor(StarterShop.Offer offer) {
-        WarehouseGrid.Size size = WarehouseGrid.legacySize(offer.id());
+        WarehouseGrid.Size size = WarehouseGrid.catalogSize(offer.id());
         CompoundTag tag = new CompoundTag();
-        tag.m_128405_("version", 1);
+        tag.m_128405_("version", StarterShop.descriptorVersion(offer.id()));
         tag.m_128359_("id", offer.id());
         tag.m_128359_("item", offer.item());
         tag.m_128359_("category", offer.group());
@@ -73,12 +73,12 @@ final class WarehouseIntegrity {
 
     private static CompoundTag descriptors(Set<String> ids) {
         CompoundTag result = new CompoundTag();
-        for (String id : ids) result.m_128365_(id, descriptor(LEGACY.get(id)));
+        for (String id : ids) result.m_128365_(id, descriptor(CATALOG.get(id)));
         return result;
     }
 
     private static boolean knownPosition(String id) {
-        return LEGACY.containsKey(id) || id.matches("@[1-9][1-9]_(?:[0-4][0-9]|5[0-3])");
+        return CATALOG.containsKey(id) || id.matches("@[1-9][1-9]_(?:[0-4][0-9]|5[0-3])");
     }
 
     /** Keep all actual legacy anchors. Missing anchors may be placed in free cells, never by repacking. */
@@ -121,8 +121,10 @@ final class WarehouseIntegrity {
         CompoundTag stock = root.m_128469_(STOCK);
         if (counts.size() > StartupWarehouse.MAX_ROWS) return "LIMIT";
         if (!countsValid(counts) || !stock.m_128431_().equals(counts.keySet())) return "STOCK";
-        // Missing sidecar means an old save; a present partial, changed or unknown sidecar is quarantined.
-        if (root.m_128441_(DESCRIPTORS) && !root.m_128469_(DESCRIPTORS).equals(descriptors(counts.keySet()))) return "DESCRIPTOR";
+        // Only original legacy rows ever existed without a sidecar. New rows must have the exact committed descriptor.
+        if (root.m_128441_(DESCRIPTORS)) {
+            if (!root.m_128469_(DESCRIPTORS).equals(descriptors(counts.keySet()))) return "DESCRIPTOR";
+        } else if (counts.keySet().stream().anyMatch(id -> !StarterShop.knownLegacy(id))) return "DESCRIPTOR";
         Set<String> ids = new LinkedHashSet<>(counts.keySet());
         ids.addAll(PersonalStock.ids(root));
         CompoundTag grid = root.m_128469_(StartupWarehouse.GRID);
@@ -133,9 +135,10 @@ final class WarehouseIntegrity {
             WarehouseGrid.Pos pos = WarehouseGrid.Pos.decode(grid.m_128451_(id));
             if (pos == null || !WarehouseGrid.valid(Map.of(id, pos))) return "GRID";
             if (ids.contains(id)) anchors.put(id, pos);
-            else if (LEGACY.containsKey(id)) stale.put(id, pos); // only catalog withdrawal is proven to leave stale positions
+            else if (StarterShop.knownLegacy(id)) stale.put(id, pos); // only catalog withdrawal is proven to leave stale positions
             else return "GRID";
         }
+        if (counts.keySet().stream().anyMatch(id -> !StarterShop.knownLegacy(id) && !anchors.containsKey(id))) return "GRID";
         if (!WarehouseGrid.valid(anchors)) return "GRID";
         // Alpha122 left a position after final withdrawal of a known catalog row. Such an
         // unowned valid legacy position is harmless only if it does not conflict with owned anchors.
@@ -175,13 +178,13 @@ final class WarehouseIntegrity {
                 positions.forEach((id, pos) -> gridView.addProperty(id, pos.encode()));
                 for (var entry : counts.entrySet()) {
                     String id = entry.getKey();
-                    StarterShop.Offer offer = LEGACY.get(id);
-                    WarehouseGrid.Size size = WarehouseGrid.legacySize(id);
+                    StarterShop.Offer offer = CATALOG.get(id);
+                    WarehouseGrid.Size size = WarehouseGrid.catalogSize(id);
                     boolean usable = live.contains(id);
                     if (!usable) reason = "UNAVAILABLE";
                     var row = new com.google.gson.JsonObject();
                     row.addProperty("id", id);
-                    row.addProperty("version", 1);
+                    row.addProperty("version", StarterShop.descriptorVersion(id));
                     row.addProperty("max", offer.max());
                     row.addProperty("price", offer.price());
                     row.addProperty("n", entry.getValue());
