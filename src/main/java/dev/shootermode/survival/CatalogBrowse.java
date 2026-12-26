@@ -138,7 +138,7 @@ public final class CatalogBrowse {
             }else{
                 for(Row r:s.rows())if(r.purchasable()&&!r.previewOnly()&&StarterShop.knownPurchasable(r.id())&&basket.has(r.id()))rows.add(row(r));
                 StarterShop.Result validation=StarterShop.validateBasket(basket,s.available());
-                SupplyAccount.PurchasePlan feasibility=SupplyAccount.preflight(root,validation);
+                SupplyAccount.PurchasePlan feasibility=SupplyAccount.preflight(root,validation,s.available());
                 result.addProperty("valid",feasibility.problem()==null&&!basket.keySet().isEmpty());
                 result.addProperty("problem",feasibility.problem()==null?"":feasibility.problem());
             }
