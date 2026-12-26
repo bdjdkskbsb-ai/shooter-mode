@@ -63,11 +63,13 @@ final class SupplyDrawing {
             boolean selected=survivalShopScreen.section.ordinal()==k;
             InventoryInk.tab(guiGraphics,tx,7,width,20,tabs[k],selected);
         }
-        BoardPanel.label(guiGraphics, font, "Баланс  " + survivalShopScreen.limit, 226, 33, 99, -1447206);
+        boolean lobby=survivalShopScreen.lobbyEntryVisible();
+        BoardPanel.label(guiGraphics, font, "Баланс  " + survivalShopScreen.limit, 226, 33, lobby?70:99, -1447206);
+        if(lobby)choice(guiGraphics,298,29,60,16,"Команда",survivalShopScreen.lobbyEntryReady(),false,i,j);
         if (survivalShopScreen.economyTab()) {
             return economy(survivalShopScreen,guiGraphics,font,i,j,bl);
         }
-        BoardPanel.label(guiGraphics, font, "К оплате  " + (survivalShopScreen.spent()<0?"—":Long.toString(survivalShopScreen.spent())), 329, 33, 105, -19887);
+        BoardPanel.label(guiGraphics, font, "К оплате  " + (survivalShopScreen.spent()<0?"—":Long.toString(survivalShopScreen.spent())), lobby?360:329, 33, lobby?74:105, -19887);
         if (survivalShopScreen.store) {
             for (int q = 0; q < 6; q++) {
                 for (int r = 0; r < 9; r++) {
