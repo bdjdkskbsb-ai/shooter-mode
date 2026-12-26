@@ -55,27 +55,27 @@ public record OwnedWarehouseView(String reason, boolean hidden, Map<String, Row>
             if (view.size() != 3 || !REASONS.contains(reason) || hidden != (!reason.equals("OK") && !reason.equals("UNAVAILABLE"))
                 || locked != !reason.equals("OK") || array.size() > 18 || stock.size() != array.size() || grid.size() > 54
                 || stored.size() > 54 || !storedWire.keySet().equals(stored) || hidden && (array.size() != 0 || grid.size() != 0 || !stored.isEmpty())) return invalid();
-            Map<String, StarterShop.Offer> legacy = new LinkedHashMap<>();
-            for (StarterShop.Offer offer : StarterShop.legacyOffers()) legacy.put(offer.id(), offer);
+            Map<String, StarterShop.Offer> catalog = new LinkedHashMap<>();
+            for (StarterShop.Offer offer : StarterShop.catalogOffers()) catalog.put(offer.id(), offer);
             Map<String, Row> rows = new LinkedHashMap<>();
             Map<String, WarehouseGrid.Pos> positions = new LinkedHashMap<>();
             boolean unavailable = false;
             for (JsonElement element : array) {
                 JsonObject row = element.getAsJsonObject();
                 String id = string(row, "id", 16);
-                StarterShop.Offer offer = legacy.get(id);
+                StarterShop.Offer offer = catalog.get(id);
                 if (offer == null || row.size() != 13 || rows.containsKey(id)) return invalid();
                 int n = integer(row,"n",1,offer.max());
-                if (integer(row,"version",1,1) != 1 || integer(row,"price",1,10000000) != offer.price()
+                if (integer(row,"version",1,1) != StarterShop.descriptorVersion(id) || integer(row,"price",1,10000000) != offer.price()
                     || integer(row,"max",1,999) != offer.max()) return invalid();
                 int units = integer(row,"units",1,999);
                 int w = integer(row,"w",1,9), h = integer(row,"h",1,9);
                 int anchor = integer(row,"anchor",0,108), display = integer(row,"display",1,108);
                 String item = string(row,"item",120), category = string(row,"category",32);
                 boolean available = bool(row,"available");
-                WarehouseGrid.Size size = WarehouseGrid.legacySize(id);
+                WarehouseGrid.Size size = WarehouseGrid.catalogSize(id);
                 if (n != integer(stock,id,1,offer.max()) || display != integer(grid,id,1,108)
-                    || (anchor != 0 && anchor != display) || units != offer.units() || w != size.w() || h != size.h()
+                    || (!StarterShop.knownLegacy(id) && anchor == 0) || (anchor != 0 && anchor != display) || units != offer.units() || w != size.w() || h != size.h()
                     || !item.equals(offer.item()) || !category.equals(offer.group())) return invalid();
                 rows.put(id,new Row(item,category,n,units,offer.price(),offer.max(),w,h,anchor,available));
                 positions.put(id,WarehouseGrid.Pos.decode(display));
