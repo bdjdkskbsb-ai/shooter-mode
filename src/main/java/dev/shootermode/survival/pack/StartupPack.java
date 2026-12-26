@@ -259,6 +259,28 @@ public final class StartupPack {
         }
     }
 
+    /** Atomically commit a prepared pack and its already-staged owner root, or roll back.
+     * For an empty pack plan, retain the root exactly when nothing changed. */
+    public static boolean commitPrepared(ServerPlayer player, Plan plan, CompoundTag before, CompoundTag next) {
+        if (!valid(player, plan) || !before.equals(player.getPersistentData().m_128469_("PlayerPersisted"))) return false;
+        if (plan != NOOP) {
+            CompoundTag expected = plan.expected.m_41619_() ? new CompoundTag() : plan.snapshot;
+            return replaceActual(player, expected, plan.replacement, before, next);
+        }
+        if (before.equals(next)) return true;
+        CompoundTag data = player.getPersistentData();
+        boolean committed = false;
+        try {
+            data.m_128365_("PlayerPersisted", next);
+            committed = next.equals(data.m_128469_("PlayerPersisted"));
+            return committed;
+        } catch (RuntimeException failure) {
+            return false;
+        } finally {
+            if (!committed) data.m_128365_("PlayerPersisted", before.m_6426_());
+        }
+    }
+
     public static boolean apply(ServerPlayer serverPlayer, StartupPack.Plan plan) {
         return !valid(serverPlayer, plan) ? false : plan == NOOP || FieldPacks.startupSwap(serverPlayer, plan.expected, plan.replacement);
     }
