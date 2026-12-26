@@ -31,21 +31,7 @@ final class StartupWarehouse {
     }
 
     static void addStock(JsonObject jsonObject, CompoundTag compoundTag) {
-        JsonObject jsonObject1 = new JsonObject();
-        Map<String, Integer> map = read(compoundTag);
-        // A corrupt (>18 rows) save remains exact on disk, but never expands the bounded wire projection.
-        if (map.size() > MAX_ROWS) map = Map.of();
-
-        for (Entry entry : map.entrySet()) {
-            jsonObject1.addProperty((String)entry.getKey(), (Number)entry.getValue());
-        }
-
-        jsonObject.add("stock", jsonObject1);
-        JsonObject jsonObject2 = new JsonObject();
-        placements(compoundTag, map).forEach((string, pos) -> jsonObject2.addProperty(string, pos.encode()));
-        jsonObject.add("stockGrid", jsonObject2);
-        PersonalStock.describe(compoundTag, jsonObject);
-        if (!WarehouseIntegrity.mutable(compoundTag)) jsonObject.addProperty("stockLocked", true);
+        WarehouseIntegrity.describe(compoundTag, jsonObject);
     }
 
     static String move(ServerPlayer serverPlayer, JsonObject jsonObject, CompoundTag compoundTag) {
@@ -111,7 +97,7 @@ final class StartupWarehouse {
                 Inventory inventory = serverPlayer.m_150109_();
                 var map = read(compoundTag);
                 var linkedHashMap = new LinkedHashMap<>(map);
-                var map1 = StarterShop.available();
+                Map<String, StarterShop.Offer> map1 = jsonObject1.size() == 0 ? Map.of() : StarterShop.available();
 
                 for (Entry entry : jsonObject1.entrySet()) {
                     if (!map1.containsKey(entry.getKey()) || !map.containsKey(entry.getKey()) || !((JsonElement)entry.getValue()).isJsonObject()) {
