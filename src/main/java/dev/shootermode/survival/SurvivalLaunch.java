@@ -81,7 +81,7 @@ public final class SurvivalLaunch {
                 String string = SurvivalEvents.menuStartProblem(serverPlayer);
                 if (string != null) {
                     failure(serverPlayer, jsonObject, string);
-                } else if (jsonObject.has("selectiveMove") || "warehouse".equals(string(jsonObject, "stage"))) {
+                } else if (jsonObject.has("selectiveSale") || jsonObject.has("selectiveMove") || "warehouse".equals(string(jsonObject, "stage"))) {
                     arrange(serverPlayer, jsonObject);
                 } else if (isFlag(jsonObject, "waves") && isFlag(jsonObject, "breach")) {
                     String string1 = string(jsonObject, "stage");
@@ -160,7 +160,9 @@ public final class SurvivalLaunch {
     }
 
     private static void arrange(ServerPlayer serverPlayer, JsonObject jsonObject) {
-        if (jsonObject.has("selectiveMove")) {
+        if (jsonObject.has("selectiveSale")) {
+            warehouse(serverPlayer, SupplyAccount.selectiveSale(serverPlayer, jsonObject, persisted(serverPlayer)));
+        } else if (jsonObject.has("selectiveMove")) {
             warehouse(serverPlayer, SupplyAccount.selectiveMove(serverPlayer, jsonObject, persisted(serverPlayer)));
         } else if (jsonObject.has("sale") || jsonObject.has("cash")) {
             warehouse(serverPlayer, SupplyAccount.economy(serverPlayer, jsonObject, persisted(serverPlayer)));
@@ -278,7 +280,7 @@ public final class SurvivalLaunch {
             && serverPlayer.m_6084_()
             && serverPlayer.f_8941_.m_9290_() == GameType.SURVIVAL) {
             String string = string(jsonObject, "stage");
-            if (jsonObject.has("selectiveMove") || "warehouse".equals(string)) {
+            if (jsonObject.has("selectiveSale") || jsonObject.has("selectiveMove") || "warehouse".equals(string)) {
                 arrange(serverPlayer, jsonObject);
             } else if ("purchase".equals(string)) {
                 purchase(serverPlayer, jsonObject);
