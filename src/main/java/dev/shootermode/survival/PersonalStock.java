@@ -51,8 +51,7 @@ final class PersonalStock {
         }
 
         return new PersonalStock.Snapshot(
-            compoundTag.m_128469_("shootermode_survival_stored_stacks_v1").m_6426_(),
-            compoundTag.m_128469_("shootermode_survival_warehouse_grid_v1").m_6426_(),
+            WarehouseIntegrity.snapshot(compoundTag),
             List.copyOf(arrayList),
             PrepPackSale.snapshot(serverPlayer),
             serverPlayer.getPersistentData().m_128469_("ShooterFieldDevices").m_6426_(),
@@ -94,7 +93,9 @@ final class PersonalStock {
     }
 
     static boolean available(CompoundTag compoundTag) {
-        return (new PersonalStock.Shelf(compoundTag)).ok;
+        Shelf shelf = new Shelf(compoundTag);
+        projection(shelf);
+        return shelf.ok;
     }
 
     static int count(CompoundTag compoundTag, String string, int i) {
@@ -107,37 +108,45 @@ final class PersonalStock {
         }
     }
 
-    static void describe(CompoundTag compoundTag, JsonObject jsonObject) {
-        PersonalStock.Shelf shelf = new PersonalStock.Shelf(compoundTag);
+    private static JsonObject projection(Shelf shelf) {
         JsonObject jsonObject1 = new JsonObject();
 
         for (Entry entry : shelf.items.entrySet()) {
-            ItemStack itemStack = (ItemStack)entry.getValue();
-            String string = KitUtil.entry(-1, itemStack).nbt;
-            if (string.length() > 1024) {
-                ResourceLocation resourceLocation = ForgeRegistries.ITEMS.getKey(itemStack.m_41720_());
-                if (resourceLocation == null) {
-                    shelf.ok = false;
-                    continue;
+            try {
+                ItemStack itemStack = (ItemStack)entry.getValue();
+                String string = KitUtil.entry(-1, itemStack).nbt;
+                if (string.length() > 1024) {
+                    ResourceLocation resourceLocation = ForgeRegistries.ITEMS.getKey(itemStack.m_41720_());
+                    if (resourceLocation == null) {
+                        shelf.ok = false;
+                        continue;
+                    }
+
+                    ItemStack itemStack1 = KitUtil.make(resourceLocation.toString(), itemStack.m_41613_());
+                    if (itemStack1.m_41619_()) {
+                        shelf.ok = false;
+                        continue;
+                    }
+
+                    string = KitUtil.entry(-1, itemStack1).nbt;
                 }
 
-                ItemStack itemStack1 = KitUtil.make(resourceLocation.toString(), itemStack.m_41613_());
-                if (itemStack1.m_41619_()) {
+                if (string.length() > 2048) {
                     shelf.ok = false;
-                    continue;
+                } else {
+                    jsonObject1.addProperty((String)entry.getKey(), string);
                 }
-
-                string = KitUtil.entry(-1, itemStack1).nbt;
-            }
-
-            if (string.length() > 2048) {
+            } catch (RuntimeException unavailable) {
                 shelf.ok = false;
-            } else {
-                jsonObject1.addProperty((String)entry.getKey(), string);
             }
         }
 
-        jsonObject.add("stored", jsonObject1);
+        return jsonObject1;
+    }
+
+    static void describe(CompoundTag compoundTag, JsonObject jsonObject) {
+        Shelf shelf = new Shelf(compoundTag);
+        jsonObject.add("stored", projection(shelf));
         jsonObject.addProperty("stockLocked", !shelf.ok);
     }
 
@@ -171,6 +180,7 @@ final class PersonalStock {
     }
 
     static String exchange(ServerPlayer serverPlayer, JsonObject jsonObject, CompoundTag compoundTag, PersonalStock.Snapshot snapshot) {
+        if (!WarehouseIntegrity.mutable(compoundTag)) return LOCK;
         if (serverPlayer.f_36096_ == serverPlayer.f_36095_
             && serverPlayer.f_36095_.m_142621_().m_41619_()
             && !serverPlayer.m_6117_()
@@ -227,10 +237,8 @@ final class PersonalStock {
                                         && linkedHashMap.keySet().containsAll(shelf.items.keySet())) {
                                         CompoundTag compoundTag3 = compoundTag.m_6426_();
                                         CompoundTag compoundTag1 = compoundTag3.m_6426_();
-                                        CompoundTag compoundTag2 = new CompoundTag();
-                                        linkedHashMap.forEach((string3, pos) -> compoundTag2.m_128405_(string3, pos.encode()));
-                                        compoundTag1.m_128365_("shootermode_survival_warehouse_grid_v1", compoundTag2);
-                                        compoundTag1.m_128365_("shootermode_survival_stored_stacks_v1", shelf.encoded());
+                                        compoundTag1.m_128365_(KEY, shelf.encoded());
+                                        if (!WarehouseIntegrity.seal(compoundTag1, StartupWarehouse.read(compoundTag), linkedHashMap)) return LOCK;
                                         PersonalStock.Shelf shelf1 = new PersonalStock.Shelf(compoundTag1);
                                         if (shelf1.ok && shelf.items.keySet().equals(shelf1.items.keySet())) {
                                             for (Entry entry : shelf.items.entrySet()) {
@@ -265,7 +273,7 @@ final class PersonalStock {
                                                     Entry entry2;
                                                     do {
                                                         if (!iterator.hasNext()) {
-                                                            serverPlayer.getPersistentData().m_128365_("PlayerPersisted", compoundTag1);
+                                                            if (!StartupWarehouse.commitRoot(serverPlayer, compoundTag3, compoundTag1)) return STALE;
                                                             bl = true;
                                                             return "";
                                                         }
@@ -316,6 +324,7 @@ final class PersonalStock {
         if (SurvivalLaunch.devicePrepProblem(player) != null || player.f_36096_ != player.f_36095_
                 || !player.f_36095_.m_142621_().m_41619_() || player.m_6117_()
                 || !snapshot.equals(snapshot(player, root))) return STALE;
+        root = root.m_6426_();
         if (!op.keySet().equals(Set.of("from", "to", "at", "turn"))) return LOCK;
         JsonElement f = op.get("from"), t = op.get("to");
         if (!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isString()
@@ -341,10 +350,12 @@ final class PersonalStock {
         ItemStack before = raw >= 0 ? inventory.m_8020_(raw).m_41777_() : NONE;
         ItemStack after = before;
         boolean changeHand = false;
-        Shelf shelf = new Shelf(root);
-        Map<String,Integer> stock = new LinkedHashMap<>(StartupWarehouse.read(root));
-        Map<String,WarehouseGrid.Pos> positions = new LinkedHashMap<>(StartupWarehouse.placements(root, stock));
-        if (!shelf.ok || positions.size()!=stock.size()+shelf.items.size() || !WarehouseGrid.valid(positions)) return LOCK;
+        boolean warehouse = raw < 0;
+        if (warehouse && !WarehouseIntegrity.mutable(root)) return LOCK;
+        Shelf shelf = warehouse ? new Shelf(root) : null;
+        Map<String,Integer> stock = warehouse ? new LinkedHashMap<>(StartupWarehouse.read(root)) : null;
+        Map<String,WarehouseGrid.Pos> positions = warehouse ? new LinkedHashMap<>(StartupWarehouse.placements(root, stock)) : null;
+        if (warehouse && (!shelf.ok || positions.size()!=stock.size()+shelf.items.size() || !WarehouseGrid.valid(positions))) return LOCK;
         ItemStack moving;
         if (deposit) {
             if (!stored.m_41619_() || (active && raw!=40)) return LOCK;
@@ -364,10 +375,8 @@ final class PersonalStock {
                 if (offer==null || count<1 || offer.units()!=1 || positions.get(other).encode()!=at) return LOCK;
                 moving=StarterShop.make(offer,1);
                 if (FieldDeviceSlots.kind(moving)!=kind) return LOCK;
-                CompoundTag catalog = next.m_128469_("shootermode_survival_warehouse_v1").m_6426_();
-                if (count==1) {catalog.m_128473_(other);positions.remove(other);}
-                else catalog.m_128405_(other,count-1);
-                next.m_128365_("shootermode_survival_warehouse_v1",catalog);
+                if (count==1) {stock.remove(other);positions.remove(other);}
+                else stock.put(other,count-1);
             }
             if (FieldDeviceSlots.kind(moving)!=kind) return LOCK;
             FieldDeviceSlots.put(newDevices,kind,FieldGrid.copyTurn(moving,false));
@@ -404,20 +413,18 @@ final class PersonalStock {
             } else return LOCK;
             FieldDeviceSlots.put(newDevices,kind,NONE);
         }
-        CompoundTag grid=next.m_128469_(StartupWarehouse.GRID).m_6426_();
-        for (String id : StartupWarehouse.placements(root,stock).keySet()) if (!positions.containsKey(id)) grid.m_128473_(id);
-        positions.forEach((id,pos)->grid.m_128405_(id,pos.encode()));
-        next.m_128365_(StartupWarehouse.GRID,grid);
-        if (!new Shelf(next).ok || !WarehouseGrid.valid(positions)
-                || !positions.equals(StartupWarehouse.placements(next,StartupWarehouse.read(next)))) return LOCK;
+        if (warehouse && !WarehouseIntegrity.seal(next, stock, positions)) return LOCK;
         if (!snapshot.equals(snapshot(player,data.m_128469_(ROOT))) || !data.m_128469_(ROOT).equals(root)) return STALE;
-        boolean committed=false;
+        boolean committed=false, devicesWritten=false, rootWritten=false;
         try {
             if (raw>=0) inventory.m_6836_(raw,after.m_41777_());
             if (changeHand) inventory.m_6836_(40,NONE);
-            if ((raw>=0 && !same(after,inventory.m_8020_(raw))) || (changeHand && !inventory.m_8020_(40).m_41619_())) return STALE;
+            if ((raw>=0 && !same(after,inventory.m_8020_(raw))) || (changeHand && !inventory.m_8020_(40).m_41619_())
+                || !root.equals(data.m_128469_(ROOT)) || !devices.equals(data.m_128469_("ShooterFieldDevices"))) return STALE;
+            devicesWritten=true;
             if (newDevices.m_128441_("ShooterFieldDevices")) data.m_128365_("ShooterFieldDevices",newDevices.m_128469_("ShooterFieldDevices"));
             else data.m_128473_("ShooterFieldDevices");
+            rootWritten=true;
             data.m_128365_(ROOT,next);
             if (!data.m_128469_(ROOT).equals(next)
                     || !data.m_128469_("ShooterFieldDevices").equals(newDevices.m_128469_("ShooterFieldDevices"))) return STALE;
@@ -429,9 +436,11 @@ final class PersonalStock {
             if (!committed) {
                 if (raw>=0) inventory.m_6836_(raw,before);
                 inventory.m_6836_(40,hand);
-                if (devices.m_128456_()) data.m_128473_("ShooterFieldDevices");
-                else data.m_128365_("ShooterFieldDevices",devices);
-                data.m_128365_(ROOT,root);
+                if (devicesWritten) {
+                    if (devices.m_128456_()) data.m_128473_("ShooterFieldDevices");
+                    else data.m_128365_("ShooterFieldDevices",devices);
+                }
+                if (rootWritten) data.m_128365_(ROOT,root);
             }
             player.f_36095_.m_38946_();
             FieldDeviceSlots.sync(player);
@@ -444,6 +453,7 @@ final class PersonalStock {
         if (SurvivalLaunch.devicePrepProblem(player) != null || player.f_36096_ != player.f_36095_
                 || !player.f_36095_.m_142621_().m_41619_() || player.m_6117_()
                 || !snapshot.equals(snapshot(player,root))) return STALE;
+        root = root.m_6426_();
         if (!op.keySet().equals(Set.of("from","to","at","turn"))) return LOCK;
         JsonElement f=op.get("from"), t=op.get("to");
         if (!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isString()
@@ -477,6 +487,7 @@ final class PersonalStock {
                         && !FieldGrid.stageExact(inventory,new LinkedHashMap<>(),after,raw))) return FULL;
             }
         } else {
+            if (!WarehouseIntegrity.mutable(root)) return LOCK;
             Shelf shelf=new Shelf(root);
             Map<String,Integer> stock=StartupWarehouse.read(root);
             Map<String,WarehouseGrid.Pos> positions=new LinkedHashMap<>(StartupWarehouse.placements(root,stock));
@@ -505,11 +516,7 @@ final class PersonalStock {
                 items.m_128365_(Integer.toString(index(key)),write(old));
                 next.m_128365_(KEY,items);
             }
-            CompoundTag grid=next.m_128469_(StartupWarehouse.GRID).m_6426_();
-            for(String id:StartupWarehouse.placements(root,stock).keySet()) if(!positions.containsKey(id)) grid.m_128473_(id);
-            positions.forEach((id,pos)->grid.m_128405_(id,pos.encode()));
-            next.m_128365_(StartupWarehouse.GRID,grid);
-            if(!new Shelf(next).ok || !positions.equals(StartupWarehouse.placements(next,stock))) return LOCK;
+            if (!WarehouseIntegrity.seal(next, stock, positions)) return LOCK;
         }
         if(!snapshot.equals(snapshot(player,player.getPersistentData().m_128469_(ROOT)))
                 || !root.equals(player.getPersistentData().m_128469_(ROOT))) return STALE;
@@ -564,6 +571,7 @@ final class PersonalStock {
         if (SurvivalLaunch.devicePrepProblem(player)!=null || player.f_36096_!=player.f_36095_
                 || !player.f_36095_.m_142621_().m_41619_() || player.m_6117_()
                 || !snapshot.equals(snapshot(player,root))) return STALE;
+        root = root.m_6426_();
         if (!op.keySet().equals(Set.of("from","to","n","at","turn"))) return LOCK;
         JsonElement f=op.get("from"),t=op.get("to");
         if(!f.isJsonPrimitive() || !f.getAsJsonPrimitive().isString() || !t.isJsonPrimitive() || !t.getAsJsonPrimitive().isString()) return LOCK;
@@ -574,6 +582,7 @@ final class PersonalStock {
         int source=offhandRecovery?40:"$2".equals(from)?2:ordinaryRaw(from), dest=ordinaryRaw(to), packSource=packCell(from), packDest=packCell(to);
         if(offhandRecovery && (dest<3 || dest>35 || at!=0)) return LOCK;
         boolean stockSource=index(from)>=0, stockDest=index(to)>=0 || to.equals("warehouse");
+        if ((stockSource || stockDest) && !WarehouseIntegrity.mutable(root)) return LOCK;
         if (!(source>=0 || packSource>=0 || stockSource) || !(dest>=0 || packDest>=0 || stockDest)
                 || source>=0 && source==dest || stockSource && packDest<0 || stockDest && packSource<0
                 || !stockDest && at!=0) return LOCK;
@@ -646,12 +655,8 @@ final class PersonalStock {
             next.m_128365_(KEY,contents);
         }
         if(shelf!=null) {
-            CompoundTag grid=next.m_128469_(StartupWarehouse.GRID).m_6426_();
-            for(String id:StartupWarehouse.placements(root,stock).keySet()) if(!positions.containsKey(id)) grid.m_128473_(id);
-            positions.forEach((id,pos)->grid.m_128405_(id,pos.encode()));
-            next.m_128365_(StartupWarehouse.GRID,grid);
+            if (!WarehouseIntegrity.seal(next, stock, positions)) return LOCK;
             Shelf check=new Shelf(next);
-            if(!check.ok || !positions.equals(StartupWarehouse.placements(next,stock))) return LOCK;
             if(stockDest) {
                 if(!shelf.items.keySet().equals(check.items.keySet())) return LOCK;
                 for(var entry:shelf.items.entrySet()) if(!same(entry.getValue(),check.items.get(entry.getKey()))) return LOCK;
@@ -891,7 +896,9 @@ final class PersonalStock {
                 && !(compoundTag.m_128423_("shootermode_survival_stored_stacks_v1") instanceof CompoundTag)) {
                 this.ok = false;
             } else {
-                CompoundTag compoundTag1 = compoundTag.m_128469_("shootermode_survival_stored_stacks_v1");
+                CompoundTag compoundTag1 = compoundTag.m_128469_(KEY);
+                for (String key : compoundTag1.m_128431_())
+                    if (!key.matches("0|[1-9]|[1-4][0-9]|5[0-3]")) this.ok = false;
 
                 for (int i = 0; i < 54; i++) {
                     String string = Integer.toString(i);
@@ -943,6 +950,6 @@ final class PersonalStock {
         }
     }
 
-    record Snapshot(CompoundTag items, CompoundTag grid, List<CompoundTag> slots, CompoundTag pack, CompoundTag devices, CompoundTag hand) {
+    record Snapshot(WarehouseIntegrity.Snapshot raw, List<CompoundTag> slots, CompoundTag pack, CompoundTag devices, CompoundTag hand) {
     }
 }
