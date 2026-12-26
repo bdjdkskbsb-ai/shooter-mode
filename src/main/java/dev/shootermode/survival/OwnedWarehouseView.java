@@ -6,16 +6,19 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.world.item.ItemStack;
+import dev.shootermode.survival.pack.FieldGrid;
+import net.minecraftforge.registries.ForgeRegistries;
 
-/** Wire-only trusted presentation. No registry lookup, raw NBT, guessed footprint or client packing. */
+/** Wire-only trusted presentation. No raw owner NBT, guessed footprints or client packing. */
 public record OwnedWarehouseView(String reason, boolean hidden, boolean purchaseWhileLocked, Map<String, Row> rows,
-                                 Map<String, WarehouseGrid.Pos> positions) {
+                                 Map<String, WarehouseGrid.Pos> positions, Set<String> moveRows) {
     private static final Set<String> REASONS = Set.of("OK", "UNAVAILABLE", "STOCK", "DESCRIPTOR", "GRID", "STORED", "LIMIT", "AVAILABILITY");
     public record Row(String item, String category, int count, int units, int price, int max, int width, int height,
                       int anchor, boolean available) {}
 
     public static OwnedWarehouseView invalid() {
-        return new OwnedWarehouseView("PACKET", true, false, Map.of(), Map.of());
+        return new OwnedWarehouseView("PACKET", true, false, Map.of(), Map.of(), Set.of());
     }
 
     private static int integer(JsonObject o, String key, int min, int max) {
@@ -42,7 +45,7 @@ public record OwnedWarehouseView(String reason, boolean hidden, boolean purchase
         return e.getAsBoolean();
     }
 
-    public static OwnedWarehouseView read(JsonObject response, Set<String> stored) {
+    public static OwnedWarehouseView read(JsonObject response, Map<String, ItemStack> stored) {
         try {
             JsonObject view = response.getAsJsonObject("warehouseView");
             String reason = string(view, "reason", 16);
@@ -50,13 +53,15 @@ public record OwnedWarehouseView(String reason, boolean hidden, boolean purchase
             boolean locked = bool(response, "stockLocked");
             boolean purchaseWhileLocked = bool(view, "purchaseWhileLocked");
             var array = view.getAsJsonArray("rows");
+            var moveWire = view.getAsJsonArray("moveRows");
             var grid = response.getAsJsonObject("stockGrid");
             var stock = response.getAsJsonObject("stock");
             var storedWire = response.getAsJsonObject("stored");
-            if (view.size() != 4 || !REASONS.contains(reason) || hidden != (!reason.equals("OK") && !reason.equals("UNAVAILABLE"))
+            if (view.size() != 5 || !REASONS.contains(reason) || hidden != (!reason.equals("OK") && !reason.equals("UNAVAILABLE"))
                 || (purchaseWhileLocked && !reason.equals("UNAVAILABLE"))
+                || moveWire.size()>54 || !purchaseWhileLocked && moveWire.size()!=0
                 || locked != !reason.equals("OK") || array.size() > 18 || stock.size() != array.size() || grid.size() > 54
-                || stored.size() > 54 || !storedWire.keySet().equals(stored) || hidden && (array.size() != 0 || grid.size() != 0 || !stored.isEmpty())) return invalid();
+                || stored.size() > 54 || !storedWire.keySet().equals(stored.keySet()) || hidden && (array.size() != 0 || grid.size() != 0 || !stored.isEmpty())) return invalid();
             Map<String, StarterShop.Offer> catalog = new LinkedHashMap<>();
             for (StarterShop.Offer offer : StarterShop.catalogOffers()) catalog.put(offer.id(), offer);
             Map<String, Row> rows = new LinkedHashMap<>();
@@ -83,15 +88,39 @@ public record OwnedWarehouseView(String reason, boolean hidden, boolean purchase
                 positions.put(id,WarehouseGrid.Pos.decode(display));
                 unavailable |= !available;
             }
-            for (String id : stored) {
+            for (String id : stored.keySet()) {
                 if (!id.matches("@[1-9][1-9]_(?:[0-4][0-9]|5[0-3])") || rows.containsKey(id)) return invalid();
                 positions.put(id,WarehouseGrid.Pos.decode(integer(grid,id,1,108)));
             }
             Set<String> keys = new LinkedHashSet<>(rows.keySet());
-            keys.addAll(stored);
+            keys.addAll(stored.keySet());
             if (!stock.keySet().equals(rows.keySet()) || !grid.keySet().equals(keys) || !WarehouseGrid.valid(positions)
                 || unavailable != reason.equals("UNAVAILABLE")) return invalid();
-            return new OwnedWarehouseView(reason,hidden,purchaseWhileLocked,java.util.Collections.unmodifiableMap(rows),java.util.Collections.unmodifiableMap(positions));
+            if(moveWire.size()>0) {
+                JsonObject header=response.getAsJsonObject("catalogHeader");
+                if(header.size()!=3 || !"OK".equals(string(header,"status",16))
+                    || !CatalogBrowse.revision(string(header,"revision",64)))return invalid();
+                integer(header,"total",0,CatalogBrowse.DATASET_MAX);
+            }
+            Set<String> moveRows=new LinkedHashSet<>();
+            for(JsonElement e:moveWire) {
+                if(!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString())return invalid();
+                String id=e.getAsString();
+                if(id.length()>16 || !positions.containsKey(id) || !moveRows.add(id))return invalid();
+                Row row=rows.get(id);
+                if(row!=null) {
+                    if(!row.available() || row.anchor()==0 || !WarehouseIntegrity.ordinaryMoveCatalog(id))return invalid();
+                } else {
+                    ItemStack stack=stored.get(id);
+                    if(stack==null || stack.m_41619_())return invalid();
+                    var item=ForgeRegistries.ITEMS.getKey(stack.m_41720_());
+                    if(item==null || !WarehouseIntegrity.ordinaryMoveStored(item.toString())
+                        || stack.m_41613_()<1 || stack.m_41613_()>Math.min(stack.m_41741_(),127)
+                        || id.charAt(1)-'0'!=FieldGrid.width(stack,false) || id.charAt(2)-'0'!=FieldGrid.height(stack,false))return invalid();
+                }
+            }
+            return new OwnedWarehouseView(reason,hidden,purchaseWhileLocked,java.util.Collections.unmodifiableMap(rows),
+                java.util.Collections.unmodifiableMap(positions),Set.copyOf(moveRows));
         } catch (RuntimeException invalid) {
             return invalid();
         }

@@ -98,6 +98,20 @@ final class PersonalStock {
         return shelf.ok;
     }
 
+    /** Exact already-canonical stored rows only. A server-banned stored stack is
+     * not movable even when registry decoding itself succeeds. */
+    static Set<String> selectiveMoveStored(CompoundTag root) {
+        Shelf shelf = new Shelf(root);
+        if (!shelf.ok) throw new IllegalArgumentException("stored");
+        Set<String> result = new java.util.LinkedHashSet<>();
+        for (var entry : shelf.items.entrySet()) {
+            ResourceLocation item = ForgeRegistries.ITEMS.getKey(entry.getValue().m_41720_());
+            if (item != null && WarehouseIntegrity.ordinaryMoveStored(item.toString())
+                && !dev.shootermode.data.Settings.bannedItems.contains(item.toString())) result.add(entry.getKey());
+        }
+        return Set.copyOf(result);
+    }
+
     static int count(CompoundTag compoundTag, String string, int i) {
         PersonalStock.Shelf shelf = new PersonalStock.Shelf(compoundTag);
         if (!shelf.ok) {
