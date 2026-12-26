@@ -156,6 +156,74 @@ final class WarehouseIntegrity {
         return structuralReason(root).equals("OK") && available(read(root));
     }
 
+    /** Narrow purchase-only eligibility. Unlike legacy display/migration, every row
+     * must already have an exact descriptor and an actual, complete reserved anchor.
+     * Empty means no selective authorization (including any uncertainty). */
+    static Set<String> selectiveLockedRows(CompoundTag root, Set<String> live) {
+        if (!structuralReason(root).equals("OK")) return Set.of();
+        Map<String, Integer> counts = read(root);
+        Set<String> missing = new LinkedHashSet<>(counts.keySet());
+        missing.removeAll(live);
+        if (missing.isEmpty() || !root.m_128425_(DESCRIPTORS, 10)
+            || !root.m_128469_(DESCRIPTORS).equals(descriptors(counts.keySet()))) return Set.of();
+        Set<String> ids = new LinkedHashSet<>(counts.keySet());
+        ids.addAll(PersonalStock.ids(root));
+        CompoundTag grid = root.m_128469_(StartupWarehouse.GRID);
+        if (!root.m_128425_(StartupWarehouse.GRID, 10) || !grid.m_128431_().equals(ids)) return Set.of();
+        // structuralReason already checked types, bounds, collisions and exact stored shape.
+        return Set.copyOf(missing);
+    }
+
+    /** Dedicated purchase-only seal; never grants permission to an ordinary warehouse route.
+     * Preserve every existing raw descriptor and anchor, including unavailable rows and
+     * stored personal items. Append only new trusted purchases in genuinely free cells. */
+    static boolean sealSelectivePurchase(CompoundTag before, CompoundTag next, Map<String, Integer> counts,
+                                         Map<String, WarehouseGrid.Pos> positions, Set<String> live) {
+        Set<String> missing = selectiveLockedRows(before, live);
+        if (missing.isEmpty() || !before.equals(next) || !countsValid(counts)) return false;
+        Map<String, Integer> old = read(before);
+        if (!counts.keySet().containsAll(old.keySet())) return false;
+        Set<String> ids = new LinkedHashSet<>(counts.keySet());
+        ids.addAll(PersonalStock.ids(before));
+        if (!positions.keySet().equals(ids) || !WarehouseGrid.valid(positions)) return false;
+        CompoundTag stock = before.m_128469_(STOCK).m_6426_();
+        CompoundTag descriptions = before.m_128469_(DESCRIPTORS).m_6426_();
+        CompoundTag grid = before.m_128469_(StartupWarehouse.GRID).m_6426_();
+        for (String id : grid.m_128431_()) {
+            if (positions.get(id) == null || positions.get(id).encode() != grid.m_128451_(id)) return false;
+        }
+        boolean changed = false;
+        for (var entry : counts.entrySet()) {
+            String id = entry.getKey();
+            int previous = old.getOrDefault(id, 0), n = entry.getValue();
+            if (previous == n) continue;
+            if (n <= previous || !live.contains(id) || !StarterShop.knownPurchasable(id)) return false;
+            changed = true;
+            stock.m_128405_(id, n);
+            if (previous == 0) {
+                descriptions.m_128365_(id, descriptor(CATALOG.get(id)));
+                grid.m_128405_(id, positions.get(id).encode());
+            }
+        }
+        if (!changed) return false;
+        CompoundTag checked = before.m_6426_();
+        checked.m_128365_(STOCK, stock);
+        checked.m_128365_(DESCRIPTORS, descriptions);
+        checked.m_128365_(StartupWarehouse.GRID, grid);
+        if (!selectiveLockedRows(checked, live).equals(missing) || !read(checked).equals(counts)
+            || !placements(checked, counts).equals(positions)) return false;
+        for (String id : missing) {
+            if (!stock.m_128423_(id).equals(before.m_128469_(STOCK).m_128423_(id))
+                || !descriptions.m_128423_(id).equals(before.m_128469_(DESCRIPTORS).m_128423_(id))
+                || !grid.m_128423_(id).equals(before.m_128469_(StartupWarehouse.GRID).m_128423_(id))) return false;
+        }
+        if (!java.util.Objects.equals(raw(checked, PersonalStock.KEY), raw(before, PersonalStock.KEY))) return false;
+        next.m_128365_(STOCK, stock);
+        next.m_128365_(DESCRIPTORS, descriptions);
+        next.m_128365_(StartupWarehouse.GRID, grid);
+        return true;
+    }
+
     /** Read-only, bounded presentation. Raw untrusted data never crosses this view. */
     static void describe(CompoundTag root, com.google.gson.JsonObject response) {
         var view = new com.google.gson.JsonObject();
@@ -163,6 +231,7 @@ final class WarehouseIntegrity {
         var gridView = new com.google.gson.JsonObject();
         var stockView = new com.google.gson.JsonObject();
         String reason = structuralReason(root);
+        boolean purchaseWhileLocked = false;
         if (reason.equals("OK")) {
             Map<String, Integer> counts = read(root);
             Set<String> live;
@@ -199,6 +268,7 @@ final class WarehouseIntegrity {
                     rows.add(row);
                     stockView.addProperty(id, entry.getValue());
                 }
+                purchaseWhileLocked = reason.equals("UNAVAILABLE") && !selectiveLockedRows(root, live).isEmpty();
             }
         }
         boolean hidden = !reason.equals("OK") && !reason.equals("UNAVAILABLE");
@@ -206,6 +276,7 @@ final class WarehouseIntegrity {
         else PersonalStock.describe(root, response);
         view.addProperty("reason", reason);
         view.addProperty("hidden", hidden);
+        view.addProperty("purchaseWhileLocked", purchaseWhileLocked);
         view.add("rows", rows);
         response.add("warehouseView", view);
         response.add("stock", stockView);
@@ -224,6 +295,7 @@ final class WarehouseIntegrity {
         var view = response.getAsJsonObject("warehouseView");
         if (!view.get("hidden").getAsBoolean()) view.addProperty("reason", "AVAILABILITY");
         view.addProperty("hidden", true);
+        view.addProperty("purchaseWhileLocked", false);
         view.add("rows", new com.google.gson.JsonArray());
         response.add("stock", new com.google.gson.JsonObject());
         response.add("stockGrid", new com.google.gson.JsonObject());
