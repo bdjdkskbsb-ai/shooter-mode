@@ -24,7 +24,13 @@ public final class WarehouseGrid {
                 return bl ? new WarehouseGrid.Size(j, i) : new WarehouseGrid.Size(i, j);
             }
         }
-        WarehouseGrid.Size size = switch (string) {
+        WarehouseGrid.Size size = legacySize(string);
+        return bl ? new WarehouseGrid.Size(size.h(), size.w()) : size;
+    }
+
+    /** Frozen Alpha122 purchased-row dimensions. New catalog dimensions must not alter these. */
+    static WarehouseGrid.Size legacySize(String id) {
+        return switch (id) {
             case "field-r" -> new WarehouseGrid.Size(4, 2);
             case "field-s", "knife" -> new WarehouseGrid.Size(3, 1);
             case "side", "pda", "radio" -> new WarehouseGrid.Size(2, 1);
@@ -32,7 +38,6 @@ public final class WarehouseGrid {
             case "pro-head", "pro-feet", "med" -> new WarehouseGrid.Size(2, 1);
             default -> new WarehouseGrid.Size(1, 1);
         };
-        return bl ? new WarehouseGrid.Size(size.h(), size.w()) : size;
     }
 
     private static long mask(String string, WarehouseGrid.Pos pos) {
@@ -115,6 +120,13 @@ public final class WarehouseGrid {
         }
 
         return linkedHashMap;
+    }
+
+    /** Never fallback to clearing existing valid anchors for legacy warehouse ownership. */
+    public static Map<String, WarehouseGrid.Pos> preserve(Set<String> set, Map<String, WarehouseGrid.Pos> map) {
+        ArrayList<String> ids = new ArrayList<>(set);
+        ids.sort(Comparator.<String>comparingInt(id -> size(id, false).w() * size(id, false).h()).reversed().thenComparing(id -> id));
+        return pack(ids, map);
     }
 
     public static Map<String, WarehouseGrid.Pos> repair(Set<String> set, Map<String, WarehouseGrid.Pos> map) {

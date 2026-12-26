@@ -36,7 +36,7 @@ final class SupplyAccount {
         String problem = SurvivalLaunch.economyProblem(serverPlayer);
         if(SurvivalLaunch.devicePrepProblem(serverPlayer)==null && SurvivalEvents.activeIn(serverPlayer.m_284548_()))
             dev.shootermode.survival.pack.FieldLoadout.normalizeOrdinaryThird(serverPlayer);
-        SupplyAccount.Quote quote = new SupplyAccount.Quote(UUID.randomUUID().toString(), balance(compoundTag), Map.copyOf(StartupWarehouse.read(compoundTag)),
+        SupplyAccount.Quote quote = new SupplyAccount.Quote(UUID.randomUUID().toString(), balance(compoundTag), Map.copyOf(StartupWarehouse.read(compoundTag)), WarehouseIntegrity.snapshot(compoundTag),
             problem == null, SurvivalLaunch.devicePrepProblem(serverPlayer) == null,
             SurvivalLaunch.economySession(serverPlayer), SurvivalEvents.activeIn(serverPlayer.m_284548_()));
         slots.put(serverPlayer, PersonalStock.snapshot(serverPlayer, compoundTag));
@@ -66,7 +66,8 @@ final class SupplyAccount {
             && jsonElement.getAsJsonPrimitive().isString()
             && quote.id.equals(jsonElement.getAsString())
             && quote.balance == balance(compoundTag)
-            && quote.stock.equals(StartupWarehouse.read(compoundTag));
+            && quote.stock.equals(StartupWarehouse.read(compoundTag))
+            && quote.raw.equals(WarehouseIntegrity.snapshot(compoundTag));
     }
 
     /** Sale/cash use a single server-side quote and a snapshot of all actual sources. */
@@ -79,6 +80,7 @@ final class SupplyAccount {
             || quote.session != SurvivalLaunch.economySession(player)
             || quote.active != SurvivalEvents.activeIn(player.m_284548_())
             || quote.balance != balance(persisted) || !quote.stock.equals(StartupWarehouse.read(persisted))
+            || !quote.raw.equals(WarehouseIntegrity.snapshot(persisted))
             || !snapshot.equals(PersonalStock.snapshot(player, persisted))) return "Данные изменились. Обновите подготовку.";
         JsonElement id = request.get("quote");
         if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString() || !quote.id.equals(id.getAsString()))
@@ -104,6 +106,7 @@ final class SupplyAccount {
             || quote.session != SurvivalLaunch.economySession(player)
             || quote.active != SurvivalEvents.activeIn(player.m_284548_())
             || quote.balance != balance(persisted) || !quote.stock.equals(StartupWarehouse.read(persisted))
+            || !quote.raw.equals(WarehouseIntegrity.snapshot(persisted))
             || !snapshot.equals(PersonalStock.snapshot(player, persisted))
             || id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString() || !quote.id.equals(id.getAsString()))
             return "Данные изменились. Обновите подготовку.";
@@ -129,6 +132,7 @@ final class SupplyAccount {
                 && quote.id.equals(jsonElement.getAsString())
                 && quote.balance == balance(compoundTag)
                 && quote.stock.equals(StartupWarehouse.read(compoundTag))
+                && quote.raw.equals(WarehouseIntegrity.snapshot(compoundTag))
             ? PersonalStock.exchange(serverPlayer, jsonObject, compoundTag, snapshot)
             : "Склад обновлён. Повторите перенос.";
     }
@@ -143,7 +147,9 @@ final class SupplyAccount {
             } else if (result.orders().isEmpty()) {
                 return "";
             } else {
-                var linkedHashMap = new LinkedHashMap<>(StartupWarehouse.read(compoundTag));
+                CompoundTag before = compoundTag.m_6426_();
+                if (!quoted(serverPlayer, before, jsonObject) || !WarehouseIntegrity.mutable(before)) return WarehouseIntegrity.LOCK;
+                var linkedHashMap = new LinkedHashMap<>(StartupWarehouse.read(before));
                 long l = 0L;
 
                 for (StarterShop.Order order : result.orders()) {
@@ -163,23 +169,20 @@ final class SupplyAccount {
                 if (linkedHashMap.size() > StartupWarehouse.MAX_ROWS) {
                     return "На складе уже 18 видов купленных товаров. Освободите позицию.";
                 }
-                int k = balance(compoundTag);
+                int k = balance(before);
                 if (l > 0L && l <= k) {
-                    var map = StartupWarehouse.placements(compoundTag, linkedHashMap);
-                    if (PersonalStock.available(compoundTag)
-                        && map.size() == linkedHashMap.size() + PersonalStock.ids(compoundTag).size()
+                    var map = StartupWarehouse.placements(before, linkedHashMap);
+                    if (PersonalStock.available(before)
+                        && map.size() == linkedHashMap.size() + PersonalStock.ids(before).size()
                         && WarehouseGrid.valid(map)) {
-                        CompoundTag compoundTag1 = compoundTag.m_6426_();
-                        StartupWarehouse.write(compoundTag1, linkedHashMap);
-                        CompoundTag compoundTag2 = new CompoundTag();
-                        map.forEach((string, pos) -> compoundTag2.m_128405_(string, pos.encode()));
-                        compoundTag1.m_128365_("shootermode_survival_warehouse_grid_v1", compoundTag2);
+                        CompoundTag compoundTag1 = before.m_6426_();
+                        if (!WarehouseIntegrity.seal(compoundTag1, linkedHashMap, map)) return WarehouseIntegrity.LOCK;
                         compoundTag1.m_128405_("shootermode_survival_credit_v2", k - (int)l);
                         compoundTag1.m_128379_("shootermode_survival_class_claimed", true);
                         if (!linkedHashMap.equals(StartupWarehouse.read(compoundTag1))) {
                             return "Склад изменился. Обновите данные.";
                         } else {
-                            serverPlayer.getPersistentData().m_128365_("PlayerPersisted", compoundTag1);
+                            if (!StartupWarehouse.commitRoot(serverPlayer, before, compoundTag1)) return WarehouseIntegrity.LOCK;
                             quotes.remove(serverPlayer);
                             slots.remove(serverPlayer);
                             return "";
@@ -212,6 +215,6 @@ final class SupplyAccount {
         Readiness.describe(serverPlayer, jsonObject, plan);
     }
 
-    private record Quote(String id, int balance, Map<String, Integer> stock, boolean economy, boolean device, long session, boolean active) {
+    private record Quote(String id, int balance, Map<String, Integer> stock, WarehouseIntegrity.Snapshot raw, boolean economy, boolean device, long session, boolean active) {
     }
 }
