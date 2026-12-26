@@ -54,23 +54,61 @@ public final class StarterShop {
         offer("cooked-cod", "minecraft:cooked_cod", "provisions", 40, 4, 1)
     );
 
-    private static final List<StarterShop.Offer> OFFERS = LEGACY_OFFERS;
+    /** Extensions are explicit, immutable purchase descriptors, never registry-discovered.
+     * Each new row has a fixed version and footprint independent of addon availability. */
+    record Extension(StarterShop.Offer offer, int version, int width, int height) {}
+    private static final List<Extension> EXTENSIONS = List.of(
+        new Extension(offer("cooked-salmon", "minecraft:cooked_salmon", "provisions", 45, 4, 1), 1, 1, 1),
+        new Extension(offer("cooked-mutton", "minecraft:cooked_mutton", "provisions", 45, 4, 1), 1, 1, 1),
+        new Extension(offer("beetroot", "minecraft:beetroot", "provisions", 10, 6, 1), 1, 1, 1),
+        new Extension(offer("dried-kelp", "minecraft:dried_kelp", "provisions", 8, 6, 1), 1, 1, 1),
+        new Extension(offer("cookie", "minecraft:cookie", "provisions", 12, 6, 1), 1, 1, 1),
+        new Extension(offer("pumpkin-pie", "minecraft:pumpkin_pie", "provisions", 45, 4, 1), 1, 1, 1)
+    );
+    private static final List<StarterShop.Offer> OFFERS = catalog();
+
+    private static List<StarterShop.Offer> catalog() {
+        var ids = new java.util.HashSet<String>();
+        var items = new java.util.HashSet<String>();
+        var result = new ArrayList<StarterShop.Offer>(LEGACY_OFFERS);
+        for (Extension extension : EXTENSIONS) {
+            var offer = extension.offer();
+            if (extension.version() != 1 || extension.width() < 1 || extension.width() > 9
+                || extension.height() < 1 || extension.height() > 6 || !CatalogBrowse.id(offer.id())
+                || offer.price() < 1 || offer.max() < 1 || offer.units() < 1) throw new IllegalStateException("catalog descriptor");
+            result.add(offer);
+        }
+        for (StarterShop.Offer offer : result)
+            if (!ids.add(offer.id()) || !items.add(offer.item())) throw new IllegalStateException("duplicate catalog descriptor");
+        if (result.size() > CatalogBrowse.DATASET_MAX) throw new IllegalStateException("catalog limit");
+        return List.copyOf(result);
+    }
+
+    static List<StarterShop.Offer> catalogOffers() { return OFFERS; }
+    static Extension extension(String id) { return EXTENSIONS.stream().filter(e -> e.offer().id().equals(id)).findFirst().orElse(null); }
+    static int descriptorVersion(String id) {
+        if (knownLegacy(id)) return 1;
+        Extension e = extension(id);
+        if (e == null) throw new IllegalArgumentException("unknown catalog descriptor");
+        return e.version();
+    }
 
     static List<StarterShop.Offer> legacyOffers() { return LEGACY_OFFERS; }
 
     // Keep all definitions for existing warehouse stock, withdrawals and trade quotes.
     // The CAPS item displayed as Identification Tape uses the offer ID "wrap".
     public static boolean purchasable(String id) {
-        return !"wrap".equals(id) && !"light".equals(id) && !"knife".equals(id);
+        return knownCatalog(id) && !"wrap".equals(id) && !"light".equals(id) && !"knife".equals(id);
     }
 
     public static boolean knownLegacy(String id) { return LEGACY_OFFERS.stream().anyMatch(o -> o.id().equals(id)); }
-    public static boolean knownGroup(String group) { return LEGACY_OFFERS.stream().anyMatch(o -> o.group().equals(group)); }
-    public static boolean knownPurchasable(String id) { return purchasable(id) && knownLegacy(id); }
+    public static boolean knownCatalog(String id) { return OFFERS.stream().anyMatch(o -> o.id().equals(id)); }
+    public static boolean knownGroup(String group) { return OFFERS.stream().anyMatch(o -> o.group().equals(group)); }
+    public static boolean knownPurchasable(String id) { return purchasable(id); }
 
     /** Exact trusted descriptor for a known production offer; unknown preview rows are inert. */
     public static boolean trustedPreview(String id,String item,String group,int price,int max,int units,String slot,List<String> requires,boolean buy) {
-        for (StarterShop.Offer o:LEGACY_OFFERS) if (o.id().equals(id)) {
+        for (StarterShop.Offer o:OFFERS) if (o.id().equals(id)) {
             String expected=o.armorSlot()>=36 ? "armor:"+o.armorSlot() : equipSlot(id);
             return o.item().equals(item)&&o.group().equals(group)&&o.price()==price&&o.max()==max&&o.units()==units
                 &&expected.equals(slot)&&orderedDependencies(o.requires(),requires)&&buy==purchasable(id);
