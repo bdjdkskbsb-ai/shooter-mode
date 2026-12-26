@@ -622,6 +622,7 @@ public final class SurvivalEvents {
             long l = serverLevel.m_46467_();
             SurvivalWorldData survivalWorldData = SurvivalWorldData.get(serverLevel);
             boolean bl = survivalWorldData.enabled && !GameManager.active();
+            SurvivalEventStatus.scope(serverLevel, survivalWorldData, l, bl);
             if (FieldPresence.due(serverLevel, l, bl)) {
                 for (ServerPlayer serverPlayer : serverTickEvent.getServer().m_6846_().m_11314_()) {
                     boolean bl1 = bl && SurvivalScope.overworld(serverPlayer.m_9236_().m_46472_());
@@ -632,6 +633,7 @@ public final class SurvivalEvents {
 
             if (bl) {
                 var list = players(serverLevel);
+                SurvivalEventStatus.cacheEligibility(serverLevel, !list.isEmpty());
                 if (l % 5L == 0L) {
                     TerrainSurvey terrainSurvey = SURVEYS.computeIfAbsent(serverLevel, serverLevel1 -> new TerrainSurvey());
                     terrainSurvey.tick(serverLevel, list);
