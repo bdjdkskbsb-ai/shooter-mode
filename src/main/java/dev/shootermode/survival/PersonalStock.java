@@ -619,6 +619,7 @@ final class PersonalStock {
         } else if(packSource>=0) original=pack.item(packSource);
         else original=shelf.items.get(from);
         if(!valid(original) || n>original.m_41613_() || !same(original,ItemStack.m_41712_(write(original).m_6426_()))) return STALE;
+        if(SealedRecoveryBackpack.is(original) && (dest<9 || dest>=36 || !SealedRecoveryBackpack.validTransport(original)))return LOCK;
         ItemStack moving=original.m_255036_(n), remainder=left(original,n);
         if(source>=0) changes.put(source,remainder);
         else if(packSource>=0) { if(!pack.remove(packSource,n)) return LOCK; }
@@ -757,6 +758,7 @@ final class PersonalStock {
         Slot slot = owned(serverPlayer, i);
         if (slot != null && slot.m_8010_(serverPlayer) && (string.isEmpty() || shelf.items.containsKey(string))) {
             ItemStack itemStack = slot.m_7993_();
+            if (SealedRecoveryBackpack.is(itemStack)) return LOCK;
             if (!valid(itemStack) || itemStack.m_41613_() < j) {
                 return "Содержимое изменилось. Повторите.";
             } else if (!same(itemStack, ItemStack.m_41712_(write(itemStack).m_6426_()))) {
