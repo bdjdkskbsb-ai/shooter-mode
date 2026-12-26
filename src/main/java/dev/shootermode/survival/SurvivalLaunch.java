@@ -249,6 +249,14 @@ public final class SurvivalLaunch {
         }
     }
 
+    /** Same explicit empty warehouse sync producer; never routes a supplied operation. */
+    static JsonObject lobbyResetCards(ServerPlayer player){
+        if(!SurvivalEvents.activeIn(player.m_284548_()) || !pending(player) || devicePrepProblem(player)!=null)return null;
+        long session=economySession(player);JsonObject result=cards(player);
+        return session==economySession(player) && SurvivalEvents.activeIn(player.m_284548_())
+            && pending(player) && devicePrepProblem(player)==null?result:null;
+    }
+
     private static JsonObject cards(ServerPlayer serverPlayer) {
         JsonObject jsonObject = new JsonObject();
         jsonObject.addProperty("phase", "survival");

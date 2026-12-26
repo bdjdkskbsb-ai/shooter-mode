@@ -32,7 +32,7 @@ import net.minecraftforge.network.NetworkEvent.Context;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    private static final String VERSION = "43";
+    private static final String VERSION = "44";
     public static final SimpleChannel CH = NetworkRegistry.newSimpleChannel(new ResourceLocation("shootermode", "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Net() {
@@ -71,6 +71,17 @@ public final class Net {
         static void handle(Net.C2S c2S, Supplier<Context> supplier) {
             ServerPlayer serverPlayer = ((Context)supplier.get()).getSender();
             ((Context)supplier.get()).enqueueWork(() -> {
+                // The independent preparation-lobby channel never reaches unrelated gameplay handlers.
+                if ("survivalLobbyReset".equals(c2S.type)) {
+                    if (serverPlayer!=null && !Reentry.receive(serverPlayer,c2S.type,c2S.json))
+                        dev.shootermode.survival.PrepLobby.receiveReset(serverPlayer,c2S.json);
+                    return;
+                }
+                if ("survivalLobby".equals(c2S.type)) {
+                    if (serverPlayer!=null && !Reentry.receive(serverPlayer,c2S.type,c2S.json))
+                        dev.shootermode.survival.PrepLobby.receive(serverPlayer,c2S.json);
+                    return;
+                }
                 if (!Reentry.receive(serverPlayer, c2S.type, c2S.json)
                     && !VoluntaryReturn.receive(serverPlayer,c2S.type,c2S.json)) {
                     if (!BoardTransfer.receive(serverPlayer, c2S.type, c2S.json)) {

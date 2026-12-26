@@ -100,6 +100,19 @@ final class SurvivalShopScreen extends SelectScreen {
     int mouseX;
     int mouseY;
     private boolean fromPlan;
+    private boolean lobbyResetAwait;
+    private String lobbyPriorQuote="",lobbyResetView="",lobbyResetNonce="";
+    private int lobbyResetRequest;
+    // One monotonic sequence across modal views on this actual connection.
+    // The weak reference does not retain a disconnected client/world.
+    private static java.lang.ref.WeakReference<net.minecraft.client.multiplayer.ClientPacketListener> resetSequenceConnection=new java.lang.ref.WeakReference<>(null);
+    private static int resetSequence;
+    private LocalPlayer lobbyResetOwner;
+    private net.minecraft.client.multiplayer.ClientLevel lobbyResetWorld;
+    private net.minecraft.client.multiplayer.ClientPacketListener lobbyResetConnection;
+    private LobbyDraft lobbyDraft;
+    private Map<String,Pick> retainedLobbyPlan=Map.of();
+    private record LobbyDraft(Map<String,Integer> basket,Map<String,Offer> offers,java.util.Set<String> unresolved,String revision,Map<String,Pick> plan) {}
     static final String[] PRESETS = new String[]{"Разведка", "Штурм", "Помощь", "Медик"};
 
     SurvivalShopScreen(JsonObject jsonObject) {
@@ -321,6 +334,8 @@ final class SurvivalShopScreen extends SelectScreen {
         if (!"survivalWarehouse".equals(type)) return false;
         Minecraft minecraft = Minecraft.m_91087_();
         SurvivalShopScreen active = minecraft.f_91080_ instanceof SurvivalShopScreen screen ? screen : null;
+        // Legacy full replies have no reset nonce and cannot restore a revoked view.
+        if(active!=null && active.lobbyResetAwait)return true;
         try {
             if (payload == null || payload.length() > 524288) throw new IllegalArgumentException();
             JsonObject response = JsonParser.parseString(payload).getAsJsonObject();
@@ -337,7 +352,7 @@ final class SurvivalShopScreen extends SelectScreen {
                 }
             }
         } catch (RuntimeException invalid) {
-            if (active != null) active.invalidateWarehouse();
+            if (active != null) {if(active.lobbyResetAwait)active.lobbyResetFailed();else active.invalidateWarehouse();}
         }
         return true;
     }
@@ -345,6 +360,7 @@ final class SurvivalShopScreen extends SelectScreen {
     /** Only an active preparation screen owns this response/quote. Never retain a
      * previously valid authorization after a malformed warehouse reply. */
     private void invalidateWarehouse() {
+        if(!this.lobbyResetAwait)this.retainedLobbyPlan=Map.of();
         this.cancelHand();
         this.locked = true;
         this.coherent = false;
@@ -372,6 +388,138 @@ final class SurvivalShopScreen extends SelectScreen {
         this.economy.read(new JsonObject());
         this.economy.problem = "Обновите склад";
         this.status = "Некорректный ответ. Обновите склад.";
+    }
+
+    /** An unsolicited legacy phase/reset packet has no lobby correlation. Retain
+     * the local draft, immediately revoke the old actionable view, and require an
+     * explicit fresh full server sync before any old preparation action proceeds. */
+    void requireFreshAfterLobbyReset(LocalPlayer owner,net.minecraft.client.multiplayer.ClientLevel world,
+        net.minecraft.client.multiplayer.ClientPacketListener connection,String view){
+        if(!this.lobbyResetAwait){
+            this.lobbyDraft=new LobbyDraft(new LinkedHashMap<>(this.basket),new LinkedHashMap<>(this.basketOffers),
+                new java.util.LinkedHashSet<>(this.cartUnresolved),this.basketRevision,new LinkedHashMap<>(this.plan));
+            this.lobbyPriorQuote=this.quote;this.lobbyResetOwner=owner;this.lobbyResetWorld=world;
+            this.lobbyResetConnection=connection;this.lobbyResetView=view;this.lobbyResetRequest=0;
+        }
+        this.lobbyResetAwait=true;this.lobbyResetFailed();this.send("sync",this.request("warehouse"));
+    }
+    private void restoreLobbyDraft(boolean includePlan){
+        if(this.lobbyDraft==null)return;
+        this.basket.clear();this.basket.putAll(this.lobbyDraft.basket());this.basketOffers.clear();this.basketOffers.putAll(this.lobbyDraft.offers());
+        this.cartUnresolved.clear();this.cartUnresolved.addAll(this.lobbyDraft.unresolved());this.basketRevision=this.lobbyDraft.revision();this.cartReviewed=false;
+        if(includePlan)this.plan=new LinkedHashMap<>(this.lobbyDraft.plan());
+    }
+    private void lobbyResetFailed(){
+        this.lobbyResetNonce="";this.invalidateWarehouse();this.restoreLobbyDraft(true);this.lobbyResetAwait=true;
+        this.status="Подготовка требует обновления · повторите синхронизацию";
+    }
+    private boolean exactResetOwner(){
+        Minecraft mc=Minecraft.m_91087_();
+        return mc.f_91080_==this && this.lobbyResetOwner!=null && this.lobbyResetOwner==mc.f_91074_
+            && this.lobbyResetWorld==mc.f_91073_ && this.lobbyResetConnection!=null && this.lobbyResetConnection==mc.m_91403_()
+            && this.lobbyResetOwner.m_6084_() && !ClientState.inMatch() && mc.f_91072_!=null
+            && mc.f_91072_.m_105295_()==net.minecraft.world.level.GameType.SURVIVAL
+            && dev.shootermode.survival.SurvivalScope.overworld(this.lobbyResetWorld.m_46472_());
+    }
+    private void detachInvalidLobbyReset(){
+        Minecraft mc=Minecraft.m_91087_();
+        this.lobbyResetNonce="";this.invalidateWarehouse();this.lobbyDraft=null;this.retainedLobbyPlan=Map.of();
+        this.lobbyResetOwner=null;this.lobbyResetWorld=null;this.lobbyResetConnection=null;this.lobbyResetView="";
+        // Never install the old parent, touch the world, or close an unrelated screen.
+        if(mc.f_91080_==this)mc.m_91152_(null);
+    }
+    private void sendLobbyReset(){
+        if(!this.lobbyResetAwait || this.askedAt!=0L)return;
+        if(!this.exactResetOwner()){this.detachInvalidLobbyReset();return;}
+        if(!CatalogBrowse.quote(this.lobbyResetView))return;
+        if(resetSequenceConnection.get()!=this.lobbyResetConnection){
+            resetSequenceConnection=new java.lang.ref.WeakReference<>(this.lobbyResetConnection);resetSequence=0;
+        }
+        if(resetSequence>=999_999_999){this.status="Переподключитесь для обновления подготовки";return;}
+        this.lobbyResetRequest=++resetSequence;
+        this.lobbyResetNonce=java.util.UUID.randomUUID().toString();
+        JsonObject request=new JsonObject();request.addProperty("view",this.lobbyResetView);
+        request.addProperty("request",this.lobbyResetRequest);request.addProperty("nonce",this.lobbyResetNonce);
+        this.askedAt=System.nanoTime();this.operation="sync";
+        Net.toServer("survivalLobbyReset",request.toString());
+    }
+    /** Dedicated envelope only. Parse strictly and reject duplicate keys at every
+     * depth, before consulting any embedded quote or restoring draft controls. */
+    static boolean receiveLobbyReset(String type,String payload){
+        if(!"survivalLobbyResetResult".equals(type))return false;
+        Minecraft mc=Minecraft.m_91087_();
+        if(!(mc.f_91080_ instanceof SurvivalShopScreen active) || !active.lobbyResetAwait)return true;
+        if(!active.exactResetOwner()){active.detachInvalidLobbyReset();return true;}
+        if(active.askedAt==0L || active.lobbyResetNonce.isEmpty())return true;
+        try{
+            if(payload==null || payload.length()>524288)throw new IllegalArgumentException();
+            com.google.gson.stream.JsonReader reader=new com.google.gson.stream.JsonReader(new java.io.StringReader(payload));
+            reader.setLenient(false);
+            JsonObject result=resetJson(reader,0,new int[]{32768}).getAsJsonObject();
+            if(reader.peek()!=com.google.gson.stream.JsonToken.END_DOCUMENT || !result.keySet().equals(java.util.Set.of("view","nonce","request","warehouse")))return true;
+            JsonElement view=result.get("view"),nonce=result.get("nonce"),request=result.get("request");
+            if(!view.isJsonPrimitive() || !view.getAsJsonPrimitive().isString() || !active.lobbyResetView.equals(view.getAsString())
+                || !nonce.isJsonPrimitive() || !nonce.getAsJsonPrimitive().isString() || !active.lobbyResetNonce.equals(nonce.getAsString())
+                || !request.isJsonPrimitive() || !request.getAsJsonPrimitive().isNumber()
+                || !Integer.toString(active.lobbyResetRequest).equals(request.getAsString()))return true;
+            active.lobbyResetNonce="";
+            if(!result.get("warehouse").isJsonObject()){active.lobbyResetFailed();return true;}
+            active.finishLobbyReset(result.getAsJsonObject("warehouse"));
+        }catch(RuntimeException | java.io.IOException invalid){
+            // No authenticated envelope was established; stay fail-closed and let
+            // the current request time out rather than cancelling it on stale data.
+        }
+        return true;
+    }
+    private static JsonElement resetJson(com.google.gson.stream.JsonReader reader,int depth,int[] budget)throws java.io.IOException{
+        if(depth>24 || --budget[0]<0)throw new IllegalArgumentException();
+        return switch(reader.peek()){
+            case BEGIN_OBJECT -> {
+                JsonObject result=new JsonObject();reader.beginObject();
+                while(reader.hasNext()){String key=reader.nextName();if(result.has(key))throw new IllegalArgumentException();
+                    result.add(key,resetJson(reader,depth+1,budget));}
+                reader.endObject();yield result;
+            }
+            case BEGIN_ARRAY -> {
+                JsonArray result=new JsonArray();reader.beginArray();while(reader.hasNext())result.add(resetJson(reader,depth+1,budget));
+                reader.endArray();yield result;
+            }
+            case STRING -> new com.google.gson.JsonPrimitive(reader.nextString());
+            case BOOLEAN -> new com.google.gson.JsonPrimitive(reader.nextBoolean());
+            case NUMBER -> {String n=reader.nextString();if(n.length()>64 || !n.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))throw new IllegalArgumentException();
+                yield new com.google.gson.JsonPrimitive(new com.google.gson.internal.LazilyParsedNumber(n));}
+            case NULL -> {reader.nextNull();yield com.google.gson.JsonNull.INSTANCE;}
+            default -> throw new IllegalArgumentException();
+        };
+    }
+    private void finishLobbyReset(JsonObject o){
+        // Only the explicit in-flight sync may re-enable controls, never the
+        // phase-only legacy packet or an old quote. Preserve draft on rejection.
+        String fresh=value(o,"quote","",36);JsonElement device=o.get("devicePrepEnabled"),error=o.get("error"),guarded=o.get("protectedPrep");
+        if(!this.exactResetOwner() || !"sync".equals(this.operation) || this.askedAt==0L || !"survival".equals(value(o,"phase","",32))
+            || !CatalogBrowse.quote(fresh) || fresh.equals(this.lobbyPriorQuote)
+            || error==null || !error.isJsonPrimitive() || !error.getAsJsonPrimitive().isString() || !error.getAsString().isEmpty()
+            || guarded==null || !guarded.isJsonPrimitive() || !guarded.getAsJsonPrimitive().isBoolean()
+            || device==null || !device.isJsonPrimitive() || !device.getAsJsonPrimitive().isBoolean() || !device.getAsBoolean()){
+            this.lobbyResetFailed();return;
+        }
+        try{this.read(o);}catch(RuntimeException invalid){this.lobbyResetFailed();return;}
+        if(!this.coherent || this.warehouseView.reason().equals("PACKET") || !this.equipmentPrep || !fresh.equals(this.quote)){
+            this.lobbyResetFailed();return;
+        }
+        this.restoreLobbyDraft(!this.locked);this.askedAt=0L;this.operation="";this.lobbyResetAwait=false;this.lobbyPriorQuote="";
+        this.lobbyResetOwner=null;this.lobbyResetWorld=null;this.lobbyResetConnection=null;this.lobbyResetView="";
+        // The basket remains a local unreviewed draft. A prior take plan is never
+        // issued automatically: revalidate through the existing read-only preview.
+        if(this.locked && this.lobbyDraft!=null && !this.lobbyDraft.plan().isEmpty()){
+            this.retainedLobbyPlan=new LinkedHashMap<>(this.lobbyDraft.plan());this.plan.clear();
+            this.status="План сохранён для проверки после разблокировки";
+        }else this.status="Подготовка обновлена";
+        this.lobbyDraft=null;
+        if(!this.locked && this.plan.isEmpty() && !this.retainedLobbyPlan.isEmpty()){
+            this.plan=new LinkedHashMap<>(this.retainedLobbyPlan);this.retainedLobbyPlan=Map.of();
+        }
+        if(!this.locked && !this.plan.isEmpty())this.preview(new LinkedHashMap<>(this.plan));
     }
 
     private void read(JsonObject jsonObject) {
@@ -524,6 +672,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public void m_7379_() {
+        if(this.lobbyResetAwait){if(!this.exactResetOwner())this.detachInvalidLobbyReset();else if(this.askedAt==0L)this.send("sync",this.request("warehouse"));return;}
         if (this.selectiveMoveActive()) { this.cancelSelectiveMove(); this.status="Перемещение отменено"; return; }
         if (!this.drag.isEmpty()) {
             this.cancelHand();
@@ -556,8 +705,10 @@ final class SurvivalShopScreen extends SelectScreen {
     public void m_86600_() {
         if (this.searchInput != null) this.searchInput.m_94120_();
         if (this.cashInput != null) this.cashInput.m_94120_();
+        if(this.lobbyResetAwait && !this.exactResetOwner()){this.detachInvalidLobbyReset();return;}
         this.browseTick();
         if (this.askedAt != 0L && System.nanoTime() - this.askedAt > 8500000000L) {
+            if(this.lobbyResetAwait){this.lobbyResetFailed();return;}
             this.armed = false;
             this.askedAt = 0L;
             this.proposed = null;
@@ -575,6 +726,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void receive(JsonObject jsonObject) {
+        if(this.lobbyResetAwait)return;
         this.askedAt = 0L;
         this.armed = false;
         String string = this.operation;
@@ -604,6 +756,9 @@ final class SurvivalShopScreen extends SelectScreen {
                     }
                 }
                 this.status = "Склад обновлён";
+                if("sync".equals(string) && !this.locked && this.plan.isEmpty() && !this.retainedLobbyPlan.isEmpty()){
+                    this.plan=new LinkedHashMap<>(this.retainedLobbyPlan);this.retainedLobbyPlan=Map.of();
+                }
             }
 
             if (!this.locked && jsonObject.has("arranged") && jsonObject.get("arranged").getAsBoolean()) {
@@ -625,6 +780,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void send(String string, JsonObject jsonObject) {
+        if(this.lobbyResetAwait){if("sync".equals(string))this.sendLobbyReset();return;}
         if (this.askedAt == 0L) {
             this.operation = string;
             this.askedAt = System.nanoTime();
@@ -683,6 +839,8 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void preview(Map<String, SurvivalShopScreen.Pick> map) {
+        if(this.lobbyResetAwait)return;
+        this.retainedLobbyPlan=Map.of();
         if (this.locked && !map.isEmpty()) { this.status="Предмет на складе недоступен"; return; }
         JsonObject jsonObject = this.request("warehouse");
         jsonObject.add("take", this.items(map));
@@ -918,7 +1076,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_5534_(char value,int modifiers) {
-        if (this.selectiveMoveActive() || this.askedAt != 0L) return true;
+        if (this.lobbyResetAwait || this.selectiveMoveActive() || this.askedAt != 0L) return true;
         if (this.section==Section.BUY && this.searchInput!=null && this.searchInput.m_93696_())
             return this.searchInput.m_5534_(value, modifiers);
         if (this.section==Section.ACCOUNT && this.cashInput!=null && this.cashInput.m_93696_())
@@ -1055,6 +1213,13 @@ final class SurvivalShopScreen extends SelectScreen {
             this.exchange(string, null, -1, -1, false);
         }
     }
+
+    /** Only the actual preparation screen (not the admin's pre-session preview)
+     * shows the social lobby entry. The server independently validates pending/session. */
+    boolean lobbyEntryVisible(){return this.rules==null && this.store && this.section==Section.STOCK;}
+    boolean lobbyEntryReady(){return this.lobbyEntryVisible() && !this.lobbyResetAwait && this.coherent && this.askedAt==0L && this.drag.isEmpty()
+        && !this.selectiveMoveActive() && this.proposed==null && this.browsePending==null && !this.armed
+        && this.economy.confirmation==null && !this.textFocused() && !ClientState.inMatch();}
 
     boolean selectiveMoveActive() { return !this.selectiveMoveRow.isEmpty(); }
 
@@ -1489,12 +1654,17 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_6375_(double d, double e, int i) {
+        if(this.lobbyResetAwait){if(!this.exactResetOwner())this.detachInvalidLobbyReset();else if(this.askedAt==0L)this.send("sync",this.request("warehouse"));return true;}
         if (this.askedAt != 0L) {
             return true;
         } else {
             int j = this.fit().x(d);
             int k = this.fit().y(e);
             if (this.selectiveMoveActive()) { this.selectiveMoveClick(j,k,i);return true; }
+            if(i==0 && this.lobbyEntryVisible() && j>=298 && j<358 && k>=29 && k<45){
+                if(this.lobbyEntryReady())PrepLobbyScreen.open(Minecraft.m_91087_(),this);
+                return true;
+            }
             if (i==0 && this.drag.isEmpty() && this.store && this.locked && this.warehouseView.moveRows().contains(this.selected) && j>=226 && j<434 && k>=203 && k<219) {
                 this.beginSelectiveMove();return true;
             }
@@ -1698,7 +1868,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_6050_(double e, double f, double d) {
-        if (this.selectiveMoveActive() || this.askedAt != 0L) return true;
+        if (this.lobbyResetAwait || this.selectiveMoveActive() || this.askedAt != 0L) return true;
         if (this.section == Section.SELL) {
             this.economy.scroll(d < 0.0 ? 1 : -1);
         } else if (!this.store && !this.economyTab()) {
@@ -1712,6 +1882,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_7933_(int i, int l, int m) {
+        if(this.lobbyResetAwait){if(!this.exactResetOwner())this.detachInvalidLobbyReset();else if(this.askedAt==0L)this.send("sync",this.request("warehouse"));return true;}
         if(this.selectiveMoveActive()) {
             if(i==82) {this.selectiveMoveTurn=!this.selectiveMoveTurn;this.status="Выберите место · R — поворот";}
             else {this.cancelSelectiveMove();this.status="Перемещение отменено";}
