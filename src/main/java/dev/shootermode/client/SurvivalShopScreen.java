@@ -9,6 +9,7 @@ import dev.shootermode.net.Net;
 import dev.shootermode.survival.StarterShop;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.WarehouseGrid;
+import dev.shootermode.survival.OwnedWarehouseView;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.FieldLoadout;
@@ -16,7 +17,6 @@ import dev.shootermode.survival.pack.FieldPacks;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
@@ -62,6 +62,7 @@ final class SurvivalShopScreen extends SelectScreen {
     Map<String, WarehouseGrid.Pos> positions = Map.of();
     final LinkedHashMap<String, ItemStack> stored = new LinkedHashMap<>();
     boolean locked;
+    OwnedWarehouseView warehouseView = OwnedWarehouseView.invalid();
     int startX;
     int startY;
     ItemStack held = BoardPanel.EMPTY;
@@ -328,87 +329,142 @@ final class SurvivalShopScreen extends SelectScreen {
         return this.rules != null ? "admin" : "survivalChoose";
     }
 
-    static boolean receiveWarehouse(String string, String string1) {
-        if (!"survivalWarehouse".equals(string)) {
-            return false;
-        } else if (string1 != null && string1.length() <= 524288) {
-            try {
-                JsonObject jsonObject = JsonParser.parseString(string1).getAsJsonObject();
-                if (!"survival".equals(value(jsonObject, "phase", "", 32))) {
-                    return true;
+    static boolean receiveWarehouse(String type, String payload) {
+        if (!"survivalWarehouse".equals(type)) return false;
+        Minecraft minecraft = Minecraft.m_91087_();
+        SurvivalShopScreen active = minecraft.f_91080_ instanceof SurvivalShopScreen screen ? screen : null;
+        try {
+            if (payload == null || payload.length() > 524288) throw new IllegalArgumentException();
+            JsonObject response = JsonParser.parseString(payload).getAsJsonObject();
+            if (!"survival".equals(value(response, "phase", "", 32))) throw new IllegalArgumentException();
+            if (active != null) active.receive(response);
+            else if (minecraft.f_91080_ instanceof WarehouseScreen warehouseScreen) warehouseScreen.receive(response);
+            else if (minecraft.f_91080_ instanceof SurvivalSetupScreen.Transition transition) {
+                String error = value(response, "error", "", 400);
+                if (!error.isEmpty()) {
+                    JsonObject result = new JsonObject();
+                    result.addProperty("stage", "class");
+                    result.addProperty("error", error);
+                    transition.result(result);
                 }
-
-                Minecraft minecraft = Minecraft.m_91087_();
-                if (minecraft.f_91080_ instanceof SurvivalShopScreen survivalShopScreen) {
-                    survivalShopScreen.receive(jsonObject);
-                } else if (minecraft.f_91080_ instanceof WarehouseScreen warehouseScreen) {
-                    warehouseScreen.receive(jsonObject);
-                } else if (minecraft.f_91080_ instanceof SurvivalSetupScreen.Transition transition) {
-                    String string2 = value(jsonObject, "error", "", 400);
-                    if (!string2.isEmpty()) {
-                        JsonObject jsonObject1 = new JsonObject();
-                        jsonObject1.addProperty("stage", "class");
-                        jsonObject1.addProperty("error", string2);
-                        transition.result(jsonObject1);
-                    }
-                }
-            } catch (RuntimeException runtimeException) {
             }
-
-            return true;
-        } else {
-            return true;
+        } catch (RuntimeException invalid) {
+            if (active != null) active.invalidateWarehouse();
         }
+        return true;
+    }
+
+    /** Only an active preparation screen owns this response/quote. Never retain a
+     * previously valid authorization after a malformed warehouse reply. */
+    private void invalidateWarehouse() {
+        this.cancelHand();
+        this.locked = true;
+        this.coherent = false;
+        this.warehouseView = OwnedWarehouseView.invalid();
+        this.quote = "";
+        this.positions = Map.of();
+        this.stock.clear();
+        this.stored.clear();
+        this.stockGrid = new JsonObject();
+        this.stockCounts = new JsonObject();
+        this.offers.clear();
+        this.basket.clear();
+        this.plan.clear();
+        this.proposed = null;
+        this.placed = new JsonArray();
+        this.armed = false;
+        this.selected = "";
+        this.askedAt = 0L;
+        this.operation = "";
+        this.equipmentPrep = false;
+        this.prepTransferV1 = false;
+        this.economy.read(new JsonObject());
+        this.economy.problem = "Обновите склад";
+        this.status = "Некорректный ответ. Обновите склад.";
     }
 
     private void read(JsonObject jsonObject) {
         this.cancelHand();
-        this.readOffers(jsonObject);
+        // Default to a protected empty presentation until all view fields are validated.
+        this.locked = true;
+        this.warehouseView = OwnedWarehouseView.invalid();
+        this.positions = Map.of();
         this.stored.clear();
-        this.locked = jsonObject.has("stockLocked") && jsonObject.get("stockLocked").getAsBoolean();
+        this.quote = "";
+        this.readOffers(jsonObject);
+        boolean storedValid = true;
         if (jsonObject.has("stored") && jsonObject.get("stored").isJsonObject() && jsonObject.getAsJsonObject("stored").size() <= 54) {
             JsonObject jsonObject1 = jsonObject.getAsJsonObject("stored");
 
             for (Entry entry : jsonObject1.entrySet()) {
                 String string = (String)entry.getKey();
                 if (!string.matches("@[1-9][1-9]_[0-5][0-9]")) {
-                    this.locked = true;
+                    storedValid = false;
                 } else {
-                    ItemStack itemStack = KitUtil.decode(value(jsonObject1, string, "", 2048));
-                    if (itemStack != null && !itemStack.m_41619_()) {
-                        this.stored.put(string, itemStack);
-                    } else {
-                        this.locked = true;
+                    try {
+                        ItemStack itemStack = KitUtil.decode(value(jsonObject1, string, "", 2048));
+                        if (itemStack != null && !itemStack.m_41619_()) this.stored.put(string, itemStack);
+                        else storedValid = false;
+                    } catch (RuntimeException invalid) {
+                        storedValid = false;
                     }
                 }
             }
-        }
+        } else storedValid = false;
 
         this.quote = value(jsonObject, "quote", "", 64);
+        // SupplyAccount issues UUID.randomUUID().toString(): canonical lowercase
+        // RFC 4122 version-4 text, with the variant bits encoded in the fourth group.
+        // Malformed full replies cannot keep even quote-less warehouse controls active.
+        if (!this.quote.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")) {
+            this.invalidateWarehouse();
+            return;
+        }
         if (jsonObject.has("board")) {
             this.state = BoardPanel.State.read(jsonObject.getAsJsonObject("board"));
         }
 
         this.placed = jsonObject.has("placed") ? jsonObject.getAsJsonArray("placed") : new JsonArray();
+        this.warehouseView = storedValid && this.coherent ? OwnedWarehouseView.read(jsonObject, this.stored.keySet()) : OwnedWarehouseView.invalid();
+        // A server-available row must also have a decoded local live offer. Otherwise
+        // the view cannot safely drive warehouse transfer controls.
+        for (var entry : this.warehouseView.rows().entrySet()) {
+            var row = entry.getValue();
+            Offer offer = this.offers.get(entry.getKey());
+            var registered = offer == null ? null : net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(offer.icon().m_41720_());
+            JsonObject exact = null;
+            int matches = 0;
+            for (JsonElement element : jsonObject.getAsJsonArray("catalog")) {
+                if (element.isJsonObject() && value(element.getAsJsonObject(), "id", "", 120).equals(entry.getKey())) {
+                    exact = element.getAsJsonObject();
+                    matches++;
+                }
+            }
+            if (row.available() && (matches != 1 || offer == null || registered == null || !registered.toString().equals(row.item())
+                || offer.price() != row.price() || offer.cap() != row.max() || offer.units() != row.units()
+                || !offer.kind().equals(row.category()) || offer.icon().m_41613_() != row.units()
+                || number(exact, "units", -1, 1, 999) != row.units()
+                || !value(exact, "group", "", 32).equals(row.category()))
+                || !row.available() && (matches != 0 || offer != null)) {
+                this.warehouseView = OwnedWarehouseView.invalid();
+                break;
+            }
+        }
+        if (this.warehouseView.reason().equals("PACKET")) {
+            this.invalidateWarehouse();
+            return;
+        }
+        this.locked = !this.warehouseView.reason().equals("OK");
+        this.positions = this.warehouseView.positions();
+        if (this.warehouseView.hidden()) {
+            this.stock.clear();
+            this.stored.clear();
+        }
         if (this.locked) {
-            // No pending warehouse withdrawal can be valid while the server is conserving quarantined rows.
-            // This is a preview only, not ownership; clear it so native actions and empty departure remain usable.
             this.plan.clear();
             this.proposed = null;
             this.placed = new JsonArray();
         }
-        LinkedHashMap linkedHashMap = new LinkedHashMap();
-        var linkedHashSet = new LinkedHashSet<>(this.stock.keySet());
-        linkedHashSet.addAll(this.stored.keySet());
-
-        for (String string1 : linkedHashSet) {
-            WarehouseGrid.Pos pos = WarehouseGrid.Pos.decode(number(this.stockGrid, string1, 0, 1, 108));
-            if (pos != null) {
-                linkedHashMap.put(string1, pos);
-            }
-        }
-
-        this.positions = WarehouseGrid.preserve(linkedHashSet, linkedHashMap);
         this.medical = jsonObject.has("medical") && jsonObject.get("medical").getAsBoolean();
         this.missing = number(jsonObject, "ammoWarning", -1, 0, 36);
         this.protectedPrep = jsonObject.has("protectedPrep") && jsonObject.get("protectedPrep").getAsBoolean();
@@ -531,14 +587,11 @@ final class SurvivalShopScreen extends SelectScreen {
         if (!string1.isEmpty()) {
             this.status = string1;
             this.proposed = null;
-            if (jsonObject.has("arranged") && !(jsonObject.has("stockLocked") && jsonObject.get("stockLocked").getAsBoolean())) {
-                this.quote = value(jsonObject, "quote", this.quote, 64);
-            } else {
-                this.read(jsonObject);
-                this.plan.clear();
-            }
+            this.read(jsonObject);
+            if (this.locked || !jsonObject.has("arranged")) this.plan.clear();
         } else {
             this.read(jsonObject);
+            if (this.warehouseView.reason().equals("PACKET")) return;
             this.status = ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string) || "personalMove".equals(string)) ? "Перенос выполнен" : "";
             if ("sale".equals(string) || "cash".equals(string)) {
                 this.status = "sale".equals(string) ? "Продажа выполнена" : "Счёт обновлён";
@@ -556,7 +609,7 @@ final class SurvivalShopScreen extends SelectScreen {
                 this.status = "Склад обновлён";
             }
 
-            if (jsonObject.has("arranged") && jsonObject.get("arranged").getAsBoolean()) {
+            if (!this.locked && jsonObject.has("arranged") && jsonObject.get("arranged").getAsBoolean()) {
                 if (this.proposed != null) {
                     this.plan = this.proposed;
                 }
@@ -681,6 +734,10 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void skip() {
+        if (this.warehouseView.reason().equals("PACKET")) {
+            if (this.askedAt == 0L) this.send("sync", this.request("warehouse"));
+            return;
+        }
         if (this.protectedPrep && this.askedAt == 0L && Minecraft.m_91087_().f_91080_ == this) {
             JsonObject jsonObject = new JsonObject();
             jsonObject.addProperty("stage", "depart");
@@ -707,6 +764,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void undo(String string) {
+        if (this.locked && this.positions.containsKey(string)) return;
         if (this.plan.containsKey(string)) {
             var linkedHashMap = new LinkedHashMap<>(this.plan);
             linkedHashMap.remove(string);
@@ -977,6 +1035,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void shift(String string) {
+        if (this.locked && this.positions.containsKey(string)) return;
         if(packItemId(string)) {
             this.status="Выберите ячейку назначения";
             return;
@@ -1248,7 +1307,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     int quantity(String string) {
         ItemStack itemStack = this.actual(string);
-        return itemStack.m_41619_() ? this.stock.getOrDefault(string, 0) : itemStack.m_41613_();
+        return itemStack.m_41619_() ? (this.warehouseView.rows().containsKey(string) ? this.warehouseView.rows().get(string).count() : this.stock.getOrDefault(string, 0)) : itemStack.m_41613_();
     }
 
     private void select(String string) {
@@ -1399,6 +1458,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void count(int i) {
+        if (this.locked && this.positions.containsKey(this.selected)) return;
         this.units = Math.max(1, Math.min(Math.max(1, this.quantity(this.selected)), this.units + i));
         this.armed = false;
     }
@@ -1513,6 +1573,10 @@ final class SurvivalShopScreen extends SelectScreen {
                     } else {
                         String string = SupplyDrawing.at(this.positions, j, k);
                         this.fromPlan = false;
+                        if (this.locked && !string.isEmpty()) {
+                            this.select(string);
+                            return true;
+                        }
                         if (string.isEmpty()) {
                             BoardPanel.Box box1 = this.panel().hit(j, k);
                             string = this.proposal(box1);
