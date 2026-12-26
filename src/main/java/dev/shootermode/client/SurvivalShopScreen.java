@@ -80,6 +80,11 @@ final class SurvivalShopScreen extends SelectScreen {
     String quote = "";
     String selected = "";
     String drag = "";
+    String selectiveMoveRow = "";
+    private WarehouseGrid.Pos selectiveMoveFrom;
+    private int selectiveMoveCount;
+    private String selectiveMoveQuote="", selectiveMoveRevision="";
+    boolean selectiveMoveTurn;
     String operation = "";
     boolean store;
     boolean cart;
@@ -412,7 +417,7 @@ final class SurvivalShopScreen extends SelectScreen {
         }
 
         this.placed = jsonObject.has("placed") ? jsonObject.getAsJsonArray("placed") : new JsonArray();
-        this.warehouseView = storedValid && this.coherent ? OwnedWarehouseView.read(jsonObject, this.stored.keySet()) : OwnedWarehouseView.invalid();
+        this.warehouseView = storedValid && this.coherent ? OwnedWarehouseView.read(jsonObject, this.stored) : OwnedWarehouseView.invalid();
         // A server-available row must also have a decoded local live offer. Otherwise
         // the view cannot safely drive warehouse transfer controls.
         for (var entry : this.warehouseView.rows().entrySet()) {
@@ -518,6 +523,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public void m_7379_() {
+        if (this.selectiveMoveActive()) { this.cancelSelectiveMove(); this.status="Перемещение отменено"; return; }
         if (!this.drag.isEmpty()) {
             this.cancelHand();
         } else if (this.askedAt == 0L) {
@@ -581,7 +587,8 @@ final class SurvivalShopScreen extends SelectScreen {
         } else {
             this.read(jsonObject);
             if (this.warehouseView.reason().equals("PACKET")) return;
-            this.status = ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string) || "personalMove".equals(string)) ? "Перенос выполнен" : "";
+            this.status = "selectiveMove".equals(string) ? "Перемещение выполнено" :
+                ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string) || "personalMove".equals(string)) ? "Перенос выполнен" : "";
             if ("sale".equals(string) || "cash".equals(string)) {
                 this.status = "sale".equals(string) ? "Продажа выполнена" : "Счёт обновлён";
                 this.plan.clear();
@@ -897,7 +904,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_5534_(char value,int modifiers) {
-        if (this.askedAt != 0L) return true;
+        if (this.selectiveMoveActive() || this.askedAt != 0L) return true;
         if (this.section==Section.BUY && this.searchInput!=null && this.searchInput.m_93696_())
             return this.searchInput.m_5534_(value, modifiers);
         if (this.section==Section.ACCOUNT && this.cashInput!=null && this.cashInput.m_93696_())
@@ -1033,6 +1040,57 @@ final class SurvivalShopScreen extends SelectScreen {
         } else {
             this.exchange(string, null, -1, -1, false);
         }
+    }
+
+    boolean selectiveMoveActive() { return !this.selectiveMoveRow.isEmpty(); }
+
+    boolean canBeginSelectiveMove() {
+        return this.locked && this.store && this.coherent && this.warehouseView.purchaseWhileLocked()
+            && this.warehouseView.moveRows().contains(this.selected) && this.positions.containsKey(this.selected)
+            && this.quantity(this.selected)>0 && this.drag.isEmpty() && this.deviceReady()
+            && this.browsePending==null && !this.catalogStale && CatalogBrowse.quote(this.quote)
+            && CatalogBrowse.revision(this.catalogRevision);
+    }
+
+    private void beginSelectiveMove() {
+        if(!this.canBeginSelectiveMove())return;
+        this.selectiveMoveRow=this.selected;
+        this.selectiveMoveFrom=this.positions.get(this.selected);
+        this.selectiveMoveCount=this.quantity(this.selected);
+        this.selectiveMoveTurn=this.selectiveMoveFrom.rotated();
+        this.selectiveMoveQuote=this.quote;this.selectiveMoveRevision=this.catalogRevision;
+        this.armed=false;this.cartReviewed=false;this.economy.clearConfirmation();this.clearTextFocus();
+        this.status="Выберите место · R — поворот";
+    }
+
+    private void cancelSelectiveMove() {
+        this.selectiveMoveRow="";this.selectiveMoveFrom=null;this.selectiveMoveCount=0;
+        this.selectiveMoveQuote="";this.selectiveMoveRevision="";this.selectiveMoveTurn=false;
+    }
+
+    WarehouseGrid.Pos selectiveMoveTarget(int x,int y) {
+        return this.selectiveMoveActive() && shelfPoint(x,y)
+            ? new WarehouseGrid.Pos((x-235)/20,(y-49)/20,this.selectiveMoveTurn) : null;
+    }
+
+    boolean validSelectiveMoveTarget(WarehouseGrid.Pos target) {
+        return target!=null && this.selectiveMoveActive() && this.canBeginSelectiveMove()
+            && this.selectiveMoveRow.equals(this.selected) && this.selectiveMoveQuote.equals(this.quote)
+            && this.selectiveMoveRevision.equals(this.catalogRevision) && this.selectiveMoveCount==this.quantity(this.selectiveMoveRow)
+            && this.selectiveMoveFrom.equals(this.positions.get(this.selectiveMoveRow))
+            && !target.equals(this.selectiveMoveFrom) && WarehouseGrid.canMove(this.positions,this.selectiveMoveRow,target);
+    }
+
+    /** Separate click-to-reposition mode. No generic drag/held/transfer route is entered. */
+    private void selectiveMoveClick(int x,int y,int button) {
+        WarehouseGrid.Pos target=this.selectiveMoveTarget(x,y);
+        if(button!=0 || target==null) { this.cancelSelectiveMove();this.status="Перемещение отменено";return; }
+        if(!this.validSelectiveMoveTarget(target)) { this.status="Выберите свободное место";return; }
+        JsonObject op=new JsonObject();op.addProperty("id",this.selectiveMoveRow);
+        op.addProperty("n",this.selectiveMoveCount);op.addProperty("from",this.selectiveMoveFrom.encode());op.addProperty("to",target.encode());
+        JsonObject request=this.request("warehouse");request.addProperty("quote",this.selectiveMoveQuote);
+        request.addProperty("revision",this.selectiveMoveRevision);request.add("selectiveMove",op);
+        this.cancelSelectiveMove();this.send("selectiveMove",request);
     }
 
     private void rearrange(String string, int i, int j, boolean bl) {
@@ -1269,6 +1327,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     void cancelHand() {
+        this.cancelSelectiveMove();
         this.held = BoardPanel.EMPTY;
         this.drag = "";
         this.fromPlan = false;
@@ -1421,6 +1480,10 @@ final class SurvivalShopScreen extends SelectScreen {
         } else {
             int j = this.fit().x(d);
             int k = this.fit().y(e);
+            if (this.selectiveMoveActive()) { this.selectiveMoveClick(j,k,i);return true; }
+            if (i==0 && this.drag.isEmpty() && this.store && this.locked && this.warehouseView.moveRows().contains(this.selected) && j>=226 && j<434 && k>=203 && k<219) {
+                this.beginSelectiveMove();return true;
+            }
             if (!this.drag.isEmpty()) {
                 if (i == 0 && j >= 226 && j < 307 && k >= 194 && k < 214) {
                     this.count(j < 252 ? -1 : 1);
@@ -1621,7 +1684,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_6050_(double e, double f, double d) {
-        if (this.askedAt != 0L) return true;
+        if (this.selectiveMoveActive() || this.askedAt != 0L) return true;
         if (this.section == Section.SELL) {
             this.economy.scroll(d < 0.0 ? 1 : -1);
         } else if (!this.store && !this.economyTab()) {
@@ -1635,6 +1698,11 @@ final class SurvivalShopScreen extends SelectScreen {
 
     @Override
     public boolean m_7933_(int i, int l, int m) {
+        if(this.selectiveMoveActive()) {
+            if(i==82) {this.selectiveMoveTurn=!this.selectiveMoveTurn;this.status="Выберите место · R — поворот";}
+            else {this.cancelSelectiveMove();this.status="Перемещение отменено";}
+            return true;
+        }
         if (i == 256) {
             this.m_7379_();
             return true;
