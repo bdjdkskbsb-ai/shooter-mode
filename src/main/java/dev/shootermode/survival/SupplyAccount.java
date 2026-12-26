@@ -8,6 +8,7 @@ import dev.shootermode.survival.pack.BoardTransfer;
 import dev.shootermode.survival.pack.StartupPack;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -36,9 +37,21 @@ final class SupplyAccount {
         String problem = SurvivalLaunch.economyProblem(serverPlayer);
         if(SurvivalLaunch.devicePrepProblem(serverPlayer)==null && SurvivalEvents.activeIn(serverPlayer.m_284548_()))
             dev.shootermode.survival.pack.FieldLoadout.normalizeOrdinaryThird(serverPlayer);
+        // Preserve the full owner and the already-generated move presentation
+        // before any final response projections can change either in place.
+        CompoundTag moveRootAtIssue=null;
+        JsonObject moveProjectionAtIssue=null;
+        try {
+            var list=jsonObject.getAsJsonObject("warehouseView").getAsJsonArray("moveRows");
+            if(list.size()>0 && list.size()<=54) {
+                moveRootAtIssue=compoundTag.m_6426_();
+                moveProjectionAtIssue=moveProjection(jsonObject);
+            }
+        } catch(RuntimeException invalid) { moveRootAtIssue=null;moveProjectionAtIssue=null; }
         SupplyAccount.Quote quote = new SupplyAccount.Quote(UUID.randomUUID().toString(), balance(compoundTag), Map.copyOf(StartupWarehouse.read(compoundTag)), WarehouseIntegrity.snapshot(compoundTag),
             problem == null, SurvivalLaunch.devicePrepProblem(serverPlayer) == null,
-            SurvivalLaunch.economySession(serverPlayer), SurvivalEvents.activeIn(serverPlayer.m_284548_()));
+            SurvivalLaunch.economySession(serverPlayer), SurvivalEvents.activeIn(serverPlayer.m_284548_()),
+            null,"",Set.of());
         slots.put(serverPlayer, PersonalStock.snapshot(serverPlayer, compoundTag));
         quotes.put(serverPlayer, quote);
         jsonObject.addProperty("quote", quote.id);
@@ -55,6 +68,103 @@ final class SupplyAccount {
         BoardTransfer.describe(serverPlayer, jsonObject1);
         jsonObject.add("board", jsonObject1);
         Readiness.describe(serverPlayer, jsonObject, null);
+        bindFinalMoveQuote(serverPlayer,moveRootAtIssue,moveProjectionAtIssue,jsonObject,quote);
+    }
+
+    private static JsonObject moveProjection(JsonObject response) {
+        JsonObject copy=new JsonObject();
+        for(String key:List.of("warehouseView","stockLocked","stockGrid","stock","stored","ownedOffers","catalogHeader")) {
+            JsonElement value=response.get(key);
+            if(value==null)throw new IllegalArgumentException();
+            copy.add(key,value.deepCopy());
+        }
+        return copy;
+    }
+
+    private static boolean moveBoolean(JsonObject object,String key) {
+        JsonElement value=object.get(key);
+        if(value==null||!value.isJsonPrimitive()||!value.getAsJsonPrimitive().isBoolean())throw new IllegalArgumentException();
+        return value.getAsBoolean();
+    }
+
+    private static int moveTotal(JsonObject object) {
+        JsonElement value=object.get("total");
+        if(value==null||!value.isJsonPrimitive()||!value.getAsJsonPrimitive().isNumber())throw new IllegalArgumentException();
+        String text=value.getAsString();
+        if(!text.matches("0|[1-9][0-9]{0,3}"))throw new IllegalArgumentException();
+        int n=Integer.parseInt(text);
+        if(n>CatalogBrowse.DATASET_MAX)throw new IllegalArgumentException();
+        return n;
+    }
+
+    /** Bind only the final server presentation. In particular PrepSale.describe
+     * may hide the warehouse and header after the ordinary quote was issued.
+     * A recovered provider must not revive authority that never reached the client. */
+    private static void bindFinalMoveQuote(ServerPlayer player,CompoundTag rootAtIssue,JsonObject projectionAtIssue,
+                                           JsonObject response,Quote quote) {
+        JsonObject view=null;
+        try {
+            view=response.getAsJsonObject("warehouseView");
+            JsonObject header=response.getAsJsonObject("catalogHeader");
+            var list=view.getAsJsonArray("moveRows");
+            if(list.size()==0)return;
+            String revision=moveText(header,"revision",64);
+            int total=moveTotal(header);
+            if(rootAtIssue==null || projectionAtIssue==null || !projectionAtIssue.equals(moveProjection(response))
+                || view.size()!=5 || header.size()!=3 || list.size()>54
+                || !moveBoolean(view,"purchaseWhileLocked") || moveBoolean(view,"hidden")
+                || !"UNAVAILABLE".equals(moveText(view,"reason",16)) || !moveBoolean(response,"stockLocked")
+                || !"OK".equals(moveText(header,"status",16)) || !CatalogBrowse.revision(revision))throw new IllegalArgumentException();
+            CompoundTag actual=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            PersonalStock.Snapshot snapshot=slots.get(player);
+            if(quotes.get(player)!=quote || !rootAtIssue.equals(actual) || !quote.raw().equals(WarehouseIntegrity.snapshot(actual))
+                || quote.balance()!=balance(actual) || snapshot==null || !snapshot.equals(PersonalStock.snapshot(player,actual)))
+                throw new IllegalArgumentException();
+
+            // Revalidate the bounded generated view using the same typed parser as
+            // the client, decoding only the already-projected stored stack records.
+            var storedWire=response.getAsJsonObject("stored");
+            if(storedWire.size()>54 || !storedWire.keySet().equals(PersonalStock.ids(actual)))throw new IllegalArgumentException();
+            // The same bounded authoritative display projection as cards(), including
+            // its deliberate optional metadata truncation. Identity/count cannot
+            // be substituted even if the forged stack has the same footprint.
+            JsonObject expectedStored=new JsonObject();
+            PersonalStock.describe(actual,expectedStored);
+            if(moveBoolean(expectedStored,"stockLocked") || !storedWire.equals(expectedStored.get("stored")))
+                throw new IllegalArgumentException();
+            Map<String,net.minecraft.world.item.ItemStack> stored=new LinkedHashMap<>();
+            for(var entry:storedWire.entrySet()) {
+                String encoded=moveText(storedWire,entry.getKey(),2048);
+                var stack=KitUtil.decode(encoded);
+                if(stack==null || stack.m_41619_())throw new IllegalArgumentException();
+                stored.put(entry.getKey(),stack);
+            }
+            OwnedWarehouseView parsed=OwnedWarehouseView.read(response,stored);
+            CatalogBrowse.Snapshot current=CatalogBrowse.snapshot();
+            Map<String,Integer> counts=WarehouseIntegrity.read(actual);
+            if(!"UNAVAILABLE".equals(parsed.reason()) || !parsed.purchaseWhileLocked() || parsed.hidden()
+                || parsed.moveRows().isEmpty() || !revision.equals(current.revision()) || total!=current.total()
+                || !parsed.positions().equals(WarehouseIntegrity.placements(actual,counts))
+                || !parsed.rows().keySet().equals(counts.keySet())
+                || !parsed.moveRows().equals(WarehouseIntegrity.selectiveMoveRows(actual,current.available().keySet())))
+                throw new IllegalArgumentException();
+            for(var entry:parsed.rows().entrySet())
+                if(entry.getValue().count()!=counts.get(entry.getKey()) || entry.getValue().available()!=current.available().containsKey(entry.getKey()))
+                    throw new IllegalArgumentException();
+            // The owned offers are bounded to actual available owned rows only;
+            // do not reconstruct an unavailable item or reserialize the full catalog.
+            JsonArray expectedOffers=new JsonArray();
+            for(var row:current.rows())if(!row.previewOnly() && counts.containsKey(row.id()))expectedOffers.add(CatalogBrowse.row(row));
+            if(!expectedOffers.equals(response.get("ownedOffers")))throw new IllegalArgumentException();
+            CompoundTag now=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            if(quotes.get(player)!=quote || slots.get(player)!=snapshot || !rootAtIssue.equals(now)
+                || !snapshot.equals(PersonalStock.snapshot(player,now)))throw new IllegalArgumentException();
+            quotes.put(player,new Quote(quote.id(),quote.balance(),quote.stock(),quote.raw(),quote.economy(),quote.device(),
+                quote.session(),quote.active(),rootAtIssue,revision,parsed.moveRows()));
+        } catch(RuntimeException invalid) {
+            // Ordinary quote/snapshot was already issued; only the narrow move grant is absent.
+            if(view!=null)view.add("moveRows",new JsonArray());
+        }
     }
 
     private static boolean quoted(ServerPlayer serverPlayer, CompoundTag compoundTag, JsonObject jsonObject) {
@@ -144,6 +254,68 @@ final class SupplyAccount {
             : "Склад обновлён. Повторите перенос.";
     }
 
+    private static String moveText(JsonObject request,String key,int max) {
+        JsonElement value=request.get(key);
+        if(value==null||!value.isJsonPrimitive()||!value.getAsJsonPrimitive().isString()) throw new IllegalArgumentException();
+        String text=value.getAsString();
+        if(text.length()>max)throw new IllegalArgumentException();
+        return text;
+    }
+
+    private static int moveNumber(JsonObject request,String key,int max) {
+        JsonElement value=request.get(key);
+        if(value==null||!value.isJsonPrimitive()||!value.getAsJsonPrimitive().isNumber())throw new IllegalArgumentException();
+        String text=value.getAsString();
+        if(!text.matches("[1-9][0-9]{0,2}"))throw new IllegalArgumentException();
+        int n=Integer.parseInt(text);
+        if(n>max)throw new IllegalArgumentException();
+        return n;
+    }
+
+    private static boolean selectiveMoveCurrent(ServerPlayer player,CompoundTag root,JsonObject request,Quote quote) {
+        PersonalStock.Snapshot snapshot=slots.get(player);
+        return quote!=null && quotes.get(player)==quote && quote.moveRoot()!=null && quote.moveRoot().equals(root)
+            && catalogCurrent(player,root,request) && snapshot!=null && snapshot.equals(PersonalStock.snapshot(player,root))
+            && player.f_36096_==player.f_36095_ && player.f_36095_.m_142621_().m_41619_() && !player.m_6117_();
+    }
+
+    /** Dedicated one-anchor reposition. Exact route shape and quote; never calls the
+     * generic movement route or changes other warehouse mutation permissions. */
+    static String selectiveMove(ServerPlayer player,JsonObject request,CompoundTag root) {
+        try {
+            Set<String> keys = request.has("a") ? Set.of("a","stage","waves","breach","quote","revision","selectiveMove")
+                : Set.of("stage","quote","revision","selectiveMove");
+            if (!request.keySet().equals(keys) || !"warehouse".equals(moveText(request,"stage",16)))
+                return "Выберите одну операцию.";
+            if(request.has("a") && (!"survivalStart".equals(moveText(request,"a",20))
+                || !request.get("waves").isJsonPrimitive() || !request.get("waves").getAsJsonPrimitive().isBoolean()
+                || !request.get("breach").isJsonPrimitive() || !request.get("breach").getAsJsonPrimitive().isBoolean()))
+                return "Некорректное перемещение на складе.";
+            String idQuote=moveText(request,"quote",36),revision=moveText(request,"revision",64);
+            JsonObject move=request.getAsJsonObject("selectiveMove");
+            if(!move.keySet().equals(Set.of("id","n","from","to")) || !CatalogBrowse.quote(idQuote) || !CatalogBrowse.revision(revision))
+                return "Некорректное перемещение на складе.";
+            String id=moveText(move,"id",16);
+            int n=moveNumber(move,"n",127);
+            WarehouseGrid.Pos from=WarehouseGrid.Pos.decode(moveNumber(move,"from",108)),to=WarehouseGrid.Pos.decode(moveNumber(move,"to",108));
+            Quote quote=quotes.get(player);
+            if(!selectiveMoveCurrent(player,root,request,quote) || !revision.equals(quote.moveRevision()) || !quote.moveRows().contains(id))
+                return WarehouseIntegrity.LOCK;
+            CatalogBrowse.Snapshot current=CatalogBrowse.snapshot();
+            if(!revision.equals(current.revision()) || !quote.moveRows().equals(WarehouseIntegrity.selectiveMoveRows(root,current.available().keySet())))
+                return WarehouseIntegrity.LOCK;
+            CompoundTag before=root.m_6426_(),next=before.m_6426_();
+            if(!WarehouseIntegrity.sealSelectiveMove(before,next,id,n,from,to,current.available().keySet()))
+                return "Предмет не помещается сюда или склад изменился.";
+            CatalogBrowse.Snapshot again=CatalogBrowse.snapshot();
+            CompoundTag actual=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            if(!current.revision().equals(again.revision()) || !current.available().equals(again.available())
+                || !selectiveMoveCurrent(player,actual,request,quote) || !quote.moveRows().equals(WarehouseIntegrity.selectiveMoveRows(actual,again.available().keySet()))
+                || !before.equals(actual) || !StartupWarehouse.commitRoot(player,before,next))return WarehouseIntegrity.LOCK;
+            quotes.remove(player);slots.remove(player);return "";
+        } catch(RuntimeException invalid) { return WarehouseIntegrity.LOCK; }
+    }
+
     /** Exact detached feasibility shared by review and settlement. Neither validation nor
      * seal on the detached copy modifies live owner data, quotes or snapshots. */
     record PurchasePlan(CompoundTag before, CompoundTag next, String problem, boolean selective) {
@@ -231,6 +403,6 @@ final class SupplyAccount {
         Readiness.describe(serverPlayer, jsonObject, plan);
     }
 
-    private record Quote(String id, int balance, Map<String, Integer> stock, WarehouseIntegrity.Snapshot raw, boolean economy, boolean device, long session, boolean active) {
+    private record Quote(String id, int balance, Map<String, Integer> stock, WarehouseIntegrity.Snapshot raw, boolean economy, boolean device, long session, boolean active, CompoundTag moveRoot, String moveRevision, Set<String> moveRows) {
     }
 }
