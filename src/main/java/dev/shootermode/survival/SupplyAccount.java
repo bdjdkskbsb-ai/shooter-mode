@@ -70,6 +70,13 @@ final class SupplyAccount {
             && quote.raw.equals(WarehouseIntegrity.snapshot(compoundTag));
     }
 
+    static boolean catalogCurrent(ServerPlayer player, CompoundTag root, JsonObject request) {
+        Quote quote=quotes.get(player);
+        return quote!=null && quote.device && SurvivalLaunch.devicePrepProblem(player)==null
+            && quote.session==SurvivalLaunch.economySession(player) && quote.active==SurvivalEvents.activeIn(player.m_284548_())
+            && quoted(player,root,request);
+    }
+
     /** Sale/cash use a single server-side quote and a snapshot of all actual sources. */
     static String economy(ServerPlayer player, JsonObject request, CompoundTag persisted) {
         Quote quote = quotes.remove(player);
@@ -137,64 +144,50 @@ final class SupplyAccount {
             : "Склад обновлён. Повторите перенос.";
     }
 
-    static String purchase(ServerPlayer serverPlayer, JsonObject jsonObject, CompoundTag compoundTag) {
-        if (!quoted(serverPlayer, compoundTag, jsonObject)) {
-            return "Данные изменились. Проверьте корзину и остаток.";
-        } else {
-            StarterShop.Result result = StarterShop.validate(jsonObject, false);
-            if (result.problem() != null) {
-                return result.problem();
-            } else if (result.orders().isEmpty()) {
-                return "";
-            } else {
-                CompoundTag before = compoundTag.m_6426_();
-                if (!quoted(serverPlayer, before, jsonObject) || !WarehouseIntegrity.mutable(before)) return WarehouseIntegrity.LOCK;
-                var linkedHashMap = new LinkedHashMap<>(StartupWarehouse.read(before));
-                long l = 0L;
+    /** Exact detached feasibility shared by review and settlement. Neither validation nor
+     * seal on the detached copy modifies live owner data, quotes or snapshots. */
+    record PurchasePlan(CompoundTag before, CompoundTag next, String problem) {
+        static PurchasePlan no(String problem) { return new PurchasePlan(null,null,problem); }
+    }
 
-                for (StarterShop.Order order : result.orders()) {
-                    StarterShop.Offer offer = order.offer();
-                    int i = order.quantity();
-                    int j = linkedHashMap.getOrDefault(offer.id(), 0) + i;
-                    if (j > offer.max()) {
-                        return "На складе уже достигнут лимит этой позиции.";
-                    }
-
-                    linkedHashMap.put(offer.id(), j);
-                    l += (long)offer.price() * i;
-                }
-
-                // Keep the existing persisted/client catalog-row bound even when
-                // the available catalog contains more distinct ordinary goods.
-                if (linkedHashMap.size() > StartupWarehouse.MAX_ROWS) {
-                    return "На складе уже 18 видов купленных товаров. Освободите позицию.";
-                }
-                int k = balance(before);
-                if (l > 0L && l <= k) {
-                    var map = StartupWarehouse.placements(before, linkedHashMap);
-                    if (PersonalStock.available(before)
-                        && map.size() == linkedHashMap.size() + PersonalStock.ids(before).size()
-                        && WarehouseGrid.valid(map)) {
-                        CompoundTag compoundTag1 = before.m_6426_();
-                        if (!WarehouseIntegrity.seal(compoundTag1, linkedHashMap, map)) return WarehouseIntegrity.LOCK;
-                        compoundTag1.m_128405_("shootermode_survival_credit_v2", k - (int)l);
-                        compoundTag1.m_128379_("shootermode_survival_class_claimed", true);
-                        if (!linkedHashMap.equals(StartupWarehouse.read(compoundTag1))) {
-                            return "Склад изменился. Обновите данные.";
-                        } else {
-                            if (!StartupWarehouse.commitRoot(serverPlayer, before, compoundTag1)) return WarehouseIntegrity.LOCK;
-                            quotes.remove(serverPlayer);
-                            slots.remove(serverPlayer);
-                            return "";
-                        }
-                    } else {
-                        return "Склад заполнен.";
-                    }
-                } else {
-                    return "Не хватает денег. Осталось " + k + ".";
-                }
-            }
+    static PurchasePlan preflight(CompoundTag root, StarterShop.Result result) {
+        if (result.problem()!=null) return PurchasePlan.no(result.problem());
+        CompoundTag before=root.m_6426_();
+        if (result.orders().isEmpty()) return new PurchasePlan(before,before,null);
+        if (!WarehouseIntegrity.mutable(before)) return PurchasePlan.no(WarehouseIntegrity.LOCK);
+        var counts=new LinkedHashMap<>(StartupWarehouse.read(before));
+        long cost=0L;
+        for (StarterShop.Order order:result.orders()) {
+            StarterShop.Offer offer=order.offer();int n=counts.getOrDefault(offer.id(),0)+order.quantity();
+            if(n>offer.max())return PurchasePlan.no("На складе уже достигнут лимит этой позиции.");
+            counts.put(offer.id(),n);cost+=(long)offer.price()*order.quantity();
         }
+        if(counts.size()>StartupWarehouse.MAX_ROWS)return PurchasePlan.no("На складе уже 18 видов купленных товаров. Освободите позицию.");
+        int credit=balance(before);
+        if(cost<=0L||cost>credit)return PurchasePlan.no("Не хватает денег. Осталось "+credit+".");
+        var positions=StartupWarehouse.placements(before,counts);
+        if(!PersonalStock.available(before)||positions.size()!=counts.size()+PersonalStock.ids(before).size()||!WarehouseGrid.valid(positions))return PurchasePlan.no("Склад заполнен.");
+        CompoundTag next=before.m_6426_();
+        if(!WarehouseIntegrity.seal(next,counts,positions))return PurchasePlan.no(WarehouseIntegrity.LOCK);
+        next.m_128405_("shootermode_survival_credit_v2",credit-(int)cost);
+        next.m_128379_("shootermode_survival_class_claimed",true);
+        if(!counts.equals(StartupWarehouse.read(next)))return PurchasePlan.no("Склад изменился. Обновите данные.");
+        return new PurchasePlan(before,next,null);
+    }
+
+    static String purchase(ServerPlayer serverPlayer, JsonObject request, CompoundTag root) {
+        if(!quoted(serverPlayer,root,request))return "Данные изменились. Проверьте корзину и остаток.";
+        CatalogBrowse.Snapshot current;
+        try{current=CatalogBrowse.snapshot();}catch(RuntimeException unavailable){return WarehouseIntegrity.LOCK;}
+        JsonElement revision=request.get("revision");
+        if(revision==null||!revision.isJsonPrimitive()||!revision.getAsJsonPrimitive().isString()||!current.revision().equals(revision.getAsString()))return "Каталог изменился. Обновите корзину.";
+        StarterShop.Result result=StarterShop.validate(request,false,current.available());
+        if(result.problem()!=null)return result.problem();
+        if(result.orders().isEmpty())return "";
+        PurchasePlan plan=preflight(root,result);
+        if(plan.problem()!=null)return plan.problem();
+        if(!quoted(serverPlayer,plan.before(),request)||!StartupWarehouse.commitRoot(serverPlayer,plan.before(),plan.next()))return WarehouseIntegrity.LOCK;
+        quotes.remove(serverPlayer);slots.remove(serverPlayer);return "";
     }
 
     static void preview(ServerPlayer serverPlayer, JsonObject jsonObject, StartupWarehouse.Plan plan) {

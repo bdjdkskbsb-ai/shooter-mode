@@ -64,6 +64,35 @@ public final class StarterShop {
         return !"wrap".equals(id) && !"light".equals(id) && !"knife".equals(id);
     }
 
+    public static boolean knownLegacy(String id) { return LEGACY_OFFERS.stream().anyMatch(o -> o.id().equals(id)); }
+    public static boolean knownGroup(String group) { return LEGACY_OFFERS.stream().anyMatch(o -> o.group().equals(group)); }
+    public static boolean knownPurchasable(String id) { return purchasable(id) && knownLegacy(id); }
+
+    /** Exact trusted descriptor for a known production offer; unknown preview rows are inert. */
+    public static boolean trustedPreview(String id,String item,String group,int price,int max,int units,String slot,List<String> requires,boolean buy) {
+        for (StarterShop.Offer o:LEGACY_OFFERS) if (o.id().equals(id)) {
+            String expected=o.armorSlot()>=36 ? "armor:"+o.armorSlot() : equipSlot(id);
+            return o.item().equals(item)&&o.group().equals(group)&&o.price()==price&&o.max()==max&&o.units()==units
+                &&expected.equals(slot)&&orderedDependencies(o.requires(),requires)&&buy==purchasable(id);
+        }
+        return !buy;
+    }
+
+    private static boolean orderedDependencies(List<String> known,List<String> live) {
+        if(known.isEmpty())return live.isEmpty();
+        if(live.isEmpty())return false;
+        int previous=-1;
+        for(String id:live){int index=known.indexOf(id);if(index<=previous)return false;previous=index;}
+        return true;
+    }
+
+    private static String equipSlot(String id) {
+        if (id.equals("field-r") || id.equals("field-s")) return "primary";
+        if (id.equals("side")) return "secondary";
+        if (id.equals("pack")) return "backpack";
+        return "";
+    }
+
     private StarterShop() {
     }
 
@@ -125,73 +154,35 @@ public final class StarterShop {
         return OFFERS;
     }
 
-    static void describe(JsonObject jsonObject, boolean bl, JsonObject stock) {
-        // A persistent catalog lookup failure must not prevent the protected response
-        // from reaching preparation. No partial purchase offer list is trusted.
+    static void describe(JsonObject response, boolean claimed, JsonObject stock) {
+        response.addProperty("budget", claimed ? 0 : 1200);
         try {
-            if (WarehouseIntegrity.availabilityHidden(jsonObject)) {
-                jsonObject.add("catalog", new JsonArray());
-                return;
-            }
-            describeAvailable(jsonObject, bl, stock);
+            if (WarehouseIntegrity.availabilityHidden(response)) {
+                response.add("ownedOffers", new JsonArray());
+                response.add("catalogHeader", CatalogBrowse.unavailableHeader());
+            } else CatalogBrowse.owned(response, stock);
         } catch (RuntimeException unavailable) {
-            jsonObject.add("catalog", new JsonArray());
-            WarehouseIntegrity.hideAvailability(jsonObject);
+            WarehouseIntegrity.hideAvailability(response);
         }
     }
 
-    private static void describeAvailable(JsonObject jsonObject, boolean bl, JsonObject stock) {
-        jsonObject.addProperty("budget", bl ? 0 : 1200);
-        JsonArray jsonArray = new JsonArray();
-        var map = available();
-
-        for (StarterShop.Offer offer : map.values()) {
-            // Older stock still needs its item descriptor to remain visible and withdrawable.
-            if (!purchasable(offer.id()) && !stock.has(offer.id())) continue;
-            ItemStack itemStack = make(offer, offer.units());
-            JsonObject jsonObject1 = new JsonObject();
-            jsonObject1.addProperty("id", offer.id());
-            jsonObject1.addProperty("n", itemStack.m_41786_().getString());
-            jsonObject1.addProperty("p", offer.price());
-            jsonObject1.addProperty("cap", offer.max());
-            jsonObject1.addProperty("group", offer.group());
-            jsonObject1.addProperty("units", offer.units());
-            if (offer.armorSlot() >= 0) {
-                jsonObject1.addProperty("armorSlot", offer.armorSlot());
-            }
-
-            if (offer.id().equals("field-r") || offer.id().equals("field-s")) {
-                jsonObject1.addProperty("equipSlot", "primary");
-            }
-
-            if (offer.id().equals("side")) {
-                jsonObject1.addProperty("equipSlot", "secondary");
-            }
-
-            if (offer.id().equals("pack")) {
-                jsonObject1.addProperty("equipSlot", "backpack");
-            }
-
-            jsonObject1.addProperty("stack", KitUtil.entry(-1, itemStack).nbt);
-            if (!offer.requires().isEmpty()) {
-                JsonArray jsonArray1 = new JsonArray();
-
-                for (String string : offer.requires()) {
-                    if (map.containsKey(string)) {
-                        jsonArray1.add(string);
-                    }
-                }
-
-                jsonObject1.add("requires", jsonArray1);
-            }
-
-            jsonArray.add(jsonObject1);
-        }
-
-        jsonObject.add("catalog", jsonArray);
+    /** Serialize only one bounded authorized offer, never the entire catalog. */
+    static JsonObject wireOffer(StarterShop.Offer offer, String label, boolean buy) {
+        ItemStack stack = make(offer, offer.units());
+        if (stack.m_41619_() || stack.m_41613_() != offer.units()) throw new IllegalStateException();
+        String encoded = KitUtil.entry(-1, stack).nbt;
+        if (encoded.length() > 8000 || offer.requires().size() > 8) throw new IllegalStateException();
+        JsonObject row = new JsonObject();
+        row.addProperty("id", offer.id()); row.addProperty("item", offer.item()); row.addProperty("n", label);
+        row.addProperty("p", offer.price()); row.addProperty("cap", offer.max()); row.addProperty("group", offer.group());
+        row.addProperty("units", offer.units()); row.addProperty("buy", buy && knownPurchasable(offer.id())); row.addProperty("stack", encoded);
+        if (offer.armorSlot() >= 0) row.addProperty("armorSlot", offer.armorSlot());
+        String slot = equipSlot(offer.id()); if (!slot.isEmpty()) row.addProperty("equipSlot", slot);
+        JsonArray requires = new JsonArray(); offer.requires().forEach(requires::add); row.add("requires", requires);
+        return row;
     }
 
-    static StarterShop.Result validate(JsonObject jsonObject, boolean bl) {
+    static StarterShop.Result validate(JsonObject jsonObject, boolean bl, Map<String,StarterShop.Offer> current) {
         JsonElement jsonElement = jsonObject.get("basket");
         if (jsonElement != null && jsonElement.isJsonObject()) {
             JsonObject jsonObject1 = jsonElement.getAsJsonObject();
@@ -202,7 +193,7 @@ public final class StarterShop {
             } else {
                 return jsonObject1.entrySet().size() > 16
                     ? StarterShop.Result.reject("Слишком много позиций в корзине.")
-                    : validateBasket(jsonObject1, available());
+                    : validateBasket(jsonObject1, current);
             }
         } else {
             return StarterShop.Result.reject("Не удалось прочитать корзину.");
@@ -215,7 +206,7 @@ public final class StarterShop {
 
         for (Entry entry : jsonObject.entrySet()) {
             StarterShop.Offer offer = (StarterShop.Offer)map.get(entry.getKey());
-            if (offer == null || !purchasable(offer.id())) {
+            if (offer == null || !knownPurchasable(offer.id())) {
                 return StarterShop.Result.reject("Позиция больше недоступна. Обновите список закупки.");
             }
 

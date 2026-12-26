@@ -225,7 +225,8 @@ final class WarehouseIntegrity {
         response.add("stock", new com.google.gson.JsonObject());
         response.add("stockGrid", new com.google.gson.JsonObject());
         response.add("stored", new com.google.gson.JsonObject());
-        response.add("catalog", new com.google.gson.JsonArray());
+        response.add("ownedOffers", new com.google.gson.JsonArray());
+        response.add("catalogHeader", CatalogBrowse.unavailableHeader());
         response.addProperty("stockLocked", true);
     }
 

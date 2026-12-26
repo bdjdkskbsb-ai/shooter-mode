@@ -67,7 +67,7 @@ final class SupplyDrawing {
         if (survivalShopScreen.economyTab()) {
             return economy(survivalShopScreen,guiGraphics,font,i,j,bl);
         }
-        BoardPanel.label(guiGraphics, font, "К оплате  " + survivalShopScreen.spent(), 329, 33, 105, -19887);
+        BoardPanel.label(guiGraphics, font, "К оплате  " + (survivalShopScreen.spent()<0?"—":Long.toString(survivalShopScreen.spent())), 329, 33, 105, -19887);
         if (survivalShopScreen.store) {
             for (int q = 0; q < 6; q++) {
                 for (int r = 0; r < 9; r++) {
@@ -305,8 +305,14 @@ final class SupplyDrawing {
                 }
             }
 
+            if (!survivalShopScreen.cart) {
+                String page=survivalShopScreen.pageReady ? (survivalShopScreen.pageIndex+1)+" / "+Math.max(1,survivalShopScreen.pageCount)+"   ·   "+survivalShopScreen.filteredTotal : survivalShopScreen.catalogProblem.isEmpty()?"Загрузка…":survivalShopScreen.catalogProblem;
+                button(guiGraphics,font,226,213,32,"‹",false);
+                BoardPanel.label(guiGraphics,font,page,260,218,140,-5918561);
+                button(guiGraphics,font,402,213,32,"›",false);
+            }
             if (list.isEmpty()) {
-                BoardPanel.label(guiGraphics, font, survivalShopScreen.cart ? "Корзина пуста" : "Нет доступных позиций",
+                BoardPanel.label(guiGraphics, font, survivalShopScreen.cart ? "Корзина пуста" : survivalShopScreen.pageReady ? "Нет доступных позиций" : "Обновите каталог",
                     233, survivalShopScreen.cart ? 95 : survivalShopScreen.catalogTop()+7, 190, -5918561);
             }
 
@@ -318,17 +324,17 @@ final class SupplyDrawing {
                 BoardPanel.tile(guiGraphics, 226, x, 208, 20, !bl5 && u != survivalShopScreen.focus ? -12036541 : -19887, -15459562);
                 int previewWidth = FieldLoadout.gun(offer3.icon()) ? 49 : 18;
                 InventoryInk.draw(guiGraphics, font, offer3.icon(), 227, x + 1, previewWidth, 18, false);
-                BoardPanel.label(guiGraphics, font, offer3.name(), 230 + previewWidth, x + 6, 108 - previewWidth, -1447206);
+                BoardPanel.label(guiGraphics, font, survivalShopScreen.cart&&survivalShopScreen.cartNeedsReview(offer3.id())?"? "+offer3.name():offer3.name(), 230 + previewWidth, x + 6, 108 - previewWidth, -1447206);
                 BoardPanel.label(guiGraphics, font, offer3.price() + "", 340, x + 6, 29, -5918561);
                 BoardPanel.label(guiGraphics, font, "−", 377, x + 6, 10, -5918561);
                 BoardPanel.label(guiGraphics, font, survivalShopScreen.basket.getOrDefault(offer3.id(), 0) + "", 394, x + 6, 16, -1447206);
-                BoardPanel.label(guiGraphics, font, "+", 418, x + 6, 12, -19887);
+                BoardPanel.label(guiGraphics, font, offer3.buy()&&dev.shootermode.survival.StarterShop.knownPurchasable(offer3.id())&&(!survivalShopScreen.cart||!survivalShopScreen.cartNeedsReview(offer3.id()))?"+":"·", 418, x + 6, 12, -19887);
                 if (bl5) {
                     itemStack = offer3.icon();
                     if (!offer3.requires().isEmpty()) {
                         List list1 = offer3.requires()
                             .stream()
-                            .map(survivalShopScreen.offers::get)
+                            .map(survivalShopScreen::knownOffer)
                             .filter(Objects::nonNull)
                             .map(SurvivalShopScreen.Offer::name)
                             .toList();
@@ -339,6 +345,8 @@ final class SupplyDrawing {
                 }
             }
 
+            // The BUY page toolbar occupies this band; retain the old footer only in CART.
+            if(survivalShopScreen.cart){
             BoardPanel.label(
                 guiGraphics,
                 font,
@@ -353,9 +361,10 @@ final class SupplyDrawing {
                 108,
                 -5918561
             );
-            BoardPanel.label(guiGraphics, font, "Остаток  " + (survivalShopScreen.limit - survivalShopScreen.spent()), 336, 216, 97, -1447206);
+            BoardPanel.label(guiGraphics, font, "Остаток  " + (survivalShopScreen.spent()<0?"—":Long.toString(survivalShopScreen.limit-survivalShopScreen.spent())), 336, 216, 97, -1447206);
             if (!survivalShopScreen.protectedPrep) {
                 BoardPanel.label(guiGraphics, font, "↑ ↓  Выбор    + −  Количество", 226, 228, 205, -5918561);
+            }
             }
         }
 

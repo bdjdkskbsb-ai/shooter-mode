@@ -299,7 +299,7 @@ public final class Reentry {
 
             return true;
         } else {
-            return guarded(serverPlayer) && !"survivalChoose".equals(string);
+            return guarded(serverPlayer) && !"survivalChoose".equals(string) && !"survivalCatalogRead".equals(string);
         }
     }
 
