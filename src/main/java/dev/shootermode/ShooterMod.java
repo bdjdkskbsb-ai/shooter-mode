@@ -34,6 +34,7 @@ public class ShooterMod {
         SurvivalDevices.register(iEventBus);
         CurrencyItems.register(iEventBus);
         FieldPacks.register(iEventBus);
+        dev.shootermode.survival.RecoveryMenu.register(iEventBus);
         DeviceCreativeTab.register(iEventBus);
         SurvivorNpcTypes.register(iEventBus);
         MinecraftForge.EVENT_BUS.register(GameEvents.class);
