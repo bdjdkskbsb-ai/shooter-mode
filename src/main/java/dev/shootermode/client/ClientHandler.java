@@ -18,6 +18,7 @@ public final class ClientHandler {
     }
 
     public static void handle(String string, String string1) {
+        if ("recoveryRows".equals(string)) { RecoveryScreen.receive(string1); return; }
         if (PrepLobbyScreen.receive(string,string1) || SurvivalShopScreen.receiveLobbyReset(string,string1))return;
         if ("recovery".equals(string) && "prompt".equals(string1)) {
             Minecraft mc=Minecraft.m_91087_();
