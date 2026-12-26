@@ -6,14 +6,12 @@ import dev.shootermode.survival.npc.SurvivorNpc;
 import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.survival.pack.FieldPacks;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.Map.Entry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -211,165 +209,162 @@ public final class RecoveryLoot {
             && Reentry.inScope(serverPlayer)) {
             playerInteractEvent.setCancellationResult(InteractionResult.SUCCESS);
             playerInteractEvent.setCanceled(true);
-            if (playerInteractEvent.getHand() == InteractionHand.MAIN_HAND) {
-                int i = take(serverPlayer, entity);
-                if (i >= 0) {
-                    serverPlayer.m_5661_(Component.m_237113_(i == 0 ? "Нет подходящего места для вещей." : "Получено предметов · " + i), true);
-                }
-            }
-        }
-    }
-
-    static int take(ServerPlayer serverPlayer, Entity entity) {
-        if (bag(entity)
-            && Reentry.inScope(serverPlayer)
-            && !Reentry.guarded(serverPlayer)
-            && serverPlayer.m_6084_()
-            && !serverPlayer.m_213877_()
-            && !entity.m_213877_()
-            && serverPlayer.m_284548_() == entity.m_9236_()
-            && serverPlayer.m_284548_().m_8791_(entity.m_20148_()) == entity
-            && !(serverPlayer.m_20280_(entity) > 20.25)
-            && serverPlayer.m_142582_(entity)
-            && serverPlayer.f_36096_ == serverPlayer.f_36095_
-            && serverPlayer.f_36095_.getClass() == InventoryMenu.class
-            && serverPlayer.f_36095_.m_142621_().m_41619_()) {
-            UUID uUID = entity.m_20148_();
-            if (!busy.add(uUID)) {
-                return -1;
-            } else if (!claimants.add(serverPlayer.m_20148_())) {
-                busy.remove(uUID);
-                return -1;
-            } else {
-                int i;
-                try {
-                    i = transfer(serverPlayer, entity);
-                } finally {
-                    busy.remove(uUID);
-                    claimants.remove(serverPlayer.m_20148_());
-                }
-
-                return i;
-            }
-        } else {
-            return -1;
-        }
-    }
-
-    private static int transfer(ServerPlayer serverPlayer, Entity entity) {
-        CompoundTag compoundTag = entity.getPersistentData();
-        if (!(compoundTag.m_128423_("ShooterLostItemsV1") instanceof ListTag listTag)) {
-            return -1;
-        } else if (listTag.isEmpty()) {
-            RecoveryMarks.of(serverPlayer.m_284548_()).forget(entity.m_20148_());
-            entity.m_146870_();
-            return -1;
-        } else {
-            Inventory inventory = serverPlayer.m_150109_();
-            LinkedHashMap<Integer, ItemStack> linkedHashMap = new LinkedHashMap<>();
-            ListTag listTag1 = new ListTag();
-            int i = 0;
-            CompoundTag compoundTag1;
-            Iterator iterator = listTag.iterator();
-
-            while (true) {
-                ItemStack itemStack;
-                while (true) {
-                    if (!iterator.hasNext()) {
-                        if (i == 0) {
-                            return 0;
-                        }
-
-                        if (!entity.m_213877_() && compoundTag.m_128423_("ShooterLostItemsV1") == listTag) {
-                            LinkedHashMap<Integer, ItemStack> linkedHashMap2 = new LinkedHashMap<>();
-                            LinkedHashMap<Integer, CompoundTag> linkedHashMap3 = new LinkedHashMap<>();
-
-                            for (Entry entry : linkedHashMap.entrySet()) {
-                                CompoundTag compoundTag3 = encode((ItemStack)entry.getValue());
-                                if (compoundTag3 == null) {
-                                    return -1;
-                                }
-
-                                linkedHashMap3.put((Integer)entry.getKey(), compoundTag3);
-                                linkedHashMap2.put((Integer)entry.getKey(), inventory.m_8020_((Integer)entry.getKey()));
-                            }
-
-                            try {
-                                for (Entry entry1 : linkedHashMap.entrySet()) {
-                                    inventory.m_6836_((Integer)entry1.getKey(), (ItemStack)entry1.getValue());
-                                }
-
-                                for (Entry entry2 : linkedHashMap3.entrySet()) {
-                                    if (!((CompoundTag)entry2.getValue()).equals(encode(inventory.m_8020_((Integer)entry2.getKey())))) {
-                                        throw new IllegalStateException("inventory changed");
-                                    }
-                                }
-
-                                if (entity.m_213877_() || compoundTag.m_128423_("ShooterLostItemsV1") != listTag) {
-                                    throw new IllegalStateException();
-                                }
-
-                                compoundTag.m_128365_("ShooterLostItemsV1", listTag1);
-                            } catch (RuntimeException runtimeException) {
-                                for (Entry entry3 : linkedHashMap2.entrySet()) {
-                                    if (inventory.m_8020_((Integer)entry3.getKey()) != entry3.getValue()) {
-                                        inventory.m_6836_((Integer)entry3.getKey(), (ItemStack)entry3.getValue());
-                                    }
-                                }
-
-                                return -1;
-                            }
-
-                            if (listTag1.isEmpty()) {
-                                RecoveryMarks.of(serverPlayer.m_284548_()).forget(entity.m_20148_());
-                                entity.m_146870_();
-                            }
-
-                            inventory.m_6596_();
-                            serverPlayer.f_36095_.m_38946_();
-                            return i;
-                        }
-
-                        return -1;
-                    }
-
-                    Tag tag = (Tag)iterator.next();
-                    if (tag instanceof CompoundTag) {
-                        compoundTag1 = (CompoundTag)tag;
-                        try {
-                            itemStack = ItemStack.m_41712_(compoundTag1.m_6426_());
-                            break;
-                        } catch (RuntimeException runtimeException1) {
-                            listTag1.add(compoundTag1);
-                        }
-                    } else {
-                        listTag1.add(tag);
-                    }
-                }
-
-                if (!itemStack.m_41619_() && compoundTag1.equals(encode(itemStack))) {
-                    var linkedHashMap1 = new LinkedHashMap<>(linkedHashMap);
-                    int j = stage(serverPlayer, inventory, linkedHashMap, itemStack);
-                    if (j == itemStack.m_41613_()) {
-                        listTag1.add(compoundTag1);
-                    } else {
-                        if (j > 0) {
-                            CompoundTag compoundTag2 = encode(itemStack.m_255036_(j));
-                            if (compoundTag2 == null) {
-                                linkedHashMap = linkedHashMap1;
-                                listTag1.add(compoundTag1);
-                                continue;
-                            }
-
-                            listTag1.add(compoundTag2);
-                        }
-
-                        i += itemStack.m_41613_() - j;
-                    }
+            if (playerInteractEvent.getHand() == InteractionHand.MAIN_HAND && canOpen(serverPlayer, entity)) {
+                // Whole-container pickup belongs to the next stage. Never sweep the contents
+                // when the player intended to carry the intact bag.
+                if (serverPlayer.m_6144_()) {
+                    serverPlayer.m_5661_(Component.m_237113_("Подбор целого рюкзака пока недоступен."), true);
                 } else {
-                    listTag1.add(compoundTag1);
+                    ListTag current=contents(entity);
+                    if (current!=null && current.isEmpty()) {
+                        retireEmpty(serverPlayer,entity,current);
+                        serverPlayer.m_5661_(Component.m_237113_("Рюкзак пуст."),true);
+                    } else RecoveryMenu.open(serverPlayer, entity);
                 }
             }
+        }
+    }
+
+    static boolean accessible(ServerPlayer player, Entity entity) {
+        return entity != null && bag(entity) && Reentry.inScope(player)
+            && !Reentry.guarded(player) && player.m_6084_() && !player.m_213877_()
+            && !entity.m_213877_() && player.m_284548_() == entity.m_9236_()
+            && player.m_284548_().m_8791_(entity.m_20148_()) == entity
+            && player.m_20280_(entity) <= 20.25 && player.m_142582_(entity)
+            && player.f_36095_.getClass() == InventoryMenu.class
+            && player.f_36095_.m_142621_().m_41619_();
+    }
+
+    static boolean canOpen(ServerPlayer player, Entity entity) {
+        return accessible(player, entity) && player.f_36096_ == player.f_36095_;
+    }
+
+    static ListTag contents(Entity entity) {
+        Tag tag = entity.getPersistentData().m_128423_(ITEMS);
+        return tag instanceof ListTag list ? list : null;
+    }
+
+    /** Only exact, bounded rows can become a selectable descriptor or transfer source. */
+    static ItemStack decodeRow(Tag raw) {
+        if (!(raw instanceof CompoundTag tag) || !bounded(raw)) return ItemStack.f_41583_;
+        try {
+            ItemStack stack = ItemStack.m_41712_(tag.m_6426_());
+            return !stack.m_41619_() && stack.m_41613_() > 0 && stack.m_41613_() <= stack.m_41741_()
+                && tag.equals(encode(stack)) ? stack : ItemStack.f_41583_;
+        } catch (RuntimeException failure) {
+            return ItemStack.f_41583_;
+        }
+    }
+
+    // Bounded depth, entries and string/array sizes before recursive copy/serialization.
+    // Locked rows stay in the original list byte-for-byte; no lossy rewrite.
+    static boolean bounded(Tag raw) {
+        return spend(raw, 0, new long[]{16384, 1024});
+    }
+
+    private static boolean spend(Tag raw, int depth, long[] budget) {
+        if (raw == null || depth > 24 || --budget[1] < 0 || (budget[0] -= 16) < 0) return false;
+        if (raw instanceof CompoundTag c) {
+            if (c.m_128440_() > budget[1]) return false;
+            for (String key : c.m_128431_()) {
+                if ((budget[0] -= 3L * key.length()) < 0 || !spend(c.m_128423_(key), depth + 1, budget)) return false;
+            }
+        } else if (raw instanceof ListTag list) {
+            if (list.size() > budget[1]) return false;
+            for (Tag child : list) if (!spend(child, depth + 1, budget)) return false;
+        } else {
+            long bytes = raw instanceof net.minecraft.nbt.ByteArrayTag a ? a.size()
+                : raw instanceof net.minecraft.nbt.IntArrayTag a ? 4L * a.size()
+                : raw instanceof net.minecraft.nbt.LongArrayTag a ? 8L * a.size()
+                : raw instanceof net.minecraft.nbt.StringTag t ? 3L * t.m_7916_().length() : 16;
+            if ((budget[0] -= bytes) < 0) return false;
+        }
+        return true;
+    }
+
+    static final int MAX_MUTABLE_ROWS = 4096;
+    enum TakeResult { OK, INVALID, NO_SPACE, UNSAFE_INVENTORY }
+
+    private static void retireEmpty(ServerPlayer player, Entity entity, ListTag expected) {
+        if (!entity.m_213877_() && contents(entity)==expected && expected.isEmpty()) {
+            try { RecoveryMarks.of(player.m_284548_()).forget(entity.m_20148_()); }
+            finally { entity.m_146870_(); }
+        }
+    }
+
+    /** One selected stack and exact requested quantity, never an automatic bag sweep. */
+    static TakeResult takeSelected(ServerPlayer player, Entity entity, RecoveryMenu menu,
+                                ListTag expected, int index, Tag exact, int quantity) {
+        if (!accessible(player, entity) || player.f_36096_ != menu
+                || !menu.m_142621_().m_41619_() || expected == null || contents(entity) != expected
+                || expected.size() > MAX_MUTABLE_ROWS || index < 0 || index >= expected.size()
+                || quantity < 1 || exact == null || !bounded(expected.get(index))
+                || !exact.equals(expected.get(index))) return TakeResult.INVALID;
+        UUID bagId = entity.m_20148_(), playerId = player.m_20148_();
+        if (!busy.add(bagId)) return TakeResult.INVALID;
+        if (!claimants.add(playerId)) { busy.remove(bagId); return TakeResult.INVALID; }
+        try {
+            ItemStack stack = decodeRow(exact);
+            if (stack.m_41619_() || quantity > stack.m_41613_()) return TakeResult.INVALID;
+            ItemStack selected = stack.m_255036_(quantity);
+            CompoundTag remainder = quantity == stack.m_41613_() ? null
+                : encode(stack.m_255036_(stack.m_41613_() - quantity));
+            if (quantity < stack.m_41613_() && remainder == null) return TakeResult.INVALID;
+            Inventory inventory = player.m_150109_();
+            ItemStack[] before = new ItemStack[36], copies = new ItemStack[36];
+            for (int i = 0; i < 36; i++) {
+                before[i] = inventory.m_8020_(i);
+                Tag nested = before[i].m_41783_();
+                // Fail closed on an unsafe inventory snapshot rather than copy an unbounded tag.
+                if (nested != null && !bounded(nested)) return TakeResult.UNSAFE_INVENTORY;
+                copies[i] = before[i].m_41777_();
+            }
+            LinkedHashMap<Integer, ItemStack> plan = new LinkedHashMap<>();
+            if (stage(player, inventory, plan, selected) != 0 || plan.isEmpty()) return TakeResult.NO_SPACE;
+            LinkedHashMap<Integer, CompoundTag> verify = new LinkedHashMap<>();
+            for (var change : plan.entrySet()) {
+                CompoundTag encoded = encode(change.getValue());
+                if (encoded == null) return TakeResult.INVALID;
+                verify.put(change.getKey(), encoded);
+            }
+            if (!accessible(player, entity) || player.f_36096_ != menu || contents(entity) != expected
+                    || index >= expected.size() || !bounded(expected.get(index))
+                    || !exact.equals(expected.get(index))) return TakeResult.INVALID;
+            for (int i = 0; i < 36; i++) if (inventory.m_8020_(i) != before[i]
+                    || !same(copies[i],before[i])) return TakeResult.INVALID;
+            ListTag next = new ListTag();
+            Tag[] rawRows = new Tag[expected.size()];
+            for (int i = 0; i < expected.size(); i++) {
+                rawRows[i] = expected.get(i);
+                if (i != index) next.add(rawRows[i]); // preserve every raw locked row
+                else if (remainder != null) next.add(remainder);
+            }
+            try {
+                for (var change : plan.entrySet()) inventory.m_6836_(change.getKey(), change.getValue());
+                for (var check : verify.entrySet()) {
+                    if (!check.getValue().equals(encode(inventory.m_8020_(check.getKey()))))
+                        throw new IllegalStateException("inventory changed");
+                }
+                if (!accessible(player, entity) || player.f_36096_ != menu || contents(entity) != expected
+                        || expected.size() != rawRows.length || !bounded(expected.get(index)) || !exact.equals(expected.get(index)))
+                    throw new IllegalStateException("recovery changed");
+                for (int i = 0; i < rawRows.length; i++) if (expected.get(i) != rawRows[i]) throw new IllegalStateException("recovery row changed");
+                for (int i = 0; i < 36; i++) if (!plan.containsKey(i) &&
+                        (inventory.m_8020_(i) != before[i] || !same(copies[i],before[i])))
+                    throw new IllegalStateException("other inventory slot changed");
+                entity.getPersistentData().m_128365_(ITEMS, next);
+            } catch (RuntimeException failure) {
+                for (Integer slot : plan.keySet()) if (inventory.m_8020_(slot) != before[slot])
+                    inventory.m_6836_(slot, before[slot]);
+                return TakeResult.INVALID;
+            }
+            if (next.isEmpty()) retireEmpty(player,entity,next);
+            inventory.m_6596_();
+            player.f_36095_.m_38946_();
+            return TakeResult.OK;
+        } finally {
+            busy.remove(bagId);
+            claimants.remove(playerId);
         }
     }
 
