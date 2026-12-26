@@ -11,7 +11,9 @@
     "RecoverySealSlots",
     "RecoverySealInventory",
     "RecoverySealTarget",
-    "RecoverySealHopper"
+    "RecoverySealHopper",
+    "RecoveryBodyDimensions",
+    "RecoveryBodyBounds"
   ],
   "client": [
     "FieldCamera",

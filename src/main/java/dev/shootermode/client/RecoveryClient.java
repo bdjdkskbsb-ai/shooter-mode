@@ -2,6 +2,7 @@ package dev.shootermode.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.shootermode.net.Net;
+import dev.shootermode.survival.RestingRecoveryBody;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -113,9 +114,13 @@ public final class RecoveryClient {
                     if (!interaction.m_213877_()
                         && interaction.m_9236_() == minecraft.f_91073_
                         && !(minecraft.f_91074_.m_20280_(interaction) > 2304.0)
-                        && interaction.m_7770_() != null
-                        && "Рюкзак · ПКМ".equals(interaction.m_7770_().getString())) {
-                        RecoveryPackVisual.render(minecraft, interaction, poseStack, camera, vec3);
+                        && interaction.m_7770_() != null) {
+                        var axis=RestingRecoveryBody.visualAxis(interaction);
+                        if(axis!=null) {
+                            if(renderLevelStageEvent.getFrustum().m_113029_(interaction.m_20191_()))
+                                RecoveryBodyVisual.render(minecraft,interaction,axis,poseStack,camera,vec3);
+                        } else if("Рюкзак · ПКМ".equals(interaction.m_7770_().getString()))
+                            RecoveryPackVisual.render(minecraft, interaction, poseStack, camera, vec3);
                     }
                 }
             }

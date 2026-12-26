@@ -222,5 +222,11 @@
   "gui.shootermode.recovery.drop_outside": "Shift+ПКМ — забрать целиком. Разложить содержимое можно в полевом режиме.",
   "gui.shootermode.recovery.return_pending": "Не удалось положить или выбросить предмет. Он безопасно сохранён до следующей попытки.",
   "gui.shootermode.recovery.return_restored": "Сохранённый предмет возвращён.",
-  "gui.shootermode.recovery.return_reserve": "Возврат предметов временно заблокирован. Предмет остался в ячейке; используйте прямой перенос или освободите место."
+  "gui.shootermode.recovery.return_reserve": "Возврат предметов временно заблокирован. Предмет остался в ячейке; используйте прямой перенос или освободите место.",
+  "entity.shootermode.recovery_body_x": "Тело · ПКМ",
+  "entity.shootermode.recovery_body_z": "Тело · ПКМ",
+  "gui.shootermode.recovery.body.title": "ВЕЩИ ТЕЛА",
+  "gui.shootermode.recovery.body.open_hint": "ПКМ — открыть вещи тела. Рюкзак выбирается внутри.",
+  "gui.shootermode.recovery.body.row_hint": "Рюкзак можно забрать отдельной записью",
+  "gui.shootermode.recovery.body.large": "Слишком много записей для переноса"
 }

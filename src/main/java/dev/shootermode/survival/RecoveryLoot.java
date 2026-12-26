@@ -102,7 +102,8 @@ public final class RecoveryLoot {
         }
         if (!drops.isEmpty()) {
             Candidate candidate = new Candidate(event, source.m_20148_(), source.m_20185_(), source.m_20186_(),
-                source.m_20189_(), source.m_20183_(), List.copyOf(drops.values()), npc);
+                source.m_20189_(), source.m_20183_(), List.copyOf(drops.values()), npc,
+                RestingRecoveryBody.fromYaw(source.m_146908_()));
             pending.computeIfAbsent(level, key -> new LinkedHashMap<>()).putIfAbsent(candidate.owner, candidate);
         }
     }
@@ -155,14 +156,21 @@ public final class RecoveryLoot {
             && Double.isFinite(candidate.x + candidate.y + candidate.z)
             && !candidate.drops.stream().noneMatch(itemEntity1 -> present(serverLevel, itemEntity1))) {
             EntityType entityType = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("minecraft:interaction"));
-            if (entityType != null && entityType.m_20615_(serverLevel) instanceof Interaction interaction) {
-                interaction.m_6034_(candidate.x, candidate.y, candidate.z);
-                interaction.m_6593_(Component.m_237113_("Рюкзак · ПКМ"));
-                CompoundTag compoundTag1 = interaction.getPersistentData();
-                compoundTag1.m_128362_("ShooterLostOwnerV1", candidate.owner);
-                if (candidate.npc) compoundTag1.m_128379_(NPC,true);
+            if (entityType != null && entityType.m_20615_(serverLevel) instanceof Interaction first) {
+                Interaction interaction=first;
                 ListTag listTag = new ListTag();
-                compoundTag1.m_128365_("ShooterLostItemsV1", listTag);
+                initializeDeathTarget(interaction,candidate,listTag);
+                Set<UUID> sourceDrops = new HashSet<>();
+                for (ItemEntity item:candidate.drops) sourceDrops.add(item.m_20148_());
+                if (RestingRecoveryBody.clearSupport(serverLevel,candidate.x,candidate.y,candidate.z,
+                        candidate.axis,candidate.owner,sourceDrops)
+                        && !RestingRecoveryBody.prepare(interaction,candidate.axis)) {
+                    // The larger target is not verified: keep a fresh ordinary
+                    // recovery bag, never spawn a mismatched body or two targets.
+                    if (!(entityType.m_20615_(serverLevel) instanceof Interaction fallback)) return;
+                    interaction=fallback;
+                    initializeDeathTarget(interaction,candidate,listTag);
+                }
                 if (serverLevel.m_7967_(interaction) && serverLevel.m_8791_(interaction.m_20148_()) == interaction && !interaction.m_213877_()) {
                     for (ItemEntity itemEntity : candidate.drops) {
                         if (present(serverLevel, itemEntity) && !interaction.m_213877_()
@@ -187,6 +195,15 @@ public final class RecoveryLoot {
         }
     }
 
+    private static void initializeDeathTarget(Interaction interaction, RecoveryLoot.Candidate candidate,ListTag rows) {
+        interaction.m_6034_(candidate.x,candidate.y,candidate.z);
+        interaction.m_6593_(Component.m_237113_(NAME));
+        CompoundTag data=interaction.getPersistentData();
+        data.m_128362_(OWNER,candidate.owner);
+        if(candidate.npc) data.m_128379_(NPC,true);
+        data.m_128365_(ITEMS,rows);
+    }
+
     static boolean bag(Entity entity) {
         return entity instanceof Interaction
             && entity.getPersistentData().m_128403_("ShooterLostOwnerV1")
@@ -202,6 +219,7 @@ public final class RecoveryLoot {
         }
         if (!entityJoinLevelEvent.isCanceled() && entityJoinLevelEvent.getLevel() instanceof ServerLevel serverLevel && bag(entityJoinLevelEvent.getEntity())) {
             Entity entity = entityJoinLevelEvent.getEntity();
+            if (entity instanceof Interaction interaction) RestingRecoveryBody.restore(interaction);
             if (!entity.getPersistentData().m_128471_(NPC)
                     && entity.getPersistentData().m_128423_("ShooterLostItemsV1") instanceof ListTag listTag && !listTag.isEmpty()) {
                 RecoveryMarks.of(serverLevel).note(entity.m_20148_(), entity.getPersistentData().m_128342_("ShooterLostOwnerV1"), entity.m_20183_());
@@ -255,6 +273,10 @@ public final class RecoveryLoot {
             }
             if (canOpen(serverPlayer, entity)) {
                 if (serverPlayer.m_6144_()) {
+                    if (RestingRecoveryBody.isBody(entity)) {
+                        serverPlayer.m_5661_(Component.m_237115_("gui.shootermode.recovery.body.open_hint"),true);
+                        return;
+                    }
                     WholeResult result=takeWhole(serverPlayer,entity);
                     serverPlayer.m_5661_(Component.m_237115_("gui.shootermode.recovery.whole."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
                 } else {
@@ -455,7 +477,7 @@ public final class RecoveryLoot {
 
     /** One legal cargo slot receives an intact sealed item; never distribute rows. */
     static WholeResult takeWhole(ServerPlayer player, Entity entity) {
-        if (!canOpen(player,entity)) return WholeResult.INVALID;
+        if (!canOpen(player,entity) || RestingRecoveryBody.isBody(entity)) return WholeResult.INVALID;
         UUID id=entity.m_20148_(), who=player.m_20148_();
         if (!busy.add(id)) return WholeResult.INVALID;
         if (!claimants.add(who)) { busy.remove(id); return WholeResult.INVALID; }
@@ -721,6 +743,6 @@ public final class RecoveryLoot {
         } finally {busy.remove(id);}
     }
 
-    private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops, boolean npc) {
+    private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops, boolean npc, RestingRecoveryBody.Axis axis) {
     }
 }

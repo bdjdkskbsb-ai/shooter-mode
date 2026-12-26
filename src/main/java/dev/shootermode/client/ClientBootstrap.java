@@ -39,6 +39,7 @@ public final class ClientBootstrap {
     public static void init(IEventBus iEventBus) {
         RecoveryClient.register();
         iEventBus.addListener(RecoveryPackVisual::registerModels);
+        iEventBus.addListener(RecoveryBodyVisual::registerModels);
         BoardClient.register();
         FieldMovementKeys.register();
         SurvivalControls.register();

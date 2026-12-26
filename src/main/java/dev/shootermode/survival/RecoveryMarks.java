@@ -79,13 +79,13 @@ public final class RecoveryMarks extends SavedData {
                     JsonObject jsonObject = new JsonObject();
                     jsonObject.addProperty("id", uUID2.toString());
                     jsonObject.addProperty("kind", "marker");
-                    jsonObject.addProperty("label", "Потерянный рюкзак");
+                    jsonObject.addProperty("label", "Потерянные вещи");
                     jsonObject.addProperty("x", mark.x);
                     jsonObject.addProperty("z", mark.z);
                     jsonObject.addProperty("dim", "minecraft:overworld");
                     jsonObject.addProperty("exact", true);
                     jsonObject.addProperty("radius", 0);
-                    jsonObject.addProperty("body", "ПКМ — открыть. Shift+ПКМ — забрать целиком. Рюкзак доступен всем.");
+                    jsonObject.addProperty("body", "ПКМ — открыть. Рюкзак на земле: Shift+ПКМ. Вещи тела — из меню. Лут доступен всем.");
                     jsonArray.add(jsonObject);
                 }
             });

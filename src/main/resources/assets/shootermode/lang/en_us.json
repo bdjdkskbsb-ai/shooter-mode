@@ -222,5 +222,11 @@
   "gui.shootermode.recovery.drop_outside": "Shift+right-click to take intact. Deploy contents in field mode.",
   "gui.shootermode.recovery.return_pending": "Could not place or drop the item. It is safely retained for another attempt.",
   "gui.shootermode.recovery.return_restored": "The retained item was restored.",
-  "gui.shootermode.recovery.return_reserve": "Item return is temporarily blocked. The item stays in its cell; use direct move or clear space."
+  "gui.shootermode.recovery.return_reserve": "Item return is temporarily blocked. The item stays in its cell; use direct move or clear space.",
+  "entity.shootermode.recovery_body_x": "Body · RMB",
+  "entity.shootermode.recovery_body_z": "Body · RMB",
+  "gui.shootermode.recovery.body.title": "BODY ITEMS",
+  "gui.shootermode.recovery.body.open_hint": "RMB to inspect body items. Choose the backpack inside.",
+  "gui.shootermode.recovery.body.row_hint": "Backpack can be selected separately",
+  "gui.shootermode.recovery.body.large": "Too many rows for safe transfer"
 }
