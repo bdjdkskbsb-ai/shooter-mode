@@ -51,7 +51,7 @@ final class SupplyAccount {
         SupplyAccount.Quote quote = new SupplyAccount.Quote(UUID.randomUUID().toString(), balance(compoundTag), Map.copyOf(StartupWarehouse.read(compoundTag)), WarehouseIntegrity.snapshot(compoundTag),
             problem == null, SurvivalLaunch.devicePrepProblem(serverPlayer) == null,
             SurvivalLaunch.economySession(serverPlayer), SurvivalEvents.activeIn(serverPlayer.m_284548_()),
-            null,"",Set.of());
+            null,"",Set.of(),Map.of());
         slots.put(serverPlayer, PersonalStock.snapshot(serverPlayer, compoundTag));
         quotes.put(serverPlayer, quote);
         jsonObject.addProperty("quote", quote.id);
@@ -69,6 +69,7 @@ final class SupplyAccount {
         jsonObject.add("board", jsonObject1);
         Readiness.describe(serverPlayer, jsonObject, null);
         bindFinalMoveQuote(serverPlayer,moveRootAtIssue,moveProjectionAtIssue,jsonObject,quote);
+        bindFinalSaleQuote(serverPlayer,moveRootAtIssue,moveProjectionAtIssue,jsonObject);
     }
 
     private static JsonObject moveProjection(JsonObject response) {
@@ -160,11 +161,64 @@ final class SupplyAccount {
             if(quotes.get(player)!=quote || slots.get(player)!=snapshot || !rootAtIssue.equals(now)
                 || !snapshot.equals(PersonalStock.snapshot(player,now)))throw new IllegalArgumentException();
             quotes.put(player,new Quote(quote.id(),quote.balance(),quote.stock(),quote.raw(),quote.economy(),quote.device(),
-                quote.session(),quote.active(),rootAtIssue,revision,parsed.moveRows()));
+                quote.session(),quote.active(),rootAtIssue,revision,parsed.moveRows(),Map.of()));
         } catch(RuntimeException invalid) {
             // Ordinary quote/snapshot was already issued; only the narrow move grant is absent.
             if(view!=null)view.add("moveRows",new JsonArray());
         }
+    }
+
+    /** Sale authority is issued only from the already validated final D2 response,
+     * then independently checked against fresh actual ordinary raw rows and price. */
+    private static void bindFinalSaleQuote(ServerPlayer player,CompoundTag rootAtIssue,JsonObject projectionAtIssue,JsonObject response) {
+        response.add("selectiveSaleSources",new JsonArray());
+        try {
+            Quote quote=quotes.get(player);
+            PersonalStock.Snapshot snapshot=slots.get(player);
+            CompoundTag actual=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            if(quote==null || quote.moveRoot()==null || quote.moveRows().isEmpty() || !quote.economy() || !quote.device()
+                || rootAtIssue==null || projectionAtIssue==null || !rootAtIssue.equals(actual) || !quote.moveRoot().equals(actual)
+                || !projectionAtIssue.equals(moveProjection(response)) || !moveBoolean(response,"economyEnabled")
+                || !moveBoolean(response,"devicePrepEnabled") || !quote.id().equals(moveText(response,"quote",36))
+                || !selectiveMoveCurrent(player,actual,response,quote) || !PrepSale.selectiveEligible(player)
+                || SurvivalLaunch.economyProblem(player)!=null || !SelectiveWarehouseSale.canonicalBalance(actual))return;
+            CatalogBrowse.Snapshot current=CatalogBrowse.snapshot();
+            JsonObject header=response.getAsJsonObject("catalogHeader");
+            if(header.size()!=3 || !"OK".equals(moveText(header,"status",16)) || moveTotal(header)!=current.total()
+                || !quote.moveRevision().equals(moveText(header,"revision",64)) || !quote.moveRevision().equals(current.revision())
+                || !quote.moveRows().equals(WarehouseIntegrity.selectiveMoveRows(actual,current.available().keySet())))return;
+            Map<String,SelectiveWarehouseSale.Row> rows=SelectiveWarehouseSale.rows(actual,current.available());
+            if(rows.isEmpty() || !quote.moveRows().containsAll(rows.keySet()))return;
+            // Validate the final stored display again against the actual authoritative
+            // projection. Never reconstruct a missing purchased stack from a descriptor.
+            JsonObject storedWire=response.getAsJsonObject("stored"), expectedStored=new JsonObject();
+            PersonalStock.describe(actual,expectedStored);
+            if(moveBoolean(expectedStored,"stockLocked") || !storedWire.equals(expectedStored.get("stored")) || storedWire.size()>54)return;
+            Map<String,net.minecraft.world.item.ItemStack> stored=new LinkedHashMap<>();
+            for(var entry:storedWire.entrySet()) {
+                var stack=KitUtil.decode(moveText(storedWire,entry.getKey(),2048));
+                if(stack==null || stack.m_41619_())return;stored.put(entry.getKey(),stack);
+            }
+            OwnedWarehouseView parsed=OwnedWarehouseView.read(response,stored);
+            if(!"UNAVAILABLE".equals(parsed.reason()) || parsed.hidden() || !parsed.purchaseWhileLocked()
+                || !parsed.moveRows().equals(quote.moveRows()))return;
+            JsonArray wire=SelectiveWarehouseSale.wire(rows);
+            JsonObject projected=response.deepCopy();projected.add("selectiveSaleSources",wire);
+            if(!SelectiveWarehouseSale.read(projected,parsed,stored).equals(rows))return;
+            CatalogBrowse.Snapshot again=CatalogBrowse.snapshot();
+            CompoundTag now=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            if(!current.revision().equals(again.revision()) || !current.available().equals(again.available())
+                || !selectiveMoveCurrent(player,now,response,quote) || slots.get(player)!=snapshot
+                || !PrepSale.selectiveEligible(player) || !rootAtIssue.equals(now)
+                || !projectionAtIssue.equals(moveProjection(response))
+                || !rows.equals(SelectiveWarehouseSale.rows(now,again.available())))return;
+            // Recheck after the last row/provider-dependent computation, not only before it.
+            CompoundTag finalRoot=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            if(!selectiveMoveCurrent(player,finalRoot,response,quote) || !PrepSale.selectiveEligible(player)
+                || !projectionAtIssue.equals(moveProjection(response)) || quotes.get(player)!=quote || slots.get(player)!=snapshot
+                || !rootAtIssue.equals(player.getPersistentData().m_128469_(PersonalStock.ROOT)))return;
+            response.add("selectiveSaleSources",wire);quotes.put(player,quote.withSaleRows(rows));
+        } catch(RuntimeException invalid) {response.add("selectiveSaleSources",new JsonArray());}
     }
 
     private static boolean quoted(ServerPlayer serverPlayer, CompoundTag compoundTag, JsonObject jsonObject) {
@@ -316,6 +370,41 @@ final class SupplyAccount {
         } catch(RuntimeException invalid) { return WarehouseIntegrity.LOCK; }
     }
 
+    /** A single quote-bound ordinary warehouse sale. No generic economy or transfer route. */
+    static String selectiveSale(ServerPlayer player,JsonObject request,CompoundTag root) {
+        try {
+            Set<String> keys=request.has("a") ? Set.of("a","stage","waves","breach","quote","revision","selectiveSale")
+                : Set.of("stage","quote","revision","selectiveSale");
+            if(!request.keySet().equals(keys) || !"warehouse".equals(moveText(request,"stage",16)))return "Выберите одну операцию.";
+            if(request.has("a") && (!"survivalStart".equals(moveText(request,"a",20))
+                || !request.get("waves").isJsonPrimitive() || !request.get("waves").getAsJsonPrimitive().isBoolean()
+                || !request.get("breach").isJsonPrimitive() || !request.get("breach").getAsJsonPrimitive().isBoolean()))return WarehouseIntegrity.LOCK;
+            String idQuote=moveText(request,"quote",36),revision=moveText(request,"revision",64);
+            JsonObject operation=request.getAsJsonObject("selectiveSale");
+            if(!operation.keySet().equals(Set.of("source","key","n","from","unit")) || !CatalogBrowse.quote(idQuote) || !CatalogBrowse.revision(revision))return WarehouseIntegrity.LOCK;
+            String source=moveText(operation,"source",8),key=moveText(operation,"key",16);
+            int n=moveNumber(operation,"n",127),from=moveNumber(operation,"from",108),unit=moveNumber(operation,"unit",999);
+            Quote quote=quotes.get(player);
+            if(!selectiveMoveCurrent(player,root,request,quote) || !quote.economy() || !PrepSale.selectiveEligible(player)
+                || SurvivalLaunch.economyProblem(player)!=null || !revision.equals(quote.moveRevision()))return WarehouseIntegrity.LOCK;
+            SelectiveWarehouseSale.Row row=quote.saleRows().get(key);
+            if(row==null || !row.source().equals(source) || row.anchor()!=from || row.unit()!=unit || n>row.count())return WarehouseIntegrity.LOCK;
+            CatalogBrowse.Snapshot current=CatalogBrowse.snapshot();
+            if(!revision.equals(current.revision()) || !quote.moveRows().equals(WarehouseIntegrity.selectiveMoveRows(root,current.available().keySet()))
+                || !quote.saleRows().equals(SelectiveWarehouseSale.rows(root,current.available())))return WarehouseIntegrity.LOCK;
+            CompoundTag before=root.m_6426_(),next=SelectiveWarehouseSale.plan(before,row,n,current.available());
+            if(next==null)return "Предмет нельзя продать или баланс полон. Склад сохранён.";
+            CatalogBrowse.Snapshot again=CatalogBrowse.snapshot();
+            CompoundTag actual=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            if(!current.revision().equals(again.revision()) || !current.available().equals(again.available())
+                || !selectiveMoveCurrent(player,actual,request,quote) || !PrepSale.selectiveEligible(player)
+                || SurvivalLaunch.economyProblem(player)!=null || !quote.moveRows().equals(WarehouseIntegrity.selectiveMoveRows(actual,again.available().keySet()))
+                || !quote.saleRows().equals(SelectiveWarehouseSale.rows(actual,again.available())) || !before.equals(actual)
+                || !StartupWarehouse.commitRoot(player,before,next))return WarehouseIntegrity.LOCK;
+            quotes.remove(player);slots.remove(player);return "";
+        } catch(RuntimeException invalid) {return WarehouseIntegrity.LOCK;}
+    }
+
     /** Exact detached feasibility shared by review and settlement. Neither validation nor
      * seal on the detached copy modifies live owner data, quotes or snapshots. */
     record PurchasePlan(CompoundTag before, CompoundTag next, String problem, boolean selective) {
@@ -386,6 +475,10 @@ final class SupplyAccount {
     }
 
     static void preview(ServerPlayer serverPlayer, JsonObject jsonObject, StartupWarehouse.Plan plan) {
+        // A later preparation-plan presentation cannot retain a dedicated sale grant.
+        jsonObject.add("selectiveSaleSources",new JsonArray());
+        Quote quote=quotes.get(serverPlayer);
+        if(quote!=null && !quote.saleRows().isEmpty())quotes.put(serverPlayer,quote.withSaleRows(Map.of()));
         JsonArray jsonArray = new JsonArray();
 
         for (StartupWarehouse.Slot slot : plan.slots()) {
@@ -403,6 +496,9 @@ final class SupplyAccount {
         Readiness.describe(serverPlayer, jsonObject, plan);
     }
 
-    private record Quote(String id, int balance, Map<String, Integer> stock, WarehouseIntegrity.Snapshot raw, boolean economy, boolean device, long session, boolean active, CompoundTag moveRoot, String moveRevision, Set<String> moveRows) {
+    private record Quote(String id, int balance, Map<String, Integer> stock, WarehouseIntegrity.Snapshot raw, boolean economy, boolean device, long session, boolean active, CompoundTag moveRoot, String moveRevision, Set<String> moveRows, Map<String,SelectiveWarehouseSale.Row> saleRows) {
+        Quote withSaleRows(Map<String,SelectiveWarehouseSale.Row> rows) {
+            return new Quote(id,balance,stock,raw,economy,device,session,active,moveRoot,moveRevision,moveRows,Map.copyOf(rows));
+        }
     }
 }
