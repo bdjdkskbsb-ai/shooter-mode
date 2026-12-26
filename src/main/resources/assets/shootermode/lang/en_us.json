@@ -208,5 +208,19 @@
   "gui.shootermode.prep_pause.retry": "No response. Retry",
   "gui.shootermode.prep_pause.unavailable": "Preparation unavailable",
   "gui.shootermode.prep_pause.settings": "Full settings are unavailable during preparation.",
-  "gui.shootermode.prep_pause.draft": "Disconnect unavailable with a report draft. Return to preparation."
+  "gui.shootermode.prep_pause.draft": "Disconnect unavailable with a report draft. Return to preparation.",
+  "item.shootermode.sealed_recovery_backpack": "Sealed recovery backpack",
+  "item.shootermode.sealed_recovery_backpack.hint": "Right-click it in your field inventory to deploy",
+  "item.shootermode.sealed_recovery_backpack.drop": "Drop on ground to deploy; cannot be equipped",
+  "gui.shootermode.recovery.whole.ok": "Backpack carried intact. Right-click it in your inventory to deploy.",
+  "gui.shootermode.recovery.whole.no_space": "No free 2 × 2 cargo area. The backpack remains on the ground.",
+  "gui.shootermode.recovery.whole.invalid": "The backpack is too large, empty, has unavailable rows, or changed. Its contents remain.",
+  "gui.shootermode.recovery.deploy.ok": "Backpack deployed nearby. Close the inventory to search.",
+  "gui.shootermode.recovery.deploy.invalid": "The backpack changed or is unavailable.",
+  "gui.shootermode.recovery.deploy.no_ground": "No clear ground nearby. The backpack remains in your inventory.",
+  "gui.shootermode.recovery.drop_blocked": "Backpack retained. Shift+right-click to take it into a free 2 × 2 cargo area.",
+  "gui.shootermode.recovery.drop_outside": "Shift+right-click to take intact. Deploy contents in field mode.",
+  "gui.shootermode.recovery.return_pending": "Could not place or drop the item. It is safely retained for another attempt.",
+  "gui.shootermode.recovery.return_restored": "The retained item was restored.",
+  "gui.shootermode.recovery.return_reserve": "Item return is temporarily blocked. The item stays in its cell; use direct move or clear space."
 }
