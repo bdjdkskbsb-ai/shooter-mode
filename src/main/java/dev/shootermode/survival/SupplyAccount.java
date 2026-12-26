@@ -146,19 +146,30 @@ final class SupplyAccount {
 
     /** Exact detached feasibility shared by review and settlement. Neither validation nor
      * seal on the detached copy modifies live owner data, quotes or snapshots. */
-    record PurchasePlan(CompoundTag before, CompoundTag next, String problem) {
-        static PurchasePlan no(String problem) { return new PurchasePlan(null,null,problem); }
+    record PurchasePlan(CompoundTag before, CompoundTag next, String problem, boolean selective) {
+        static PurchasePlan no(String problem) { return new PurchasePlan(null,null,problem,false); }
     }
 
-    static PurchasePlan preflight(CompoundTag root, StarterShop.Result result) {
+    static PurchasePlan preflight(CompoundTag root, StarterShop.Result result, Map<String, StarterShop.Offer> live) {
         if (result.problem()!=null) return PurchasePlan.no(result.problem());
         CompoundTag before=root.m_6426_();
-        if (result.orders().isEmpty()) return new PurchasePlan(before,before,null);
-        if (!WarehouseIntegrity.mutable(before)) return PurchasePlan.no(WarehouseIntegrity.LOCK);
+        if (result.orders().isEmpty()) return new PurchasePlan(before,before,null,false);
         var counts=new LinkedHashMap<>(StartupWarehouse.read(before));
+        boolean selective=!live.keySet().containsAll(counts.keySet());
+        if (selective) {
+            try {
+                if (!live.equals(StarterShop.available()) || WarehouseIntegrity.selectiveLockedRows(before,live.keySet()).isEmpty())
+                    return PurchasePlan.no(WarehouseIntegrity.LOCK);
+            } catch (RuntimeException unavailable) {
+                return PurchasePlan.no(WarehouseIntegrity.LOCK);
+            }
+        } else if (!WarehouseIntegrity.mutable(before)) return PurchasePlan.no(WarehouseIntegrity.LOCK);
         long cost=0L;
         for (StarterShop.Order order:result.orders()) {
-            StarterShop.Offer offer=order.offer();int n=counts.getOrDefault(offer.id(),0)+order.quantity();
+            StarterShop.Offer offer=order.offer();
+            if (selective && (!offer.equals(live.get(offer.id())) || !StarterShop.knownPurchasable(offer.id()) || order.quantity()<1))
+                return PurchasePlan.no(WarehouseIntegrity.LOCK);
+            int n=counts.getOrDefault(offer.id(),0)+order.quantity();
             if(n>offer.max())return PurchasePlan.no("На складе уже достигнут лимит этой позиции.");
             counts.put(offer.id(),n);cost+=(long)offer.price()*order.quantity();
         }
@@ -168,11 +179,12 @@ final class SupplyAccount {
         var positions=StartupWarehouse.placements(before,counts);
         if(!PersonalStock.available(before)||positions.size()!=counts.size()+PersonalStock.ids(before).size()||!WarehouseGrid.valid(positions))return PurchasePlan.no("Склад заполнен.");
         CompoundTag next=before.m_6426_();
-        if(!WarehouseIntegrity.seal(next,counts,positions))return PurchasePlan.no(WarehouseIntegrity.LOCK);
+        if(!(selective ? WarehouseIntegrity.sealSelectivePurchase(before,next,counts,positions,live.keySet())
+            : WarehouseIntegrity.seal(next,counts,positions)))return PurchasePlan.no(WarehouseIntegrity.LOCK);
         next.m_128405_("shootermode_survival_credit_v2",credit-(int)cost);
         next.m_128379_("shootermode_survival_class_claimed",true);
         if(!counts.equals(StartupWarehouse.read(next)))return PurchasePlan.no("Склад изменился. Обновите данные.");
-        return new PurchasePlan(before,next,null);
+        return new PurchasePlan(before,next,null,selective);
     }
 
     static String purchase(ServerPlayer serverPlayer, JsonObject request, CompoundTag root) {
@@ -184,8 +196,19 @@ final class SupplyAccount {
         StarterShop.Result result=StarterShop.validate(request,false,current.available());
         if(result.problem()!=null)return result.problem();
         if(result.orders().isEmpty())return "";
-        PurchasePlan plan=preflight(root,result);
+        PurchasePlan plan=preflight(root,result,current.available());
         if(plan.problem()!=null)return plan.problem();
+        if(plan.selective()) {
+            // Revalidate the exact authoritative catalog and the current owner/session
+            // immediately before committing the detached purchase. No other gate changes.
+            try {
+                CatalogBrowse.Snapshot again=CatalogBrowse.snapshot();
+                if(!current.revision().equals(again.revision()) || !current.available().equals(again.available())
+                    || !catalogCurrent(serverPlayer,root,request)
+                    || WarehouseIntegrity.selectiveLockedRows(root,again.available().keySet()).isEmpty())
+                    return WarehouseIntegrity.LOCK;
+            } catch(RuntimeException unavailable) { return WarehouseIntegrity.LOCK; }
+        }
         if(!quoted(serverPlayer,plan.before(),request)||!StartupWarehouse.commitRoot(serverPlayer,plan.before(),plan.next()))return WarehouseIntegrity.LOCK;
         quotes.remove(serverPlayer);slots.remove(serverPlayer);return "";
     }
