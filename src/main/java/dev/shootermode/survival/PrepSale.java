@@ -9,7 +9,6 @@ import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.PrepPackSale;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.LinkedHashSet;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +20,6 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 /** Only pre-departure trading of existing registered game goods. No client-supplied prices or item data. */
 final class PrepSale {
-    private static final String STOCK = "shootermode_survival_warehouse_v1";
     private static final String CREDIT = "shootermode_survival_credit_v2";
     private static final String ROOT = PersonalStock.ROOT;
     private static final String STALE = "Данные продажи изменились. Обновите склад.";
@@ -93,16 +91,18 @@ final class PrepSale {
                     describeOne(sources, "slot", Integer.toString(i), stack, stack.m_41613_(), bid(stack, offers));
                 }
             }
-            PersonalStock.saleItems(root).forEach((key, stack) ->
-                describeOne(sources, "stored", key, stack, stack.m_41613_(), bid(stack, offers)));
-            StartupWarehouse.read(root).forEach((key, count) -> {
-                StarterShop.Offer offer = offers.get(key);
-                int price = unit(offer);
-                if (price > 0) {
-                    ItemStack stack = StarterShop.make(offer, offer.units());
-                    if (stack.m_41613_() == offer.units()) describeOne(sources, "catalog", key, stack, count, price * offer.units());
-                }
-            });
+            if (WarehouseIntegrity.mutable(root)) {
+                PersonalStock.saleItems(root).forEach((key, stack) ->
+                    describeOne(sources, "stored", key, stack, stack.m_41613_(), bid(stack, offers)));
+                StartupWarehouse.read(root).forEach((key, count) -> {
+                    StarterShop.Offer offer = offers.get(key);
+                    int price = unit(offer);
+                    if (price > 0) {
+                        ItemStack stack = StarterShop.make(offer, offer.units());
+                        if (stack.m_41613_() == offer.units()) describeOne(sources, "catalog", key, stack, count, price * offer.units());
+                    }
+                });
+            }
             PrepPackSale.items(player).forEach((index, stack) ->
                 describeOne(sources, "pack", Integer.toString(index), stack, stack.m_41613_(), bid(stack, offers)));
         }
@@ -128,20 +128,12 @@ final class PrepSale {
             && snapshot.equals(PersonalStock.snapshot(player, root));
     }
 
-    private static boolean stockLayout(CompoundTag old, CompoundTag next, String exhausted) {
+    private static boolean stockLayout(CompoundTag old, CompoundTag next, Map<String, Integer> remaining, String exhausted) {
         Map<String, Integer> catalog = StartupWarehouse.read(old);
         Map<String, WarehouseGrid.Pos> positions = new LinkedHashMap<>(StartupWarehouse.placements(old, catalog));
-        var keys = new LinkedHashSet<>(catalog.keySet());
-        keys.addAll(PersonalStock.ids(old));
-        if (!PersonalStock.available(old) || !keys.equals(positions.keySet()) || !WarehouseGrid.valid(positions)) return false;
+        if (!WarehouseIntegrity.mutable(old)) return false;
         if (!exhausted.isEmpty()) positions.remove(exhausted);
-        var remaining = new LinkedHashSet<>(StartupWarehouse.read(next).keySet());
-        remaining.addAll(PersonalStock.ids(next));
-        if (!PersonalStock.available(next) || !remaining.equals(positions.keySet()) || !WarehouseGrid.valid(positions)) return false;
-        CompoundTag grid = new CompoundTag();
-        positions.forEach((key, pos) -> grid.m_128405_(key, pos.encode()));
-        next.m_128365_(StartupWarehouse.GRID, grid);
-        return StartupWarehouse.placements(next, StartupWarehouse.read(next)).equals(positions);
+        return WarehouseIntegrity.seal(next, remaining, positions);
     }
 
     private static boolean commitStored(ServerPlayer player, CompoundTag root, CompoundTag next) {
@@ -185,6 +177,7 @@ final class PrepSale {
         String source = string(operation, "source", 8), key = string(operation, "key", 16);
         int n = PersonalStock.number(operation, "n", 127);
         if (source == null || key == null || n < 1) return LOCKED;
+        if ((source.equals("stored") || source.equals("catalog")) && !WarehouseIntegrity.mutable(snapshotRoot)) return LOCKED;
         CompoundTag root = snapshotRoot.m_6426_(), next = root.m_6426_();
         Map<String, StarterShop.Offer> offers = StarterShop.available();
         int raw = -1, price = 0, count = 0;
@@ -235,22 +228,16 @@ final class PrepSale {
             }
             case "stored" -> {
                 if (!PersonalStock.removeSale(next, key, stack, n)
-                        || !stockLayout(root, next, n == count ? key : "")
+                        || !stockLayout(root, next, StartupWarehouse.read(root), n == count ? key : "")
                         || !fresh(player, root, snapshot)) return STALE;
                 committed = commitStored(player, root, next);
             }
             case "catalog" -> {
-                CompoundTag stock = next.m_128469_(STOCK).m_6426_();
-                if (!stock.m_128425_(key, 3) || stock.m_128451_(key) != count) return STALE;
-                if (n == count) stock.m_128473_(key);
-                else stock.m_128405_(key, count - n);
-                next.m_128365_(STOCK, stock);
                 Map<String, Integer> expected = new LinkedHashMap<>(StartupWarehouse.read(root));
+                if (expected.getOrDefault(key, 0) != count) return STALE;
                 if (n == count) expected.remove(key);
                 else expected.put(key, count - n);
-                if (!StartupWarehouse.read(next).equals(expected)
-                        || !stockLayout(root, next, n == count ? key : "")
-                        || !fresh(player, root, snapshot)) return STALE;
+                if (!stockLayout(root, next, expected, n == count ? key : "") || !fresh(player, root, snapshot)) return STALE;
                 committed = commitStored(player, root, next);
             }
             case "pack" -> {
