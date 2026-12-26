@@ -8,14 +8,14 @@ import java.util.Map;
 import java.util.Set;
 
 /** Wire-only trusted presentation. No registry lookup, raw NBT, guessed footprint or client packing. */
-public record OwnedWarehouseView(String reason, boolean hidden, Map<String, Row> rows,
+public record OwnedWarehouseView(String reason, boolean hidden, boolean purchaseWhileLocked, Map<String, Row> rows,
                                  Map<String, WarehouseGrid.Pos> positions) {
     private static final Set<String> REASONS = Set.of("OK", "UNAVAILABLE", "STOCK", "DESCRIPTOR", "GRID", "STORED", "LIMIT", "AVAILABILITY");
     public record Row(String item, String category, int count, int units, int price, int max, int width, int height,
                       int anchor, boolean available) {}
 
     public static OwnedWarehouseView invalid() {
-        return new OwnedWarehouseView("PACKET", true, Map.of(), Map.of());
+        return new OwnedWarehouseView("PACKET", true, false, Map.of(), Map.of());
     }
 
     private static int integer(JsonObject o, String key, int min, int max) {
@@ -48,11 +48,13 @@ public record OwnedWarehouseView(String reason, boolean hidden, Map<String, Row>
             String reason = string(view, "reason", 16);
             boolean hidden = bool(view, "hidden");
             boolean locked = bool(response, "stockLocked");
+            boolean purchaseWhileLocked = bool(view, "purchaseWhileLocked");
             var array = view.getAsJsonArray("rows");
             var grid = response.getAsJsonObject("stockGrid");
             var stock = response.getAsJsonObject("stock");
             var storedWire = response.getAsJsonObject("stored");
-            if (view.size() != 3 || !REASONS.contains(reason) || hidden != (!reason.equals("OK") && !reason.equals("UNAVAILABLE"))
+            if (view.size() != 4 || !REASONS.contains(reason) || hidden != (!reason.equals("OK") && !reason.equals("UNAVAILABLE"))
+                || (purchaseWhileLocked && !reason.equals("UNAVAILABLE"))
                 || locked != !reason.equals("OK") || array.size() > 18 || stock.size() != array.size() || grid.size() > 54
                 || stored.size() > 54 || !storedWire.keySet().equals(stored) || hidden && (array.size() != 0 || grid.size() != 0 || !stored.isEmpty())) return invalid();
             Map<String, StarterShop.Offer> catalog = new LinkedHashMap<>();
@@ -75,7 +77,7 @@ public record OwnedWarehouseView(String reason, boolean hidden, Map<String, Row>
                 boolean available = bool(row,"available");
                 WarehouseGrid.Size size = WarehouseGrid.catalogSize(id);
                 if (n != integer(stock,id,1,offer.max()) || display != integer(grid,id,1,108)
-                    || (!StarterShop.knownLegacy(id) && anchor == 0) || (anchor != 0 && anchor != display) || units != offer.units() || w != size.w() || h != size.h()
+                    || ((purchaseWhileLocked || !StarterShop.knownLegacy(id)) && anchor == 0) || (anchor != 0 && anchor != display) || units != offer.units() || w != size.w() || h != size.h()
                     || !item.equals(offer.item()) || !category.equals(offer.group())) return invalid();
                 rows.put(id,new Row(item,category,n,units,offer.price(),offer.max(),w,h,anchor,available));
                 positions.put(id,WarehouseGrid.Pos.decode(display));
@@ -89,7 +91,7 @@ public record OwnedWarehouseView(String reason, boolean hidden, Map<String, Row>
             keys.addAll(stored);
             if (!stock.keySet().equals(rows.keySet()) || !grid.keySet().equals(keys) || !WarehouseGrid.valid(positions)
                 || unavailable != reason.equals("UNAVAILABLE")) return invalid();
-            return new OwnedWarehouseView(reason,hidden,java.util.Collections.unmodifiableMap(rows),java.util.Collections.unmodifiableMap(positions));
+            return new OwnedWarehouseView(reason,hidden,purchaseWhileLocked,java.util.Collections.unmodifiableMap(rows),java.util.Collections.unmodifiableMap(positions));
         } catch (RuntimeException invalid) {
             return invalid();
         }

@@ -372,7 +372,8 @@ final class SupplyDrawing {
             button(guiGraphics, font, 226, 237, 208, "Продолжить без покупок", !bl);
         }
 
-        String string = bl ? "Ожидаем сервер…" : (survivalShopScreen.locked ? (survivalShopScreen.warehouseView.warning().isEmpty() ? "Склад защищён" : survivalShopScreen.warehouseView.warning()) : survivalShopScreen.status);
+        boolean selective = survivalShopScreen.warehouseView.purchaseWhileLocked();
+        String string = bl ? "Ожидаем сервер…" : (survivalShopScreen.locked && !selective ? (survivalShopScreen.warehouseView.warning().isEmpty() ? "Склад защищён" : survivalShopScreen.warehouseView.warning()) : survivalShopScreen.status);
         if (string.isEmpty() && box!=null && box.raw()==2 && FieldLoadout.ordinaryThirdMismatch(box.stack()))
             string=net.minecraft.network.chat.Component.m_237115_("gui.shootermode.reserved.recovery_short").getString();
         if (string.isEmpty() && survivalShopScreen.protectedPrep) {
@@ -383,7 +384,11 @@ final class SupplyDrawing {
             string = survivalShopScreen.store ? "Tab   Закупка     Shift   Перенос" : "После покупки вещи идут на склад";
         }
 
-        BoardPanel.label(guiGraphics, font, string, 226, 259, 206, bl ? -5918561 : -19887);
+        if (selective) {
+            BoardPanel.label(guiGraphics, font, "Переносы/продажи со склада запрещены", 226, 255, 206, -5918561);
+            BoardPanel.label(guiGraphics, font, bl ? "Ожидаем сервер…" : survivalShopScreen.status.isEmpty()
+                ? "Другие товары можно купить" : survivalShopScreen.status, 226, 265, 206, -19887);
+        } else BoardPanel.label(guiGraphics, font, string, 226, 259, 206, bl ? -5918561 : -19887);
         button(guiGraphics, font, 226, 276, 68, survivalShopScreen.store ? "Закупка" : "Склад", false);
         String string1 = survivalShopScreen.store
             ? (survivalShopScreen.armed ? "Подтвердить выход" : "Выйти в мир")
