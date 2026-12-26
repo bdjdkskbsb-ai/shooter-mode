@@ -23,7 +23,7 @@ public final class ClientHandler {
                 if (!FieldMovementKeys.receive(string, string1)) {
                     if (!SurvivalControls.receive(string, string1)) {
                         if (!FieldDeviceHud.receive(string, string1)) {
-                            if (!SurvivalShopScreen.receiveWarehouse(string, string1)) {
+                            if (!SurvivalShopScreen.receiveCatalog(string, string1) && !SurvivalShopScreen.receiveWarehouse(string, string1)) {
                                 if (!FieldNotices.receive(string, string1)) {
                                     if (!MatchNotice.receive(string, string1)) {
                                         Minecraft minecraft = Minecraft.m_91087_();
