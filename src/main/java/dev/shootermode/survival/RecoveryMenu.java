@@ -69,7 +69,8 @@ public final class RecoveryMenu extends AbstractContainerMenu {
         if (contents == null || contents.isEmpty()) return false;
         NetworkHooks.openScreen(player,
             new SimpleMenuProvider((id, inventory, owner) -> new RecoveryMenu(id, inventory, bag.m_20148_(), bag),
-                Component.m_237113_("Рюкзак на земле")),
+                RestingRecoveryBody.isBody(bag) ? Component.m_237115_(RestingRecoveryBody.MENU)
+                    : Component.m_237113_("Рюкзак на земле")),
             buf -> buf.m_130077_(bag.m_20148_()));
         return true;
     }

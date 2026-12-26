@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import dev.shootermode.survival.RecoveryMenu;
+import dev.shootermode.survival.RestingRecoveryBody;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -23,7 +24,12 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
     private record RowMeta(String name,String item,String damage,String ref,boolean limited) {}
     private int noticeTicks;
 
-    RecoveryScreen(RecoveryMenu menu,Inventory inventory,Component title) { super(menu,inventory,title); }
+    private final boolean body;
+    RecoveryScreen(RecoveryMenu menu,Inventory inventory,Component title) {
+        super(menu,inventory,title);
+        body=RestingRecoveryBody.MENU.equals(RestingRecoveryBody.translationKey(title));
+    }
+    private static String label(String key) { return Component.m_237115_(key).getString(); }
     private BoardPanel.Fit fit() { return BoardPanel.Fit.at(f_96543_,f_96544_); }
 
     private boolean ready() {
@@ -154,7 +160,7 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
         InventoryInk.dim(g);fit.start(g);
         try {
             InventoryInk.column(g,4,6,216,292,true);InventoryInk.column(g,224,6,216,292,false);
-            InventoryInk.head(g,"РЮКЗАК НА ЗЕМЛЕ",13,17,198,InventoryInk.PAPER);
+            InventoryInk.head(g,body?label(RestingRecoveryBody.MENU):"РЮКЗАК НА ЗЕМЛЕ",13,17,198,InventoryInk.PAPER);
             InventoryInk.head(g,"ВАШ ИНВЕНТАРЬ",235,17,198,InventoryInk.PAPER);
             InventoryInk.text(g,"Выберите один стек",13,33,198,InventoryInk.QUIET);
             InventoryInk.text(g,"Слоты 1–3",235,34,198,InventoryInk.QUIET);
@@ -181,7 +187,7 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
             } else if ((hover>=0&&f_97732_.rowState(hover)<0)||noticeTicks>0)
                 InventoryInk.text(g,"Недоступная запись сохранена",13,201,198,InventoryInk.ALERT);
             if (!ready()) InventoryInk.text(g,"Синхронизация…",13,262,198,InventoryInk.QUIET);
-            else if(f_97732_.totalRows()>4096)InventoryInk.text(g,"Рюкзак слишком велик для безопасного переноса",13,262,198,InventoryInk.ALERT);
+            else if(f_97732_.totalRows()>4096)InventoryInk.text(g,body?label("gui.shootermode.recovery.body.large"):"Рюкзак слишком велик для безопасного переноса",13,262,198,InventoryInk.ALERT);
             else {
                 String status=switch(f_97732_.status()){
                     case 1 -> "Предмет получен";
@@ -193,7 +199,7 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
                 if(!status.isEmpty())InventoryInk.text(g,status,13,262,198,f_97732_.status()==1?InventoryInk.VALID:InventoryInk.ALERT);
             }
             InventoryInk.hint(g,13,278,198,"Esc","Закрыть");
-            InventoryInk.text(g,"Shift+ПКМ в мире: забрать целиком",13,289,198,InventoryInk.QUIET);
+            InventoryInk.text(g,body?label("gui.shootermode.recovery.body.row_hint"):"Shift+ПКМ в мире: забрать целиком",13,289,198,InventoryInk.QUIET);
         } finally { fit.end(g); }
     }
     @Override public int getGuiLeft(){return 0;}
