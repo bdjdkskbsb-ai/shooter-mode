@@ -650,7 +650,7 @@ final class SurvivalShopScreen extends SelectScreen {
     private void checkout() {
         if(this.askedAt!=0L||!this.coherent)return;
         if(this.basket.isEmpty()){this.tab(true,false);return;}
-        if(this.locked){this.status="Предмет на складе недоступен";return;}
+        if(this.locked && !this.warehouseView.purchaseWhileLocked()){this.status="Предмет на складе недоступен";return;}
         if(this.catalogStale||this.catalogRevision.isEmpty()){this.status="Обновите каталог";return;}
         if(this.browsePending!=null)return;
         if(!this.cartReviewed||!this.armed){JsonObject extra=new JsonObject();extra.add("basket",this.basketWire());this.browse("review",extra);return;}
