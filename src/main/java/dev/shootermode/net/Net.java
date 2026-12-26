@@ -32,7 +32,7 @@ import net.minecraftforge.network.NetworkEvent.Context;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class Net {
-    private static final String VERSION = "44";
+    private static final String VERSION = "45";
     public static final SimpleChannel CH = NetworkRegistry.newSimpleChannel(new ResourceLocation("shootermode", "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
     private Net() {
@@ -80,6 +80,13 @@ public final class Net {
                 if ("survivalLobby".equals(c2S.type)) {
                     if (serverPlayer!=null && !Reentry.receive(serverPlayer,c2S.type,c2S.json))
                         dev.shootermode.survival.PrepLobby.receive(serverPlayer,c2S.json);
+                    return;
+                }
+                if ("recoveryLoot".equals(c2S.type)) {
+                    if (serverPlayer != null && c2S.json.length() <= 256 && !Reentry.receive(serverPlayer,c2S.type,c2S.json)) {
+                        try { dev.shootermode.survival.RecoveryMenu.receive(serverPlayer, JsonParser.parseString(c2S.json).getAsJsonObject()); }
+                        catch (RuntimeException ignored) { }
+                    }
                     return;
                 }
                 if (!Reentry.receive(serverPlayer, c2S.type, c2S.json)
