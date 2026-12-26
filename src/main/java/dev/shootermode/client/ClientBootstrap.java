@@ -45,7 +45,7 @@ public final class ClientBootstrap {
         FieldDeviceHud.register();
         PocketRadial.register();
         iEventBus.addListener(ClientBootstrap::onKeys);
-        iEventBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent fMLClientSetupEvent) -> fMLClientSetupEvent.enqueueWork(() -> MenuScreens.m_96206_(GridPackMenu.TYPE.get(), GridPackScreen::new)));
+        iEventBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent fMLClientSetupEvent) -> fMLClientSetupEvent.enqueueWork(() -> { MenuScreens.m_96206_(GridPackMenu.TYPE.get(), GridPackScreen::new); MenuScreens.m_96206_(dev.shootermode.survival.RecoveryMenu.TYPE.get(), RecoveryScreen::new); }));
         iEventBus.addListener(ClientBootstrap::onOverlays);
         MinecraftForge.EVENT_BUS.register(ClientBootstrap.class);
         MinecraftForge.EVENT_BUS.register(MarkerRenderer.class);
