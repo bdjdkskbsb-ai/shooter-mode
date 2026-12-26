@@ -20,7 +20,8 @@ public final class StarterShop {
     private static final String SBW = "superbwarfare:";
     private static final String CAPS = "caps_awim_tactical_gear_rework:";
     private static final String SM = "shootermode:";
-    private static final List<StarterShop.Offer> OFFERS = List.of(
+    // Frozen Alpha122 definitions. Future additions must not change this legacy list.
+    private static final List<StarterShop.Offer> LEGACY_OFFERS = List.of(
         offer("field-r", "superbwarfare:ak_12", "equipment", 480, 1, 1),
         offer("field-s", "superbwarfare:mp_5", "equipment", 340, 1, 1),
         offer("side", "superbwarfare:glock_17", "equipment", 230, 1, 1),
@@ -52,6 +53,10 @@ public final class StarterShop {
         offer("cooked-pork", "minecraft:cooked_porkchop", "provisions", 50, 4, 1),
         offer("cooked-cod", "minecraft:cooked_cod", "provisions", 40, 4, 1)
     );
+
+    private static final List<StarterShop.Offer> OFFERS = LEGACY_OFFERS;
+
+    static List<StarterShop.Offer> legacyOffers() { return LEGACY_OFFERS; }
 
     // Keep all definitions for existing warehouse stock, withdrawals and trade quotes.
     // The CAPS item displayed as Identification Tape uses the offer ID "wrap".
