@@ -99,6 +99,7 @@ public final class GridPackMenu extends AbstractContainerMenu {
     }
 
     static PackGridRules.Size size(ItemStack itemStack) {
+        if (dev.shootermode.survival.SealedRecoveryBackpack.is(itemStack)) return new PackGridRules.Size(2, 2);
         return FieldLoadout.gun(itemStack) ? FieldLoadout.gunSize(itemStack) : legacySize(itemStack);
     }
 
