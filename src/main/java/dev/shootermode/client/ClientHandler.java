@@ -18,6 +18,11 @@ public final class ClientHandler {
     }
 
     public static void handle(String string, String string1) {
+        if (PrepLobbyScreen.receive(string,string1) || SurvivalShopScreen.receiveLobbyReset(string,string1))return;
+        if ("recovery".equals(string) && "prompt".equals(string1)) {
+            Minecraft mc=Minecraft.m_91087_();
+            if(mc.f_91080_ instanceof PrepLobbyScreen lobby && lobby.containsProtectedPreparation(mc))return;
+        }
         if (!RecoveryClient.receive(string, string1)) {
             if (!BoardClient.receive(string, string1)) {
                 if (!FieldMovementKeys.receive(string, string1)) {
@@ -69,6 +74,10 @@ public final class ClientHandler {
                                                     return;
                                                 }
 
+                                                if(minecraft.f_91080_ instanceof PrepLobbyScreen lobby) {
+                                                    lobby.serverReset(jsonObject);
+                                                    break;
+                                                }
                                                 if(minecraft.f_91080_ instanceof PrepPauseScreen pause) {
                                                     pause.receive(minecraft,jsonObject);
                                                     break;
@@ -85,6 +94,10 @@ public final class ClientHandler {
                                                 }
                                                 break;
                                             case "survivalCancel":
+                                                if(minecraft.f_91080_ instanceof PrepLobbyScreen lobby) {
+                                                    lobby.serverCancel();
+                                                    break;
+                                                }
                                                 if(minecraft.f_91080_ instanceof PrepPauseScreen pause) {
                                                     pause.invalidate();
                                                     break;
