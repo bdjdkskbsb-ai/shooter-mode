@@ -46,10 +46,10 @@ final class PrepLobbyScreen extends Screen {
     private boolean pending,closed,valid=true,synced,member,leader,protectedPrep;
     private List<Row> rows=List.of();
     private int left,top,w,h;
-    private Button create,join,ready,leave,copy,rotate,back;
+    private Button create,join,ready,leave,copy,rotate,confirm,back;
     private EditBox code;
     private String joinDraft="";
-    private record Row(String name,boolean me,boolean leader,boolean ready) {}
+    private record Row(String name,boolean me,boolean leader,boolean ready,boolean confirmed,boolean canConfirm) {}
 
     private PrepLobbyScreen(Minecraft mc,SurvivalShopScreen parent){
         super(Component.m_237113_("Команда перед вылазкой"));this.parent=parent;
@@ -71,12 +71,12 @@ final class PrepLobbyScreen extends Screen {
     @Override public boolean m_7043_(){return false;}
 
     @Override protected void m_7856_(){
-        w=Math.min(360,Math.max(1,f_96543_-12));h=Math.min(218,Math.max(1,f_96544_-12));left=(f_96543_-w)/2;top=(f_96544_-h)/2;
+        w=Math.min(360,Math.max(1,f_96543_-12));h=Math.min(230,Math.max(1,f_96544_-12));left=(f_96543_-w)/2;top=(f_96544_-h)/2;
         int inner=w-16,half=(inner-4)/2,other=inner-half-4;
         back=m_142416_(MenuInk.button(left+8,top+h-27,Math.max(1,inner),19,"К снаряжению",false,true,this::back));
         // At an exceptionally small scaled window, keep only the safe return control.
-        if(w<180 || h<210)return;
-        int controls=top+h-94;
+        if(w<180 || h<210){code=null;return;}
+        int controls=top+h-98;
         code=m_142416_(new EditBox(f_96547_,left+8,controls,inner-76,18,Component.m_237113_("Код приглашения")));
         code.m_94199_(36);code.m_94153_(s->s.length()<=36 && s.matches("[0-9a-f-]*"));code.m_94144_(joinDraft);code.m_94151_(s->joinDraft=s);
         join=m_142416_(MenuInk.button(left+w-80,controls,72,18,"Вступить",false,false,()->act("join")));
@@ -85,28 +85,37 @@ final class PrepLobbyScreen extends Screen {
         leave=m_142416_(MenuInk.button(left+12+half,controls,other,19,"Покинуть",false,false,()->act("leave")));
         copy=m_142416_(MenuInk.button(left+8,controls+22,half,19,"Копировать код",false,false,this::copy));
         rotate=m_142416_(MenuInk.button(left+12+half,controls+22,other,19,"Новый код",false,false,()->act("rotate")));
+        confirm=m_142416_(MenuInk.button(left+8,controls+44,inner,19,"Подтвердить готовность",false,false,()->act("confirm")));
         buttons();
     }
     private void buttons(){
-        if(code==null)return;boolean enable=synced && !pending && !epoch.isEmpty() && active(Minecraft.m_91087_());
+        if(code==null)return;boolean enable=synced && !pending && !epoch.isEmpty() && active(Minecraft.m_91087_()) && System.nanoTime()-sentAt>=200_000_000L;
         code.f_93624_=!member;code.f_93623_=enable&&!member;
         join.f_93624_=create.f_93624_=!member;join.f_93623_=enable&&!member&&token(code.m_94155_());create.f_93623_=enable&&!member;
         ready.f_93624_=leave.f_93624_=member;ready.f_93623_=leave.f_93623_=enable&&member;
         ready.m_93666_(Component.m_237113_(meReady()?"Не готов":"Готов"));
         copy.f_93624_=rotate.f_93624_=member&&leader;copy.f_93623_=rotate.f_93623_=enable&&member&&leader&&token(invite);
+        confirm.f_93624_=member;confirm.f_93623_=enable&&member&&(meConfirmed()||canConfirmAll());
+        confirm.m_93666_(Component.m_237113_(meConfirmed()?"Отозвать подтверждение":"Подтвердить готовность"));
     }
     private boolean meReady(){return rows.stream().anyMatch(r->r.me()&&r.ready());}
+    private boolean meConfirmed(){return rows.stream().anyMatch(r->r.me()&&r.confirmed());}
+    private boolean allReady(){return !rows.isEmpty()&&rows.stream().allMatch(Row::ready);}
+    private boolean canConfirmAll(){return allReady()&&rows.stream().allMatch(Row::canConfirm);}
+    private boolean allConfirmed(){return canConfirmAll()&&rows.stream().allMatch(Row::confirmed);}
     private void copy(){if(active(Minecraft.m_91087_()) && synced && member && leader && token(invite)){
         Minecraft.m_91087_().f_91068_.m_90911_(invite);status="Код скопирован";
     }}
-    private void act(String op){if(!active(Minecraft.m_91087_()) || !synced || pending || epoch.isEmpty())return;
+    private void act(String op){if(!active(Minecraft.m_91087_()) || !synced || pending || epoch.isEmpty() || System.nanoTime()-sentAt<200_000_000L)return;
         JsonObject o=new JsonObject();if("join".equals(op)){if(code==null || !token(code.m_94155_()))return;o.addProperty("invite",code.m_94155_());}
-        if("ready".equals(op))o.addProperty("ready",!meReady());send(op,o);
+        if("ready".equals(op)){o.addProperty("ready",!meReady());o.addProperty("lobby",lastLobby);}
+        if("confirm".equals(op)){if(!meConfirmed()&&!canConfirmAll())return;o.addProperty("confirm",!meConfirmed());o.addProperty("lobby",lastLobby);}
+        send(op,o);
     }
     private void send(String op,JsonObject o){
         if(pending || !active(Minecraft.m_91087_()) || request>=MAX_REQUEST)return;
         o.addProperty("op",op);o.addProperty("view",view);
-        if("open".equals(op)){request=1;}else{if(epoch.isEmpty())return;request++;o.addProperty("epoch",epoch);o.addProperty("revision",revision);}
+        if("open2".equals(op)){request=1;}else{if(epoch.isEmpty())return;request++;o.addProperty("epoch",epoch);o.addProperty("revision",revision);}
         o.addProperty("request",request);pending=true;pendingOp=op;if("create".equals(op)||"join".equals(op))joinTransition=true;sentAt=lastPoll=System.nanoTime();Net.toServer("survivalLobby",o.toString());buttons();
     }
     private void closeLease(){
@@ -137,7 +146,7 @@ final class PrepLobbyScreen extends Screen {
         if(pending && now-sentAt>TIMEOUT_NS){pending=false;pendingOp="";clearView();status="Нет ответа. Обновляем…";}
         if(!pending && (request==0 || now-lastPoll>=POLL_NS)){
             if(request>=MAX_REQUEST){valid=false;clearView();status="Откройте команду заново";}
-            else send(epoch.isEmpty()?"open":"poll",new JsonObject());
+            else send(epoch.isEmpty()?"open2":"poll",new JsonObject());
         }
         buttons();
     }
@@ -190,20 +199,22 @@ final class PrepLobbyScreen extends Screen {
         int rev=number(o,"revision",0);boolean in=flag(o,"member"),lead=flag(o,"leader"),guarded=flag(o,"protected");
         JsonArray list=o.getAsJsonArray("members");if(list.size()>4)throw new IllegalArgumentException();
         List<Row> next=new ArrayList<>();Set<String> names=new HashSet<>();int me=0,leaders=0;
-        for(JsonElement e:list){JsonObject row=e.getAsJsonObject();if(!row.keySet().equals(Set.of("name","me","leader","ready")))throw new IllegalArgumentException();
+        for(JsonElement e:list){JsonObject row=e.getAsJsonObject();if(!row.keySet().equals(Set.of("name","me","leader","ready","confirmed","canConfirm")))throw new IllegalArgumentException();
             String n=text(row,"name",16);if(!n.matches("[A-Za-z0-9_]{1,16}") || !names.add(n.toLowerCase(java.util.Locale.ROOT)))throw new IllegalArgumentException();
-            boolean own=flag(row,"me"),owner=flag(row,"leader"),isReady=flag(row,"ready");if(own){me++;if(owner!=lead || !n.equals(this.owner.m_36316_().getName()))throw new IllegalArgumentException();}if(owner)leaders++;
-            next.add(new Row(n,own,owner,isReady));
+            boolean own=flag(row,"me"),owner=flag(row,"leader"),isReady=flag(row,"ready"),isConfirmed=flag(row,"confirmed"),canConfirm=flag(row,"canConfirm");if(own){me++;if(owner!=lead || !n.equals(this.owner.m_36316_().getName()))throw new IllegalArgumentException();}if(owner)leaders++;
+            if(canConfirm&&!isReady || isConfirmed&&!canConfirm)throw new IllegalArgumentException();
+            next.add(new Row(n,own,owner,isReady,isConfirmed,canConfirm));
         }
         if(in?(rev<1 || !token(lobby) || next.isEmpty() || me!=1 || leaders!=1 || (lead?!token(code):!code.isEmpty())):
             (rev!=0 || !lobby.isEmpty() || !next.isEmpty() || lead || !code.isEmpty()))throw new IllegalArgumentException();
+        if(next.stream().anyMatch(Row::confirmed) && next.stream().anyMatch(r->!r.canConfirm()))throw new IllegalArgumentException();
         validateTransition(op,in,lobby,rev,lead,code,next);
         epoch=issued;revision=rev;member=in;leader=lead;protectedPrep=guarded;invite=code;rows=List.copyOf(next);synced=true;status="";buttons();
     }
     /** History is independent of the currently displayed view. A timeout or invalid
      * packet cannot erase the last valid lobby/revision and make stale rows actionable. */
     private void validateTransition(String op,boolean in,String lobby,int rev,boolean lead,String code,List<Row> next){
-        if(!haveHistory){if(!"open".equals(op))throw new IllegalArgumentException();}
+        if(!haveHistory){if(!"open2".equals(op))throw new IllegalArgumentException();}
         else if(lastMember){
             if(in){
                 if(!lastLobby.equals(lobby) || rev<lastRevision || "create".equals(op) || "join".equals(op) || "leave".equals(op))throw new IllegalArgumentException();
@@ -223,17 +234,17 @@ final class PrepLobbyScreen extends Screen {
         InventoryInk.dim(g);MenuInk.panel(g,left,top,w,h,MenuInk.PANEL,MenuInk.LINE);
         MenuInk.label(g,f_96547_,"КОМАНДА ПЕРЕД ВЫЛАЗКОЙ",left+8,top+7,w-16,MenuInk.PAPER);
         MenuInk.label(g,f_96547_,synced?(protectedPrep?"Защищённая подготовка":"Подготовка без защиты") : "Ожидаем сервер…",left+8,top+21,w-16,MenuInk.QUIET);
-        MenuInk.label(g,f_96547_,"Готовность отмечается вручную",left+8,top+34,w-16,MenuInk.QUIET);
+        MenuInk.label(g,f_96547_,"Готовность и подтверждение вручную",left+8,top+34,w-16,MenuInk.QUIET);
         if(w>=180 && h>=210){
             int y=top+47;
             for(Row r:rows){
-                MenuInk.label(g,f_96547_,(r.leader()?"★ ":"  ")+r.name()+(r.me()?" (вы)":""),left+8,y,w-100,MenuInk.PAPER);
-                MenuInk.label(g,f_96547_,r.ready()?"Готов":"Не готов",left+w-84,y,76,r.ready()?MenuInk.PAPER:MenuInk.QUIET);y+=11;
+                MenuInk.label(g,f_96547_,(r.leader()?"★ ":"  ")+r.name()+(r.me()?" (вы)":""),left+8,y,w-104,MenuInk.PAPER);
+                MenuInk.label(g,f_96547_,r.confirmed()?"Подтверждён":r.ready()?(r.canConfirm()?"Готов":"Старый клиент"):"Не готов",left+w-92,y,84,r.ready()?MenuInk.PAPER:MenuInk.QUIET);y+=11;
             }
-            String line=!member?"Создайте команду или введите код":rows.stream().allMatch(Row::ready)?"Все отметили готовность":"Ожидаем готовность команды";
+            String line=!member?"Создайте команду или введите код":allConfirmed()?"Все подтвердили готовность":canConfirmAll()?"Все готовы. Требуются подтверждения":allReady()?"Нужна новая версия у всей команды":"Ожидаем готовность команды";
             MenuInk.label(g,f_96547_,line,left+8,top+91,w-16,MenuInk.QUIET);
-            MenuInk.label(g,f_96547_,"Совместный запуск недоступен",left+8,top+102,w-16,MenuInk.QUIET);
-            MenuInk.label(g,f_96547_,status,left+8,top+h-48,w-16,MenuInk.ALERT);
+            if(status.isEmpty())MenuInk.label(g,f_96547_,"Совместный переход недоступен",left+8,top+102,w-16,MenuInk.QUIET);
+            if(!status.isEmpty())MenuInk.label(g,f_96547_,status,left+8,top+102,w-16,MenuInk.ALERT);
         }
         super.m_88315_(g,mx,my,partial);
     }
