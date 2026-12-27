@@ -20,6 +20,8 @@ final class PreparationEconomy {
     boolean enabled;
     String problem = "Обмен недоступен";
     int cashTotal;
+    // Older servers omit this optional quote field.
+    int cashWithdrawCapacity = -1;
     List<Source> sources = List.of();
     int selected = -1;
     int offset;
@@ -35,6 +37,7 @@ final class PreparationEconomy {
             && packet.getAsJsonPrimitive("economyEnabled").isBoolean() && packet.get("economyEnabled").getAsBoolean();
         problem = SurvivalShopScreen.value(packet, "economyProblem", "Обмен недоступен", 300);
         cashTotal = SurvivalShopScreen.number(packet,"cashTotal",0,0,CAP);
+        cashWithdrawCapacity = SurvivalShopScreen.number(packet,"cashWithdrawCapacity",-1,0,CAP);
         Source prior = current();
         JsonElement wire = packet.get("saleSources");
         ArrayList<Source> values = new ArrayList<>();
