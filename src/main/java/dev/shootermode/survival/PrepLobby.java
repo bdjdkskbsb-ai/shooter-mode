@@ -46,7 +46,7 @@ public final class PrepLobby {
         Member(String name){this.name=name;}
     }
     private static final class Lobby {
-        final UUID leader,id;UUID invite;int revision=1;
+        final UUID id;UUID leader,invite;int revision=1;
         final LinkedHashMap<UUID,Member> members=new LinkedHashMap<>();
         Lobby(UUID leader,UUID id,UUID invite,String name){this.leader=leader;this.id=id;this.invite=invite;members.put(leader,new Member(name));}
     }
@@ -96,9 +96,29 @@ public final class PrepLobby {
         return l.members.values().stream().map(m->m.choice).toList();
     }
     private static void resetReadiness(Lobby l){PrepLobbyAgreement.resetReadiness(choices(l));}
+    /** A successor must have a current L2 view; preserve L1/mixed-lobby exit
+     * behavior, and never carry consent or the former leader's invite across. */
+    private static boolean currentL2View(State s,UUID u,long now){
+        Lease lease=s.leases.get(u);
+        return lease!=null && lease.open && lease.confirmationUi && !elapsed(now,lease.seen,VIEW_LEASE);
+    }
     private static void leave(State s,UUID u){
         Lobby l=s.members.get(u);if(l==null)return;
-        if(l.leader.equals(u)){dissolve(s,l);return;}
+        if(l.leader.equals(u)){
+            long now=now();
+            var remaining=l.members.keySet().stream().filter(member->!member.equals(u)).toList();
+            if(remaining.isEmpty() || !currentL2View(s,u,now) || !remaining.stream().allMatch(member->currentL2View(s,member,now))){
+                dissolve(s,l);return;
+            }
+            UUID code=newInvite(s);
+            if(code==null){dissolve(s,l);return;}
+            if(!advance(s,l))return;
+            s.members.remove(u,l);l.members.remove(u);
+            resetReadiness(l);
+            s.invites.remove(l.invite,l);l.invite=code;s.invites.put(code,l);
+            l.leader=remaining.get(0);
+            return;
+        }
         s.members.remove(u,l);l.members.remove(u);resetReadiness(l);advance(s,l);
     }
     private static void unready(State s,UUID u){
@@ -174,10 +194,10 @@ public final class PrepLobby {
         return PrepLobbyAgreement.allReady(choices(l))
             && l.members.entrySet().stream().allMatch(e->canConfirm(s,e.getKey(),e.getValue()));
     }
-    private static void reply(ServerPlayer p,String view,int request,State s,Lease lease){
-        UUID u=p.m_20148_();Lobby l=s.members.get(u);JsonObject o=base(view,request,true);
+    private static JsonObject snapshot(State s,UUID u,Lease lease,String view,int request,boolean guarded){
+        Lobby l=s.members.get(u);JsonObject o=base(view,request,true);
         boolean leader=l!=null && l.leader.equals(u);o.addProperty("epoch",lease.epoch);o.addProperty("revision",l==null?0:l.revision);
-        o.addProperty("protected",Reentry.guarded(p));o.addProperty("member",l!=null);o.addProperty("leader",leader);
+        o.addProperty("protected",guarded);o.addProperty("member",l!=null);o.addProperty("leader",leader);
         o.addProperty("lobby",l==null?"":l.id.toString());o.addProperty("invite",leader?l.invite.toString():"");JsonArray rows=new JsonArray();
         if(l!=null)for(var e:l.members.entrySet()){
             JsonObject row=new JsonObject();row.addProperty("name",e.getValue().name);row.addProperty("me",u.equals(e.getKey()));
@@ -190,7 +210,10 @@ public final class PrepLobby {
             }
             rows.add(row);
         }
-        o.add("members",rows);Net.toPlayer(p,"survivalLobbyResult",o.toString());
+        o.add("members",rows);return o;
+    }
+    private static void reply(ServerPlayer p,String view,int request,State s,Lease lease){
+        Net.toPlayer(p,"survivalLobbyResult",snapshot(s,p.m_20148_(),lease,view,request,Reentry.guarded(p)).toString());
     }
     private static boolean rate(Lease lease,long now){
         if(lease.limitedAt!=Long.MIN_VALUE && !elapsed(now,lease.limitedAt,REQUEST_GAP))return false;

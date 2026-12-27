@@ -38,9 +38,7 @@ final class PrepLobbyScreen extends Screen {
     private final ClientPacketListener connection;
     private final String view=UUID.randomUUID().toString();
     private String epoch="",invite="",status="Открываем команду…",pendingOp="";
-    private boolean haveHistory,lastMember,lastLeader,joinTransition;
-    private String lastLobby="",lastInvite="";private int lastRevision;private List<Row> lastRows=List.of();
-    private final Map<String,Integer> seenRevisions=new LinkedHashMap<>();
+    private final ViewHistory history=new ViewHistory();
     private int request=0,revision=0;
     private long sentAt,lastPoll;
     private boolean pending,closed,valid=true,synced,member,leader,protectedPrep;
@@ -49,7 +47,7 @@ final class PrepLobbyScreen extends Screen {
     private Button create,join,ready,leave,copy,rotate,confirm,back;
     private EditBox code;
     private String joinDraft="";
-    private record Row(String name,boolean me,boolean leader,boolean ready,boolean confirmed,boolean canConfirm) {}
+    record Row(String name,boolean me,boolean leader,boolean ready,boolean confirmed,boolean canConfirm) {}
 
     private PrepLobbyScreen(Minecraft mc,SurvivalShopScreen parent){
         super(Component.m_237113_("Команда перед вылазкой"));this.parent=parent;
@@ -103,20 +101,21 @@ final class PrepLobbyScreen extends Screen {
     private boolean allReady(){return !rows.isEmpty()&&rows.stream().allMatch(Row::ready);}
     private boolean canConfirmAll(){return allReady()&&rows.stream().allMatch(Row::canConfirm);}
     private boolean allConfirmed(){return canConfirmAll()&&rows.stream().allMatch(Row::confirmed);}
+    private boolean changingRosterOrConsent(){return pending && !"poll".equals(pendingOp) && !"open2".equals(pendingOp);}
     private void copy(){if(active(Minecraft.m_91087_()) && synced && member && leader && token(invite)){
         Minecraft.m_91087_().f_91068_.m_90911_(invite);status="Код скопирован";
     }}
     private void act(String op){if(!active(Minecraft.m_91087_()) || !synced || pending || epoch.isEmpty() || System.nanoTime()-sentAt<200_000_000L)return;
         JsonObject o=new JsonObject();if("join".equals(op)){if(code==null || !token(code.m_94155_()))return;o.addProperty("invite",code.m_94155_());}
-        if("ready".equals(op)){o.addProperty("ready",!meReady());o.addProperty("lobby",lastLobby);}
-        if("confirm".equals(op)){if(!meConfirmed()&&!canConfirmAll())return;o.addProperty("confirm",!meConfirmed());o.addProperty("lobby",lastLobby);}
+        if("ready".equals(op)){o.addProperty("ready",!meReady());o.addProperty("lobby",history.lastLobby);}
+        if("confirm".equals(op)){if(!meConfirmed()&&!canConfirmAll())return;o.addProperty("confirm",!meConfirmed());o.addProperty("lobby",history.lastLobby);}
         send(op,o);
     }
     private void send(String op,JsonObject o){
         if(pending || !active(Minecraft.m_91087_()) || request>=MAX_REQUEST)return;
         o.addProperty("op",op);o.addProperty("view",view);
         if("open2".equals(op)){request=1;}else{if(epoch.isEmpty())return;request++;o.addProperty("epoch",epoch);o.addProperty("revision",revision);}
-        o.addProperty("request",request);pending=true;pendingOp=op;if("create".equals(op)||"join".equals(op))joinTransition=true;sentAt=lastPoll=System.nanoTime();Net.toServer("survivalLobby",o.toString());buttons();
+        o.addProperty("request",request);pending=true;pendingOp=op;if("create".equals(op)||"join".equals(op))history.joinTransition=true;sentAt=lastPoll=System.nanoTime();Net.toServer("survivalLobby",o.toString());buttons();
     }
     private void closeLease(){
         if(closed)return;closed=true;valid=false;
@@ -190,7 +189,7 @@ final class PrepLobbyScreen extends Screen {
         if(!flag(o,"ok")){
             if(!o.keySet().equals(Set.of("view","request","ok","error")))throw new IllegalArgumentException();
             String error=text(o,"error",12);if(!Set.of("scope","closed","rate","stale","unavailable","invalid").contains(error))throw new IllegalArgumentException();
-            if("create".equals(op)||"join".equals(op))joinTransition=false;
+            if("create".equals(op)||"join".equals(op))history.joinTransition=false;
             clearView();status=switch(error){case "scope"->"Подготовка недоступна";case "closed"->"Откройте команду заново";case "rate"->"Подождите немного";case "stale"->"Команда обновилась";default->"Действие недоступно";};
             if("closed".equals(error) || "scope".equals(error)){valid=false;epoch="";}buttons();return;
         }
@@ -208,32 +207,38 @@ final class PrepLobbyScreen extends Screen {
         if(in?(rev<1 || !token(lobby) || next.isEmpty() || me!=1 || leaders!=1 || (lead?!token(code):!code.isEmpty())):
             (rev!=0 || !lobby.isEmpty() || !next.isEmpty() || lead || !code.isEmpty()))throw new IllegalArgumentException();
         if(next.stream().anyMatch(Row::confirmed) && next.stream().anyMatch(r->!r.canConfirm()))throw new IllegalArgumentException();
-        validateTransition(op,in,lobby,rev,lead,code,next);
+        history.validateTransition(op,in,lobby,rev,lead,code,next);
         epoch=issued;revision=rev;member=in;leader=lead;protectedPrep=guarded;invite=code;rows=List.copyOf(next);synced=true;status="";buttons();
     }
-    /** History is independent of the currently displayed view. A timeout or invalid
-     * packet cannot erase the last valid lobby/revision and make stale rows actionable. */
-    private void validateTransition(String op,boolean in,String lobby,int rev,boolean lead,String code,List<Row> next){
-        if(!haveHistory){if(!"open2".equals(op))throw new IllegalArgumentException();}
-        else if(lastMember){
+    /** Client history kept outside the widget so its two-view transitions can be tested without graphics. */
+    static final class ViewHistory {
+        private boolean haveHistory,lastMember,lastLeader,joinTransition;
+        private String lastLobby="",lastInvite="";private int lastRevision;private List<Row> lastRows=List.of();
+        private final Map<String,Integer> seenRevisions=new LinkedHashMap<>();
+        /** History is independent of the currently displayed view. A timeout or invalid
+         * packet cannot erase the last valid lobby/revision and make stale rows actionable. */
+        void validateTransition(String op,boolean in,String lobby,int rev,boolean lead,String code,List<Row> next){
+            if(!haveHistory){if(!"open2".equals(op))throw new IllegalArgumentException();}
+            else if(lastMember){
+                if(in){
+                    if(!lastLobby.equals(lobby) || rev<lastRevision || "create".equals(op) || "join".equals(op) || "leave".equals(op))throw new IllegalArgumentException();
+                    if(rev==lastRevision && (lead!=lastLeader || !code.equals(lastInvite) || !next.equals(lastRows)))throw new IllegalArgumentException();
+                }else if(!"leave".equals(op) && !"poll".equals(op))throw new IllegalArgumentException();
+            }else if(in){
+                if(!"create".equals(op) && !"join".equals(op) && !("poll".equals(op)&&joinTransition))throw new IllegalArgumentException();
+                Integer seen=seenRevisions.get(lobby);if(seen!=null && rev<=seen)throw new IllegalArgumentException();
+            }else if("create".equals(op)||"join".equals(op))throw new IllegalArgumentException();
             if(in){
-                if(!lastLobby.equals(lobby) || rev<lastRevision || "create".equals(op) || "join".equals(op) || "leave".equals(op))throw new IllegalArgumentException();
-                if(rev==lastRevision && (lead!=lastLeader || !code.equals(lastInvite) || !next.equals(lastRows)))throw new IllegalArgumentException();
-            }else if(!"leave".equals(op) && !"poll".equals(op))throw new IllegalArgumentException();
-        }else if(in){
-            if(!"create".equals(op) && !"join".equals(op) && !("poll".equals(op)&&joinTransition))throw new IllegalArgumentException();
-            Integer seen=seenRevisions.get(lobby);if(seen!=null && rev<=seen)throw new IllegalArgumentException();
-        }else if("create".equals(op)||"join".equals(op))throw new IllegalArgumentException();
-        if(in){
-            Integer seen=seenRevisions.get(lobby);if(seen!=null && rev<seen)throw new IllegalArgumentException();
-            if(seen==null && seenRevisions.size()>=64)throw new IllegalArgumentException();seenRevisions.put(lobby,rev);
+                Integer seen=seenRevisions.get(lobby);if(seen!=null && rev<seen)throw new IllegalArgumentException();
+                if(seen==null && seenRevisions.size()>=64)throw new IllegalArgumentException();seenRevisions.put(lobby,rev);
+            }
+            haveHistory=true;lastMember=in;lastLobby=lobby;lastRevision=rev;lastLeader=lead;lastInvite=code;lastRows=List.copyOf(next);joinTransition=false;
         }
-        haveHistory=true;lastMember=in;lastLobby=lobby;lastRevision=rev;lastLeader=lead;lastInvite=code;lastRows=List.copyOf(next);joinTransition=false;
     }
     @Override public void m_88315_(GuiGraphics g,int mx,int my,float partial){
         InventoryInk.dim(g);MenuInk.panel(g,left,top,w,h,MenuInk.PANEL,MenuInk.LINE);
         MenuInk.label(g,f_96547_,"КОМАНДА ПЕРЕД ВЫЛАЗКОЙ",left+8,top+7,w-16,MenuInk.PAPER);
-        MenuInk.label(g,f_96547_,synced?(protectedPrep?"Защищённая подготовка":"Подготовка без защиты") : "Ожидаем сервер…",left+8,top+21,w-16,MenuInk.QUIET);
+        MenuInk.label(g,f_96547_,changingRosterOrConsent()?"Предыдущие данные. Ждём сервер…":synced?(protectedPrep?"Защищённая подготовка":"Подготовка без защиты") : "Ожидаем сервер…",left+8,top+21,w-16,MenuInk.QUIET);
         MenuInk.label(g,f_96547_,"Готовность и подтверждение вручную",left+8,top+34,w-16,MenuInk.QUIET);
         if(w>=180 && h>=210){
             int y=top+47;
@@ -241,7 +246,7 @@ final class PrepLobbyScreen extends Screen {
                 MenuInk.label(g,f_96547_,(r.leader()?"★ ":"  ")+r.name()+(r.me()?" (вы)":""),left+8,y,w-104,MenuInk.PAPER);
                 MenuInk.label(g,f_96547_,r.confirmed()?"Подтверждён":r.ready()?(r.canConfirm()?"Готов":"Старый клиент"):"Не готов",left+w-92,y,84,r.ready()?MenuInk.PAPER:MenuInk.QUIET);y+=11;
             }
-            String line=!member?"Создайте команду или введите код":allConfirmed()?"Все подтвердили готовность":canConfirmAll()?"Все готовы. Требуются подтверждения":allReady()?"Нужна новая версия у всей команды":"Ожидаем готовность команды";
+            String line=changingRosterOrConsent()?"Обновляем состояние команды…":!member?"Создайте команду или введите код":allConfirmed()?"Все подтвердили готовность":canConfirmAll()?"Все готовы. Требуются подтверждения":allReady()?"Нужна новая версия у всей команды":"Ожидаем готовность команды";
             MenuInk.label(g,f_96547_,line,left+8,top+91,w-16,MenuInk.QUIET);
             if(status.isEmpty())MenuInk.label(g,f_96547_,"Совместный переход недоступен",left+8,top+102,w-16,MenuInk.QUIET);
             if(!status.isEmpty())MenuInk.label(g,f_96547_,status,left+8,top+102,w-16,MenuInk.ALERT);
