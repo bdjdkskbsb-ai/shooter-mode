@@ -165,7 +165,7 @@ public final class LifecycleChecks {
         accept(ah,"leave",former);accept(bh,"poll",nextLeader);accept(ch,"poll",peer);
         stale(bh,beforeB);stale(ch,beforeC);
         accept(bh,"poll",nextLeader);accept(ch,"poll",peer);
-        check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY},s,l),"new roster cannot confirm until ready");
+        check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,System.nanoTime()),"new roster cannot confirm until ready");
         add(s,l,a,"Alice");agree(s,l);pair(s,b,bv,a,av,3,true,true);
         accept(ah,"join",snapshot(s,a,av));accept(bh,"poll",snapshot(s,b,bv));
         call("drop",new Class<?>[]{STATE,UUID.class},s,b);
@@ -186,6 +186,76 @@ public final class LifecycleChecks {
         call("leave",new Class<?>[]{STATE,UUID.class},s,a);
         check(map(s,"members").isEmpty()&&map(s,"invites").isEmpty(),"legacy departing leader preserves dissolution");
     }
+    private static boolean available(Object s,Object l,long now)throws Exception{
+        return (boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,now);
+    }
+    private static boolean fresh(Object lease,String view,String epoch,int request,long now)throws Exception{
+        return (boolean)call("freshViewRequest",new Class<?>[]{LEASE,String.class,String.class,int.class,long.class},lease,view,epoch,request,now);
+    }
+    /** Neutral consent checks only. Synthetic leases and indexes are not online connections. */
+    private static void consistency()throws Exception{
+        for(int count=2;count<=4;count++){
+            UUID a=UUID.randomUUID(),id=UUID.randomUUID(),code=UUID.randomUUID();
+            Object s=newObj(STATE,new Class<?>[]{long.class},3L);
+            Object l=newObj(LOBBY,new Class<?>[]{UUID.class,UUID.class,UUID.class,String.class},a,id,code,"Member0");
+            map(s,"members").put(a,l);map(s,"invites").put(code,l);
+            List<UUID> members=new ArrayList<>();members.add(a);
+            List<Object> leases=new ArrayList<>();leases.add(openL2(s,a));
+            for(int i=1;i<count;i++){
+                UUID u=UUID.randomUUID();members.add(u);add(s,l,u,"Member"+i);leases.add(openL2(s,u));
+            }
+            // Fixed monotonic sample: exact lease boundary, no timing sleeps.
+            long now=10_000_000_000L;
+            for(Object lease:leases)field(lease,"seen",now);
+            check(!available(s,l,now),"unready roster refused "+count);
+            agree(s,l);
+            check(available(s,l,now),"consistent ready roster "+count);
+            int rev=(int)field(l,"revision");
+            for(int i=0;i<count;i++){
+                UUID u=members.get(i);Object lease=leases.get(i);
+                field(lease,"seen",now-4_999_999_999L);
+                check(available(s,l,now),"lease just inside limit");
+                field(lease,"seen",now-5_000_000_000L);
+                check(!available(s,l,now),"one expired member refuses entire roster");
+                field(lease,"seen",now);
+                field(lease,"open",false);
+                check(!available(s,l,now),"one closed view refuses entire roster");
+                field(lease,"open",true);
+                map(s,"leases").remove(u);
+                check(!available(s,l,now),"one missing lease refuses entire roster");
+                map(s,"leases").put(u,lease);
+                map(s,"members").remove(u);
+                check(!available(s,l,now),"one missing membership refuses entire roster");
+                map(s,"members").put(u,l);
+                check((int)field(l,"revision")==rev&&PrepLobbyAgreement.allConfirmed(choices(l)),"read-only refusal does not mutate consent");
+                String view=(String)field(lease,"view"),epoch=(String)field(lease,"epoch");
+                field(lease,"lastRequest",8);
+                check(!fresh(lease,view,epoch,8,now),"duplicate request rejected");
+                check(!fresh(lease,view,epoch,7,now),"old request rejected");
+                check(!fresh(lease,view,UUID.randomUUID().toString(),9,now),"old epoch rejected");
+                check(!fresh(lease,UUID.randomUUID().toString(),epoch,9,now),"old view rejected");
+                check(fresh(lease,view,epoch,9,now),"fresh exact request accepted");
+                check((int)field(lease,"lastRequest")==8,"read-only sequence check does not consume request");
+            }
+            UUID extra=UUID.randomUUID();map(s,"members").put(extra,l);
+            check(!available(s,l,now),"extra reverse-index membership refused");
+            map(s,"members").remove(extra);
+            map(s,"invites").remove(code);
+            check(!available(s,l,now),"detached lobby refused");
+            map(s,"invites").put(code,l);
+            check(!PrepLobbyAgreement.acceptsRevision(rev-1,rev,false),"stale revision refused");
+            var cs=choices(l);
+            check((boolean)call("advance",new Class<?>[]{STATE,LOBBY},s,l),"refusal revision advances");
+            PrepLobbyAgreement.confirm(cs,cs.get(count-1),false);
+            check(PrepLobbyAgreement.allReady(cs)&&cs.stream().noneMatch(PrepLobbyAgreement.Choice::confirmed),"one refusal clears all agreement, preserves Ready");
+            agree(s,l);
+            call("unready",new Class<?>[]{STATE,UUID.class},s,members.get(count-1));
+            check(!available(s,l,now)&&choices(l).stream().noneMatch(PrepLobbyAgreement.Choice::confirmed),"withdrawal invalidates all");
+            agree(s,l);
+            call("drop",new Class<?>[]{STATE,UUID.class},s,members.get(count-1));
+            check(!available(s,l,now)&&choices(l).stream().noneMatch(c->c.ready()||c.confirmed()),"exit clears survivors");
+        }
+    }
     public static void main(String[] args)throws Exception{
         UUID leader=UUID.randomUUID(),member=UUID.randomUUID(),code=UUID.randomUUID(),id=UUID.randomUUID();
         Object s=newObj(STATE,new Class<?>[]{long.class},1L);
@@ -197,15 +267,15 @@ public final class LifecycleChecks {
         check(choices(l).stream().noneMatch(c->c.ready()||c.confirmed()),"new roster reset");
         all(l);
         Object leaderLease=newObj(LEASE,new Class<?>[]{});
-        field(leaderLease,"open",true);field(leaderLease,"confirmationUi",true);
+        field(leaderLease,"open",true);field(leaderLease,"confirmationUi",true);field(leaderLease,"seen",System.nanoTime());
         Object memberLease=newObj(LEASE,new Class<?>[]{});
-        field(memberLease,"open",true);
+        field(memberLease,"open",true);field(memberLease,"seen",System.nanoTime());
         map(s,"leases").put(leader,leaderLease);map(s,"leases").put(member,memberLease);
-        check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY},s,l),"mixed L1/L2 blocks consent grant");
+        check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,System.nanoTime()),"mixed L1/L2 blocks consent grant");
         field(memberLease,"confirmationUi",true);
-        check((boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY},s,l),"all current L2 views can confirm");
+        check((boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,System.nanoTime()),"all current L2 views can confirm");
         field(memberLease,"open",false);
-        check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY},s,l),"closed view blocks grant");
+        check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,System.nanoTime()),"closed view blocks grant");
         map(s,"leases").clear();
         Object lease=newObj(LEASE,new Class<?>[]{});
         field(lease,"open",true);field(lease,"confirmationUi",true);field(lease,"view",UUID.randomUUID().toString());
@@ -242,6 +312,7 @@ public final class LifecycleChecks {
         bad("{\"x\":1.5}");
         bad("{\"a\":1,\"b\":2,\"c\":3,\"d\":4,\"e\":5,\"f\":6,\"g\":7,\"h\":8}");
         succession();
+        consistency();
         System.out.println("LifecycleChecks: "+checks+" passed");
     }
 }
