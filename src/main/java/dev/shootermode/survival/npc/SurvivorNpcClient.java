@@ -1,5 +1,7 @@
 package dev.shootermode.survival.npc;
 
+import dev.shootermode.cosmetic.AppearancePreset;
+
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
@@ -33,6 +35,13 @@ public final class SurvivorNpcClient {
         private static final ResourceLocation HOSTILE = new ResourceLocation("shootermode", "textures/entity/hostile_survivor.png");
         private static final ResourceLocation MILITARY = new ResourceLocation("shootermode", "textures/entity/military_survivor.png");
         private static final ResourceLocation MERCENARY = new ResourceLocation("shootermode", "textures/entity/mercenary_survivor.png");
+        private static final ResourceLocation SURVEYOR = cosmeticTexture(AppearancePreset.SURVEYOR);
+        private static final ResourceLocation TRAIL_COURIER = cosmeticTexture(AppearancePreset.TRAIL_COURIER);
+        private static final ResourceLocation WORKSHOP_TRAVELER = cosmeticTexture(AppearancePreset.WORKSHOP_TRAVELER);
+
+        private static ResourceLocation cosmeticTexture(AppearancePreset appearance) {
+            return new ResourceLocation("shootermode", appearance.texturePath());
+        }
 
         Renderer(Context context) {
             super(context, new SurvivorNpcClient.SurvivorModel(context.m_174023_(ModelLayers.f_171162_)), 0.45F);
@@ -52,6 +61,14 @@ public final class SurvivorNpcClient {
         }
 
         public ResourceLocation getTextureLocation(SurvivorNpc survivorNpc) {
+            AppearancePreset appearance = survivorNpc.appearancePreset().orElse(null);
+            if (appearance != null) {
+                return switch (appearance) {
+                    case SURVEYOR -> SURVEYOR;
+                    case TRAIL_COURIER -> TRAIL_COURIER;
+                    case WORKSHOP_TRAVELER -> WORKSHOP_TRAVELER;
+                };
+            }
             return switch (survivorNpc.faction()) {
                 case SURVIVOR -> PEACEFUL;
                 case MARAUDER -> HOSTILE;
