@@ -8,22 +8,29 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.LockIconButton;
+import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 
-/** Contained preparation pause: only fresh preparation resume and native quit. */
+/** Contained preparation pause: fresh preparation resume, local settings and native quit. */
 final class PrepPauseScreen extends PauseScreen {
     private static final long WAIT_NS=8_500_000_000L;
     private final LocalPlayer owner;
     private final ClientLevel level;
     private final ClientPacketListener connection;
     private final String priorQuote;
-    private Button resume,quit,nativeQuit;
+    // Client-thread only; retained while a native settings descendant is open.
+    private static PrepPauseScreen settingsOwner;
+    private Button resume,settings,quit,nativeQuit;
+    private boolean openingSettings;
     private boolean valid=true,waiting,expired,nativeReady,quitting;
     private long started;
     private int controlsY;
@@ -40,12 +47,55 @@ final class PrepPauseScreen extends PauseScreen {
         mc.m_91152_(new PrepPauseScreen(mc,shop.quote));
     }
 
+    private boolean sameSession(Minecraft mc) {
+        return owner==mc.f_91074_ && level==mc.f_91073_ && connection==mc.m_91403_();
+    }
     private boolean currentOwner(Minecraft mc) {
-        return mc.f_91080_==this && owner==mc.f_91074_ && level==mc.f_91073_ && connection==mc.m_91403_();
+        return mc.f_91080_==this && sameSession(mc);
+    }
+    private boolean sessionEligible(Minecraft mc) {
+        return sameSession(mc) && owner.m_6084_() && !ClientState.inMatch()
+            && mc.f_91072_!=null && mc.f_91072_.m_105295_()==GameType.SURVIVAL;
     }
     private boolean resumeEligible(Minecraft mc) {
-        return valid && nativeReady && currentOwner(mc) && owner.m_6084_() && !ClientState.inMatch()
-            && mc.f_91072_!=null && mc.f_91072_.m_105295_()==GameType.SURVIVAL;
+        return valid && nativeReady && mc.f_91080_==this && sessionEligible(mc);
+    }
+
+    static boolean settingsActive(Minecraft mc) {
+        PrepPauseScreen owner=settingsOwner;
+        if(owner==null) return false;
+        if(!owner.sessionEligible(mc)) {
+            clearSettings();
+            return false;
+        }
+        return true;
+    }
+    static boolean cancelSettings(Minecraft mc) {
+        if(!settingsActive(mc)) return false;
+        // Same fail-closed outcome as cancellation in the pause itself:
+        // returning from settings cannot create a fresh prep session.
+        settingsOwner.invalidate();
+        return true;
+    }
+    static void clearSettings() {
+        PrepPauseScreen owner=settingsOwner;
+        settingsOwner=null;
+        if(owner!=null) owner.invalidate();
+    }
+    static void maintainSettings(Minecraft mc) {
+        if(!settingsActive(mc)) return;
+        PrepPauseScreen owner=settingsOwner;
+        if(mc.f_91080_==owner) {
+            settingsOwner=null;
+        } else if(mc.f_91080_==null) {
+            // Vanilla descendants normally return to their parent. A child
+            // without a parent must not leave the protected menu behind.
+            mc.m_91152_(owner);
+            if(mc.f_91080_!=owner) clearSettings();
+        } else if(mc.f_91080_ instanceof PrepPauseScreen || mc.f_91080_ instanceof SelectScreen) {
+            // A different managed flow has superseded the settings subtree.
+            clearSettings();
+        }
     }
     private static boolean noReportDraft(Minecraft mc) {
         return mc.m_239211_()!=null && !mc.m_239211_().m_253142_();
@@ -58,6 +108,8 @@ final class PrepPauseScreen extends PauseScreen {
     }
 
     @Override protected void m_7856_() {
+        if(settingsOwner==this && !openingSettings) settingsOwner=null;
+        if(!sessionEligible(Minecraft.m_91087_())) invalidate();
         super.m_7856_();
         List<Button> returns=new ArrayList<>(),quits=new ArrayList<>();
         for(var child:m_6702_()) if(child instanceof Button b) {
@@ -65,25 +117,27 @@ final class PrepPauseScreen extends PauseScreen {
             if("menu.returnToGame".equals(key)) returns.add(b);
             if("menu.returnToMenu".equals(key) || "menu.disconnect".equals(key)) quits.add(b);
         }
-        // Preserve only the exact vanilla/Forge quit action, not any other
-        // callback which could open arbitrary nested screens or expose the world.
-        resume=quit=null;
+        // Preserve only the exact vanilla/Forge quit callback. Settings use
+        // an explicit parented native screen, not arbitrary injected callbacks.
+        resume=settings=quit=null;
         nativeQuit=quits.size()==1?quits.get(0):null;
         nativeReady=returns.size()==1 && nativeQuit!=null;
         m_7522_(null);m_169413_();
         if(!nativeReady) invalidate();
         int width=Math.min(204,Math.max(1,f_96543_-12));
         int x=(f_96543_-width)/2;
-        controlsY=Math.max(30,(f_96544_-64)/2);
+        controlsY=Math.max(26,(f_96544_-68)/2);
         resume=m_142416_(Button.m_253074_(caption("resume"),b->request())
             .m_252987_(x,controlsY,width,20).m_253136_());
+        settings=m_142416_(Button.m_253074_(Component.m_237115_("menu.options"),b->openSettings())
+            .m_252987_(x,controlsY+24,width,20).m_253136_());
         quit=null;
         if(nativeQuit!=null) {
             // PauseScreen itself draws the draft indicator at this original
             // button's location. Keep it aligned with the guarded replacement.
-            nativeQuit.m_252865_(x);nativeQuit.m_253211_(controlsY+24);
+            nativeQuit.m_252865_(x);nativeQuit.m_253211_(controlsY+48);
             quit=m_142416_(Button.m_253074_(nativeQuit.m_6035_(),b->quitNative())
-                .m_252987_(x,controlsY+24,width,20).m_253136_());
+                .m_252987_(x,controlsY+48,width,20).m_253136_());
         }
         updateButtons(Minecraft.m_91087_());
     }
@@ -92,6 +146,7 @@ final class PrepPauseScreen extends PauseScreen {
             resume.f_93623_=resumeEligible(mc) && !waiting && !quitting;
             resume.m_93666_(caption(!valid || !nativeReady?"unavailable":waiting?"waiting":expired?"retry":"resume"));
         }
+        if(settings!=null) settings.f_93623_=resumeEligible(mc) && !waiting && !quitting;
         if(quit!=null) quit.f_93623_=currentOwner(mc) && !quitting && nativeQuit!=null
             && nativeQuit.f_93623_ && noReportDraft(mc);
     }
@@ -100,6 +155,42 @@ final class PrepPauseScreen extends PauseScreen {
         if(!resumeEligible(mc) || waiting || quitting) return;
         waiting=true;expired=false;started=System.nanoTime();updateButtons(mc);
         Net.toServer("recovery","resume");
+    }
+    private void openSettings() {
+        Minecraft mc=Minecraft.m_91087_();
+        if(!resumeEligible(mc) || waiting || quitting) return;
+        settingsOwner=this;
+        openingSettings=true;
+        try {
+            mc.m_91152_(new LocalOptions(this,mc));
+        } finally {
+            openingSettings=false;
+        }
+        if(mc.f_91080_==this) {
+            // Forge may cancel opening the screen. Keep the original pause.
+            settingsOwner=null;
+        } else if(!(mc.f_91080_ instanceof LocalOptions)) {
+            // Do not retain a preparation session across a substituted root.
+            clearSettings();
+            if(sessionEligible(mc)) mc.m_91152_(this);
+        }
+    }
+    private static final class LocalOptions extends OptionsScreen {
+        private LocalOptions(PrepPauseScreen parent,Minecraft mc) {
+            super(parent,mc.f_91066_);
+        }
+        @Override protected void m_7856_() {
+            super.m_7856_();
+            // Native single-player Options also exposes world difficulty and
+            // its lock. Remove these controls, including their mouse wheel
+            // and keyboard paths, without replacing the client settings.
+            for(var child:new ArrayList<>(m_6702_())) {
+                if(child instanceof LockIconButton
+                    || child instanceof CycleButton<?> cycle && cycle.m_168883_() instanceof Difficulty) {
+                    m_169411_(child);
+                }
+            }
+        }
     }
     private void quitNative() {
         Minecraft mc=Minecraft.m_91087_();
@@ -124,7 +215,10 @@ final class PrepPauseScreen extends PauseScreen {
         }
         updateButtons(mc);
     }
-    @Override public void m_7861_() {invalidate();super.m_7861_();}
+    @Override public void m_7861_() {
+        if(!openingSettings || settingsOwner!=this) invalidate();
+        super.m_7861_();
+    }
 
     private void line(GuiGraphics g,Component message,int y,int color) {
         for(var text:f_96547_.m_92923_(message,Math.max(1,f_96543_-12))) {
@@ -136,8 +230,7 @@ final class PrepPauseScreen extends PauseScreen {
     @Override public void m_88315_(GuiGraphics g,int x,int y,float partial) {
         super.m_88315_(g,x,y,partial);
         g.m_280653_(f_96547_,m_96636_(),f_96543_/2,controlsY-20,0xffffffff);
-        line(g,caption("settings"),controlsY+50,0xffbbbbbb);
-        if(!noReportDraft(Minecraft.m_91087_())) line(g,caption("draft"),controlsY+73,0xffffaa55);
+        if(!noReportDraft(Minecraft.m_91087_())) line(g,caption("draft"),controlsY+74,0xffffaa55);
     }
 
     private static String text(JsonObject obj,String key) {

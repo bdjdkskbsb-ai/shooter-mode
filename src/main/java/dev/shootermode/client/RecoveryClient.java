@@ -57,6 +57,7 @@ public final class RecoveryClient {
                 && minecraft.f_91074_ != null
                 && !ClientState.inMatch()
                 && !(minecraft.f_91080_ instanceof PrepPauseScreen)
+                && !PrepPauseScreen.settingsActive(minecraft)
                 && !(minecraft.f_91080_ instanceof SurvivalSetupScreen.Transition)
                 && !(minecraft.f_91080_ instanceof SurvivalShopScreen survivalShopScreen && survivalShopScreen.protectedPrep)) {
                 Net.toServer("recovery", "resume");
@@ -87,11 +88,13 @@ public final class RecoveryClient {
         if (clientTickEvent.phase == Phase.END) {
             Minecraft mc=Minecraft.m_91087_();
             step(mc);
+            PrepPauseScreen.maintainSettings(mc);
             RecoveryBodySettling.maintain(mc,System.nanoTime());
         }
     }
 
     private static void logout(LoggingOut loggingOut) {
+        PrepPauseScreen.clearSettings();
         targets.clear();
         RecoveryBodySettling.reset();
         deceased = null;

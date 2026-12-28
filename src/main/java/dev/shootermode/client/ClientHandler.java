@@ -83,6 +83,8 @@ public final class ClientHandler {
                                                     pause.receive(minecraft,jsonObject);
                                                     break;
                                                 }
+                                                // No resume request is pending while native settings are open.
+                                                if(PrepPauseScreen.settingsActive(minecraft)) break;
                                                 if (minecraft.f_91080_ == null
                                                     || minecraft.f_91080_ instanceof AdminScreen
                                                     || minecraft.f_91080_ instanceof ChatScreen) {
@@ -103,6 +105,7 @@ public final class ClientHandler {
                                                     pause.invalidate();
                                                     break;
                                                 }
+                                                if(PrepPauseScreen.cancelSettings(minecraft)) break;
                                                 if (minecraft.f_91080_ instanceof SurvivalSetupScreen.Transition
                                                     || minecraft.f_91080_ instanceof SelectScreen selectScreen2 && selectScreen2.survival()) {
                                                     minecraft.m_91152_(null);
