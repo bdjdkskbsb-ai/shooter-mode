@@ -61,7 +61,7 @@ final class SupplyAccount {
         jsonObject.addProperty("devicePrepEnabled", quote.device);
         jsonObject.addProperty("prepTransferV1", true);
         jsonObject.addProperty("economyProblem", problem == null ? "" : problem);
-        CashAccount.describe(serverPlayer, compoundTag, jsonObject);
+        CashAccount.describe(serverPlayer, quote.economy, jsonObject);
         PrepSale.describe(serverPlayer, compoundTag, jsonObject);
         JsonObject jsonObject1 = new JsonObject();
         jsonObject1.addProperty("rev", 1);

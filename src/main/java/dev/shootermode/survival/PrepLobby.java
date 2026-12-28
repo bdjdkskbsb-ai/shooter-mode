@@ -42,22 +42,22 @@ public final class PrepLobby {
     private PrepLobby() {}
 
     private static final class Member {
-        final String name;boolean ready;
+        final String name;final PrepLobbyAgreement.Choice choice=new PrepLobbyAgreement.Choice();
         Member(String name){this.name=name;}
     }
     private static final class Lobby {
-        final UUID leader,id;UUID invite;int revision=1;
+        final UUID id;UUID leader,invite;int revision=1;
         final LinkedHashMap<UUID,Member> members=new LinkedHashMap<>();
         Lobby(UUID leader,UUID id,UUID invite,String name){this.leader=leader;this.id=id;this.invite=invite;members.put(leader,new Member(name));}
     }
     private static final class Lease {
         String view="",epoch="";int lastRequest;long seen,limitedAt=Long.MIN_VALUE,rateNoticeAt=Long.MIN_VALUE,joinSince=Long.MIN_VALUE;
-        int joinCount;boolean open;String resetView="";int resetRequest;
+        int joinCount;boolean open,confirmationUi;String resetView="";int resetRequest;
         final LinkedHashMap<String,Integer> resetRequests=new LinkedHashMap<>();
         final LinkedHashSet<String> retired=new LinkedHashSet<>();
         void retire(){
             if(!view.isEmpty()){retired.add(view);while(retired.size()>RETIRED_LIMIT)retired.remove(retired.iterator().next());}
-            view="";epoch="";lastRequest=0;open=false;
+            view="";epoch="";lastRequest=0;open=false;confirmationUi=false;
         }
     }
     private static final class State {
@@ -92,15 +92,38 @@ public final class PrepLobby {
     private static boolean advance(State s,Lobby l){
         if(l.revision>=MAX_REV){dissolve(s,l);return false;}l.revision++;return true;
     }
-    private static void resetReadiness(Lobby l){for(Member m:l.members.values())m.ready=false;}
+    private static java.util.List<PrepLobbyAgreement.Choice> choices(Lobby l){
+        return l.members.values().stream().map(m->m.choice).toList();
+    }
+    private static void resetReadiness(Lobby l){PrepLobbyAgreement.resetReadiness(choices(l));}
+    /** A successor must have a current L2 view; preserve L1/mixed-lobby exit
+     * behavior, and never carry consent or the former leader's invite across. */
+    private static boolean currentL2View(State s,UUID u,long now){
+        Lease lease=s.leases.get(u);
+        return lease!=null && lease.open && lease.confirmationUi && !elapsed(now,lease.seen,VIEW_LEASE);
+    }
     private static void leave(State s,UUID u){
         Lobby l=s.members.get(u);if(l==null)return;
-        if(l.leader.equals(u)){dissolve(s,l);return;}
+        if(l.leader.equals(u)){
+            long now=now();
+            var remaining=l.members.keySet().stream().filter(member->!member.equals(u)).toList();
+            if(remaining.isEmpty() || !currentL2View(s,u,now) || !remaining.stream().allMatch(member->currentL2View(s,member,now))){
+                dissolve(s,l);return;
+            }
+            UUID code=newInvite(s);
+            if(code==null){dissolve(s,l);return;}
+            if(!advance(s,l))return;
+            s.members.remove(u,l);l.members.remove(u);
+            resetReadiness(l);
+            s.invites.remove(l.invite,l);l.invite=code;s.invites.put(code,l);
+            l.leader=remaining.get(0);
+            return;
+        }
         s.members.remove(u,l);l.members.remove(u);resetReadiness(l);advance(s,l);
     }
     private static void unready(State s,UUID u){
         Lobby l=s.members.get(u);if(l==null)return;Member m=l.members.get(u);
-        if(m!=null && m.ready){m.ready=false;advance(s,l);}
+        if(m!=null && m.choice.ready() && advance(s,l))PrepLobbyAgreement.setReady(choices(l),m.choice,false);
     }
     private static void closeView(State s,UUID u,Lease lease){unready(s,u);lease.retire();}
     private static void drop(State s,UUID u){leave(s,u);s.leases.remove(u);}
@@ -135,7 +158,7 @@ public final class PrepLobby {
     private static JsonObject parse(String payload) throws IOException {
         JsonReader reader=new JsonReader(new StringReader(payload));reader.setLenient(false);JsonObject o=new JsonObject();
         reader.beginObject();while(reader.hasNext()){
-            String key=reader.nextName();if(key.length()>8 || o.has(key) || o.size()>=6)throw new IllegalArgumentException();
+            String key=reader.nextName();if(key.length()>8 || o.has(key) || o.size()>=7)throw new IllegalArgumentException();
             switch(reader.peek()){
                 case STRING -> {String value=reader.nextString();if(value.length()>36)throw new IllegalArgumentException();o.addProperty(key,value);}
                 case BOOLEAN -> o.addProperty(key,reader.nextBoolean());
@@ -163,16 +186,34 @@ public final class PrepLobby {
         // Even a member gets no roster or invite in an unsuccessful response.
         JsonObject o=base(view,request,false);o.addProperty("error",error);Net.toPlayer(p,"survivalLobbyResult",o.toString());
     }
-    private static void reply(ServerPlayer p,String view,int request,State s,Lease lease){
-        UUID u=p.m_20148_();Lobby l=s.members.get(u);JsonObject o=base(view,request,true);
+    private static boolean canConfirm(State s,UUID u,Member m){
+        Lease l=s.leases.get(u);
+        return m.choice.ready() && l!=null && l.open && l.confirmationUi;
+    }
+    private static boolean confirmationAvailable(State s,Lobby l){
+        return PrepLobbyAgreement.allReady(choices(l))
+            && l.members.entrySet().stream().allMatch(e->canConfirm(s,e.getKey(),e.getValue()));
+    }
+    private static JsonObject snapshot(State s,UUID u,Lease lease,String view,int request,boolean guarded){
+        Lobby l=s.members.get(u);JsonObject o=base(view,request,true);
         boolean leader=l!=null && l.leader.equals(u);o.addProperty("epoch",lease.epoch);o.addProperty("revision",l==null?0:l.revision);
-        o.addProperty("protected",Reentry.guarded(p));o.addProperty("member",l!=null);o.addProperty("leader",leader);
+        o.addProperty("protected",guarded);o.addProperty("member",l!=null);o.addProperty("leader",leader);
         o.addProperty("lobby",l==null?"":l.id.toString());o.addProperty("invite",leader?l.invite.toString():"");JsonArray rows=new JsonArray();
         if(l!=null)for(var e:l.members.entrySet()){
             JsonObject row=new JsonObject();row.addProperty("name",e.getValue().name);row.addProperty("me",u.equals(e.getKey()));
-            row.addProperty("leader",l.leader.equals(e.getKey()));row.addProperty("ready",e.getValue().ready);rows.add(row);
+            row.addProperty("leader",l.leader.equals(e.getKey()));row.addProperty("ready",e.getValue().choice.ready());
+            // Only negotiated views receive the additional field. Older L1
+            // clients keep their strict response schema; they cannot confirm.
+            if(lease.confirmationUi){
+                row.addProperty("confirmed",e.getValue().choice.confirmed());
+                row.addProperty("canConfirm",canConfirm(s,e.getKey(),e.getValue()));
+            }
+            rows.add(row);
         }
-        o.add("members",rows);Net.toPlayer(p,"survivalLobbyResult",o.toString());
+        o.add("members",rows);return o;
+    }
+    private static void reply(ServerPlayer p,String view,int request,State s,Lease lease){
+        Net.toPlayer(p,"survivalLobbyResult",snapshot(s,p.m_20148_(),lease,view,request,Reentry.guarded(p)).toString());
     }
     private static boolean rate(Lease lease,long now){
         if(lease.limitedAt!=Long.MIN_VALUE && !elapsed(now,lease.limitedAt,REQUEST_GAP))return false;
@@ -241,15 +282,20 @@ public final class PrepLobby {
             JsonObject o=parse(payload);
             view=text(o,"view",36);request=number(o,"request",1,MAX_REQUEST);
             if(!token(view))return;
-            String op=text(o,"op",8);boolean opening="open".equals(op);
+            String op=text(o,"op",8);boolean confirmationUi="open2".equals(op),opening="open".equals(op)||confirmationUi;
+            boolean readyRequest="ready".equals(op),confirmRequest="confirm".equals(op),lobbyBound=o.has("lobby");
             Set<String> keys=opening?Set.of("op","view","request"):
                 "join".equals(op)?Set.of("op","view","request","epoch","revision","invite"):
-                "ready".equals(op)?Set.of("op","view","request","epoch","revision","ready"):
+                readyRequest?(lobbyBound?Set.of("op","view","request","epoch","revision","ready","lobby"):
+                    Set.of("op","view","request","epoch","revision","ready")):
+                confirmRequest?Set.of("op","view","request","epoch","revision","confirm","lobby"):
                 Set.of("op","view","request","epoch","revision");
-            if(!o.keySet().equals(keys) || !Set.of("open","poll","create","join","ready","rotate","leave","close").contains(op))return;
+            if(!o.keySet().equals(keys) || !Set.of("open","open2","poll","create","join","ready","confirm","rotate","leave","close").contains(op))return;
             String epoch=opening?"":text(o,"epoch",36);int rev=opening?0:number(o,"revision",0,MAX_REV);
             if(opening && request!=1 || !opening && !token(epoch))return;
-            String invite="join".equals(op)?text(o,"invite",36):"";boolean ready="ready".equals(op) && flag(o,"ready");
+            String invite="join".equals(op)?text(o,"invite",36):"";boolean ready=readyRequest && flag(o,"ready");boolean confirm=confirmRequest && flag(o,"confirm");
+            String lobbyId=lobbyBound?text(o,"lobby",36):"";
+            if(lobbyBound && !token(lobbyId))return;
             MinecraftServer server=server(p);State s=state(server,false);UUID actor=p.m_20148_();long now=now();
             if(!eligible(p)){if(s!=null)drop(s,actor);return;}
             if(s==null && opening)s=state(server,true);
@@ -268,10 +314,10 @@ public final class PrepLobby {
             }
             if(opening){
                 // Retry the same initial read without creating a new epoch or resetting a ready member.
-                if(lease.open){if(lease.view.equals(view) && lease.lastRequest==1){lease.seen=now;prune(server,s,now);reply(p,view,request,s,lease);}
+                if(lease.open){if(lease.view.equals(view) && lease.lastRequest==1 && lease.confirmationUi==confirmationUi){lease.seen=now;prune(server,s,now);reply(p,view,request,s,lease);}
                     else failure(p,view,request,"closed");return;}
                 if(lease.retired.contains(view)){failure(p,view,request,"closed");return;}
-                lease.open=true;lease.view=view;lease.epoch=UUID.randomUUID().toString();lease.lastRequest=1;lease.seen=now;
+                lease.open=true;lease.confirmationUi=confirmationUi;lease.view=view;lease.epoch=UUID.randomUUID().toString();lease.lastRequest=1;lease.seen=now;
                 prune(server,s,now);reply(p,view,request,s,lease);return;
             }
             if(!lease.open || !lease.view.equals(view) || !lease.epoch.equals(epoch) || request<=lease.lastRequest){failure(p,view,request,"closed");return;}
@@ -280,8 +326,21 @@ public final class PrepLobby {
             lease.lastRequest=request;lease.seen=now;prune(server,s,now);
             if("close".equals(op)){closeView(s,actor,lease);return;}
             if("poll".equals(op)){reply(p,view,request,s,lease);return;}
-            if(rev!=revision(s,actor)){failure(p,view,request,"stale");return;}
             Lobby lobby=s.members.get(actor);
+            if(readyRequest || confirmRequest){
+                // L2 consent is bound to the exact lobby as well as a fresh view.
+                // A stale rev can only WITHDRAW consent in that same lobby, never grant it.
+                if(lease.confirmationUi!=lobbyBound || confirmRequest&&!lease.confirmationUi){
+                    failure(p,view,request,"invalid");return;
+                }
+                if(lobbyBound && (lobby==null || !lobby.id.toString().equals(lobbyId))){
+                    failure(p,view,request,"stale");return;
+                }
+            }
+            boolean withdrawal=lobbyBound && (readyRequest&&!ready || confirmRequest&&!confirm);
+            if(!PrepLobbyAgreement.acceptsRevision(rev,revision(s,actor),withdrawal)){
+                failure(p,view,request,"stale");return;
+            }
             switch(op){
                 case "create" -> {
                     if(lobby!=null || s.invites.size()>=LOBBY_LIMIT){failure(p,view,request,"unavailable");return;}
@@ -296,12 +355,23 @@ public final class PrepLobby {
                 }
                 case "ready" -> {
                     if(lobby==null){failure(p,view,request,"unavailable");return;}
-                    Member m=lobby.members.get(actor);if(m.ready!=ready && advance(s,lobby))m.ready=ready;
+                    Member m=lobby.members.get(actor);
+                    if(m.choice.ready()!=ready && advance(s,lobby))PrepLobbyAgreement.setReady(choices(lobby),m.choice,ready);
+                }
+                case "confirm" -> {
+                    if(lobby==null || !lease.confirmationUi || confirm&&!confirmationAvailable(s,lobby)){
+                        failure(p,view,request,"unavailable");return;
+                    }
+                    Member m=lobby.members.get(actor);
+                    // The preceding revision check binds this consent to this
+                    // roster and state. No launch, inventory or world operation.
+                    if(m.choice.confirmed()!=confirm && advance(s,lobby))
+                        PrepLobbyAgreement.confirm(choices(lobby),m.choice,confirm);
                 }
                 case "rotate" -> {
                     if(lobby==null || !actor.equals(lobby.leader)){failure(p,view,request,"unavailable");return;}
                     UUID code=newInvite(s);if(code==null || !advance(s,lobby)){failure(p,view,request,"unavailable");return;}
-                    s.invites.remove(lobby.invite,lobby);lobby.invite=code;s.invites.put(code,lobby);
+                    s.invites.remove(lobby.invite,lobby);lobby.invite=code;s.invites.put(code,lobby);PrepLobbyAgreement.clearConfirmations(choices(lobby));
                 }
                 case "leave" -> {if(lobby==null){failure(p,view,request,"unavailable");return;}leave(s,actor);}
                 default -> {return;}

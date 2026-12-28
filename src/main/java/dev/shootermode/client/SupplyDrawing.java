@@ -480,7 +480,11 @@ final class SupplyDrawing {
             boolean deposit=data.cashOp.equals("deposit");
             choice(g,226,130,101,19,"Внести",ready,deposit,mx,my);
             choice(g,332,130,102,19,"Снять",ready,!deposit,mx,my);
-            InventoryInk.text(g,deposit?"Внести на личный счёт":"Выдать наличные в инвентарь",226,157,208,InventoryInk.OLIVE);
+            String cashHint = deposit ? "Внести на личный счёт" : "Выдать наличные в инвентарь";
+            if (!deposit && data.cashWithdrawCapacity >= 0) {
+                cashHint = "Место в инвентаре: "+data.cashWithdrawCapacity+" куп.";
+            }
+            InventoryInk.text(g,cashHint,226,157,208,InventoryInk.OLIVE);
             InventoryInk.panel(g,226,177,105,18,0xd5101814,InventoryInk.LINE);
             if(shop.cashInput!=null){g.m_280262_();shop.cashInput.m_88315_(g,mx,my,0);g.m_280262_();}
             choice(g,332,177,102,18,"Всё",ready&&shop.cashAvailable()>0,false,mx,my);
