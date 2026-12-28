@@ -969,8 +969,12 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     int cashAvailable() {
-        return this.economy.cashOp.equals("deposit") ? Math.min(this.economy.cashTotal,
-            Math.max(0,PreparationEconomy.CAP-this.limit)) : Math.max(0,this.limit);
+        if (this.economy.cashOp.equals("deposit")) {
+            return Math.min(this.economy.cashTotal, Math.max(0,PreparationEconomy.CAP-this.limit));
+        }
+        int balance = Math.max(0,this.limit);
+        int capacity = this.economy.cashWithdrawCapacity;
+        return capacity < 0 ? balance : Math.min(balance,capacity);
     }
 
     void cashSet(int amount) {

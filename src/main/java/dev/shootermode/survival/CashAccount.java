@@ -12,7 +12,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
-/** Server-side conversion only, after the caller has consumed the genuine pre-raid quote. */
+/** Server-side cash quotes and settlement for preparation. */
 final class CashAccount {
     private static final String STALE = "Данные изменились. Обновите счёт.";
     private static final String INVALID = "Некорректная сумма или операция.";
@@ -22,8 +22,11 @@ final class CashAccount {
 
     private CashAccount() {}
 
-    static void describe(ServerPlayer player, CompoundTag persisted, JsonObject result) {
+    static void describe(ServerPlayer player, boolean economyEnabled, JsonObject result) {
         result.addProperty("cashTotal", total(player));
+        int maxNotes = (MAIN - GRID_START) * CurrencyItems.STACK;
+        int capacity = economyEnabled && personal(player) ? maxNotes - place(player, maxNotes).remaining() : 0;
+        result.addProperty("cashWithdrawCapacity", capacity);
     }
 
     private static boolean owned(ServerPlayer player, int raw, ItemStack replacement) {
