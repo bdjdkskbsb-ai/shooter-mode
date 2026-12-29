@@ -190,9 +190,18 @@ public final class PrepLobby {
         Lease l=s.leases.get(u);
         return m.choice.ready() && l!=null && l.open && l.confirmationUi;
     }
-    private static boolean confirmationAvailable(State s,Lobby l){
-        return PrepLobbyAgreement.allReady(choices(l))
-            && l.members.entrySet().stream().allMatch(e->canConfirm(s,e.getKey(),e.getValue()));
+    /** Read-only consistency check for consent, not authorization to change worlds.
+     * The caller has already pruned ineligible players using this same timestamp. */
+    private static boolean confirmationAvailable(State s,Lobby l,long now){
+        return l!=null && l.members.size()<=CAP && l.members.containsKey(l.leader)
+            && s.invites.get(l.invite)==l && PrepLobbyAgreement.allReady(choices(l))
+            && l.members.keySet().stream().allMatch(u->s.members.get(u)==l && currentL2View(s,u,now))
+            && s.members.entrySet().stream().noneMatch(e->e.getValue()==l && !l.members.containsKey(e.getKey()));
+    }
+    /** Same exact view/epoch and strictly increasing request; inspection is read-only. */
+    private static boolean freshViewRequest(Lease lease,String view,String epoch,int request,long now){
+        return lease.open && !elapsed(now,lease.seen,VIEW_LEASE) && lease.view.equals(view)
+            && lease.epoch.equals(epoch) && request>lease.lastRequest;
     }
     private static JsonObject snapshot(State s,UUID u,Lease lease,String view,int request,boolean guarded){
         Lobby l=s.members.get(u);JsonObject o=base(view,request,true);
@@ -305,7 +314,7 @@ public final class PrepLobby {
             if(lease==null)return;
             if(lease.open && elapsed(now,lease.seen,VIEW_LEASE))closeView(s,actor,lease);
             // Valid close never waits behind a rate limit; it can only clear own readiness.
-            if("close".equals(op) && lease.open && lease.view.equals(view) && lease.epoch.equals(epoch) && request>lease.lastRequest){
+            if("close".equals(op) && freshViewRequest(lease,view,epoch,request,now)){
                 lease.seen=now;closeView(s,actor,lease);return;
             }
             if(!rate(lease,now)){
@@ -320,7 +329,7 @@ public final class PrepLobby {
                 lease.open=true;lease.confirmationUi=confirmationUi;lease.view=view;lease.epoch=UUID.randomUUID().toString();lease.lastRequest=1;lease.seen=now;
                 prune(server,s,now);reply(p,view,request,s,lease);return;
             }
-            if(!lease.open || !lease.view.equals(view) || !lease.epoch.equals(epoch) || request<=lease.lastRequest){failure(p,view,request,"closed");return;}
+            if(!freshViewRequest(lease,view,epoch,request,now)){failure(p,view,request,"closed");return;}
             // Only authenticated, fresh view requests renew readiness leases. Replays and
             // wrong epochs cannot keep a ready flag alive. Periodic tick handles idle cleanup.
             lease.lastRequest=request;lease.seen=now;prune(server,s,now);
@@ -359,7 +368,7 @@ public final class PrepLobby {
                     if(m.choice.ready()!=ready && advance(s,lobby))PrepLobbyAgreement.setReady(choices(lobby),m.choice,ready);
                 }
                 case "confirm" -> {
-                    if(lobby==null || !lease.confirmationUi || confirm&&!confirmationAvailable(s,lobby)){
+                    if(lobby==null || !lease.confirmationUi || confirm&&!confirmationAvailable(s,lobby,now)){
                         failure(p,view,request,"unavailable");return;
                     }
                     Member m=lobby.members.get(actor);

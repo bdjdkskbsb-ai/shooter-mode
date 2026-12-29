@@ -160,7 +160,9 @@ public final class SurvivalLaunch {
     }
 
     private static void arrange(ServerPlayer serverPlayer, JsonObject jsonObject) {
-        if (jsonObject.has("selectiveSale")) {
+        if (jsonObject.has("selectiveIssue")) {
+            warehouse(serverPlayer, SupplyAccount.selectiveIssue(serverPlayer, jsonObject, persisted(serverPlayer)));
+        } else if (jsonObject.has("selectiveSale")) {
             warehouse(serverPlayer, SupplyAccount.selectiveSale(serverPlayer, jsonObject, persisted(serverPlayer)));
         } else if (jsonObject.has("selectiveMove")) {
             warehouse(serverPlayer, SupplyAccount.selectiveMove(serverPlayer, jsonObject, persisted(serverPlayer)));

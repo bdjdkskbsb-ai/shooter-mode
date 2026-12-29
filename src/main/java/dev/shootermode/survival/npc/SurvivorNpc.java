@@ -1,11 +1,15 @@
 package dev.shootermode.survival.npc;
 
+import dev.shootermode.cosmetic.AppearancePreset;
+import dev.shootermode.cosmetic.NpcAppearanceId;
+
 import dev.shootermode.survival.SurvivalEvents;
 import dev.shootermode.survival.SurvivalScope;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -57,6 +61,8 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
     private static final EntityDataAccessor<Boolean> GUN_AIMING = SynchedEntityData.m_135353_(SurvivorNpc.class, EntityDataSerializers.f_135035_);
     private static final EntityDataAccessor<Boolean> GUN_RELOADING = SynchedEntityData.m_135353_(SurvivorNpc.class, EntityDataSerializers.f_135035_);
     private static final EntityDataAccessor<Boolean> RAIDER_CONTRACT = SynchedEntityData.m_135353_(SurvivorNpc.class, EntityDataSerializers.f_135035_);
+    // Cosmetic metadata for this mod-owned entity only. Unassigned retains its original texture.
+    private static final EntityDataAccessor<String> APPEARANCE_ID = SynchedEntityData.m_135353_(SurvivorNpc.class, EntityDataSerializers.f_135030_);
     private static final String PARTY_LEADER = "shootermode_survival_party_leader";
     private static final String PARTY_RAIDERS = "shootermode_survival_party_raiders";
     private SurvivorNpc loadedPartyLeader;
@@ -120,6 +126,7 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
         this.f_19804_.m_135372_(GUN_AIMING, false);
         this.f_19804_.m_135372_(GUN_RELOADING, false);
         this.f_19804_.m_135372_(RAIDER_CONTRACT, false);
+        this.f_19804_.m_135372_(APPEARANCE_ID, NpcAppearanceId.UNASSIGNED);
     }
 
     public boolean isGunAiming() {
@@ -136,6 +143,20 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
             .m_22268_(Attributes.f_22279_, 0.24)
             .m_22268_(Attributes.f_22277_, 47.0)
             .m_22268_(Attributes.f_22281_, 3.0);
+    }
+
+    /** Read only the synchronized, explicitly assigned visual preset. */
+    public Optional<AppearancePreset> appearancePreset() {
+        return NpcAppearanceId.assignedPreset(this.f_19804_.m_135370_(APPEARANCE_ID));
+    }
+
+    /** Server-thread cosmetic assignment only; malformed IDs or client calls do not change the value. */
+    public boolean setAppearancePreset(String id) {
+        if (!(this.m_9236_() instanceof ServerLevel)) return false;
+        Optional<AppearancePreset> choice = NpcAppearanceId.assignedPreset(id);
+        if (choice.isEmpty()) return false;
+        this.f_19804_.m_135381_(APPEARANCE_ID, choice.get().id());
+        return true;
     }
 
     public SurvivorNpcTypes.Faction faction() {
@@ -1084,11 +1105,19 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
     public void m_7380_(CompoundTag tag) {
         super.m_7380_(tag);
         if (agenda != null) tag.m_128365_(SurvivorAgenda.KEY, agenda.save());
+        Optional<AppearancePreset> appearance = appearancePreset();
+        if (appearance.isPresent()) tag.m_128359_(NpcAppearanceId.SAVE_KEY, appearance.get().id());
+        else tag.m_128473_(NpcAppearanceId.SAVE_KEY);
     }
 
     @Override
     public void m_7378_(CompoundTag tag) {
         super.m_7378_(tag);
+        if (this.m_9236_() instanceof ServerLevel) {
+            boolean hasAppearanceString = tag.m_128425_(NpcAppearanceId.SAVE_KEY, 8);
+            String appearance = NpcAppearanceId.readStored(hasAppearanceString, hasAppearanceString ? tag.m_128461_(NpcAppearanceId.SAVE_KEY) : null);
+            this.f_19804_.m_135381_(APPEARANCE_ID, appearance);
+        }
         agenda = tag.m_128425_(SurvivorAgenda.KEY, 10)
             ? SurvivorAgenda.read(tag.m_128469_(SurvivorAgenda.KEY), this.m_20148_()) : null;
         nextPresenceCheck = 0;

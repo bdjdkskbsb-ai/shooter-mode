@@ -70,6 +70,9 @@ final class SupplyAccount {
         Readiness.describe(serverPlayer, jsonObject, null);
         bindFinalMoveQuote(serverPlayer,moveRootAtIssue,moveProjectionAtIssue,jsonObject,quote);
         bindFinalSaleQuote(serverPlayer,moveRootAtIssue,moveProjectionAtIssue,jsonObject);
+        Quote bound=quotes.get(serverPlayer);
+        jsonObject.addProperty("selectiveIssueV1",!SelectiveWarehouseIssue.blocked(serverPlayer) && bound!=null && bound.economy() && bound.moveRoot()!=null
+            && bound.moveRows().stream().anyMatch(WarehouseIntegrity::ordinaryMoveCatalog));
     }
 
     private static JsonObject moveProjection(JsonObject response) {
@@ -368,6 +371,35 @@ final class SupplyAccount {
                 || !before.equals(actual) || !StartupWarehouse.commitRoot(player,before,next))return WarehouseIntegrity.LOCK;
             quotes.remove(player);slots.remove(player);return "";
         } catch(RuntimeException invalid) { return WarehouseIntegrity.LOCK; }
+    }
+
+    /** D4 is a separate one-use transaction, never generic unlock or departure. */
+    static String selectiveIssue(ServerPlayer player,JsonObject request,CompoundTag root) {
+        if(SelectiveWarehouseIssue.blocked(player)) return "Выдача заблокирована: требуется проверка сохранения.";
+        try {
+            Set<String> keys=request.has("a") ? Set.of("a","stage","waves","breach","quote","revision","selectiveIssue")
+                : Set.of("stage","quote","revision","selectiveIssue");
+            if(!request.keySet().equals(keys) || !"warehouse".equals(moveText(request,"stage",16)))return WarehouseIntegrity.LOCK;
+            if(request.has("a") && (!"survivalStart".equals(moveText(request,"a",20))
+                || !request.get("waves").isJsonPrimitive() || !request.get("waves").getAsJsonPrimitive().isBoolean()
+                || !request.get("breach").isJsonPrimitive() || !request.get("breach").getAsJsonPrimitive().isBoolean()))return WarehouseIntegrity.LOCK;
+            String idQuote=moveText(request,"quote",36),revision=moveText(request,"revision",64);
+            JsonObject op=request.getAsJsonObject("selectiveIssue");
+            if(!op.keySet().equals(Set.of("id","n","from","slot")) || !CatalogBrowse.quote(idQuote) || !CatalogBrowse.revision(revision))return WarehouseIntegrity.LOCK;
+            String id=moveText(op,"id",16);
+            int n=moveNumber(op,"n",127),anchor=moveNumber(op,"from",108),dest=moveNumber(op,"slot",35);
+            Quote quote=quotes.get(player);PersonalStock.Snapshot snapshot=slots.get(player);
+            if(!selectiveMoveCurrent(player,root,request,quote) || !quote.economy() || !revision.equals(quote.moveRevision())
+                || !quote.moveRows().contains(id) || !WarehouseIntegrity.ordinaryMoveCatalog(id)
+                || SurvivalLaunch.economyProblem(player)!=null || dest<9)return WarehouseIntegrity.LOCK;
+            CatalogBrowse.Snapshot current=CatalogBrowse.snapshot();
+            if(!revision.equals(current.revision()) || !quote.moveRows().equals(WarehouseIntegrity.selectiveMoveRows(root,current.available().keySet())))return WarehouseIntegrity.LOCK;
+            CompoundTag actual=player.getPersistentData().m_128469_(PersonalStock.ROOT);
+            if(!root.equals(actual) || !selectiveMoveCurrent(player,actual,request,quote))return WarehouseIntegrity.LOCK;
+            // Consume authorization before any inventory staging, including a failed attempt.
+            quotes.remove(player);slots.remove(player);
+            return SelectiveWarehouseIssue.issue(player,actual,snapshot,current,id,n,anchor,dest);
+        } catch(RuntimeException invalid) {return WarehouseIntegrity.LOCK;}
     }
 
     /** A single quote-bound ordinary warehouse sale. No generic economy or transfer route. */
