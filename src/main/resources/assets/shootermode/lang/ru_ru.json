@@ -1,4 +1,8 @@
 {
+  "gui.shootermode.warehouse.partial.food_issue_sale": "Выборочная выдача еды · обмен закрыт",
+  "gui.shootermode.warehouse.partial.food_issue_no_sale": "Выдача еды выборочно · нет обмена/продажи",
+  "gui.shootermode.warehouse.partial.issue_unavailable_sale": "Выдача сейчас недоступна · нет обмена",
+  "gui.shootermode.warehouse.partial.issue_unavailable_no_sale": "Выдача сейчас недоступна · нет обмена/продажи",
   "gui.shootermode.reserved.recovery_short": "Ячейка 3: только извлечение",
   "gui.shootermode.reserved.recovery": "Ячейка 3: нет свободного места. Предмет сохранён; переместите его в обычную ячейку или рюкзак.",
   "gui.shootermode.hud.vital.health": "Здоровье",

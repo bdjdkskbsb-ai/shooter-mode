@@ -140,11 +140,19 @@ final class SupplyDrawing {
                 BoardPanel.label(guiGraphics, font, ownedSelected.anchor() == 0 ? "Позиция предварительная" : "Исходная позиция сохранена", 226, 205, 208, -5918561);
             } else if (survivalShopScreen.locked && survivalShopScreen.positions.containsKey(survivalShopScreen.selected)) {
                 BoardPanel.label(guiGraphics,font,offer != null ? offer.name() : (!itemStack2.m_41619_() ? itemStack2.m_41786_().getString() : "Позиция"),226,177,208,-1447206);
+                if(survivalShopScreen.selectiveIssueRow(survivalShopScreen.selected)) {
+                    button(guiGraphics,font,226,194,24,"−",false);
+                    BoardPanel.label(guiGraphics,font,survivalShopScreen.units + "",258,200,26,-1447206);
+                    button(guiGraphics,font,282,194,24,"+",false);
+                    if(survivalShopScreen.drag.isEmpty()) choice(guiGraphics,309,194,125,20,"Переместить",survivalShopScreen.canBeginSelectiveMove(),true,i,j);
+                    else BoardPanel.label(guiGraphics,font,"Выдача в ячейку",309,200,125,-19887);
+                } else {
                 BoardPanel.label(guiGraphics,font,"Количество: " + survivalShopScreen.quantity(survivalShopScreen.selected),226,191,208,-1447206);
                 if(survivalShopScreen.warehouseView.moveRows().contains(survivalShopScreen.selected)) {
                     choice(guiGraphics,226,203,208,16,survivalShopScreen.selectiveMoveActive()?"Отменить":"Переместить",
                         survivalShopScreen.selectiveMoveActive()||survivalShopScreen.canBeginSelectiveMove(),true,i,j);
                 } else BoardPanel.label(guiGraphics,font,ownedSelected != null && ownedSelected.anchor() == 0 ? "Позиция предварительная" : "Изменения запрещены",226,205,208,-5918561);
+                }
             } else if (offer != null || !itemStack2.m_41619_()) {
                 BoardPanel.label(guiGraphics, font, offer != null ? offer.name() : itemStack2.m_41786_().getString(), 226, 177, 151, -1447206);
                 BoardPanel.label(guiGraphics, font, "× " + survivalShopScreen.quantity(survivalShopScreen.selected), 385, 177, 48, -5918561);
@@ -172,7 +180,7 @@ final class SupplyDrawing {
                 }
             }
             BoardPanel.label(guiGraphics, font, survivalShopScreen.locked
-                ? (survivalShopScreen.warehouseView.moveRows().isEmpty()?"Склад защищён от изменений":"Только перемещение разрешённых строк")
+                ? (survivalShopScreen.selectiveIssueRow(survivalShopScreen.selected)?"ЛКМ: выдача · ПКМ: половина":survivalShopScreen.warehouseView.moveRows().isEmpty()?"Склад защищён от изменений":"Только перемещение разрешённых строк")
                 : "ЛКМ  Перенос   ПКМ  ½   R  Поворот", 226, 220, 206, -5918561);
             if (!survivalShopScreen.protectedPrep) {
                 BoardPanel.label(
@@ -401,7 +409,7 @@ final class SupplyDrawing {
         }
 
         if (selective) {
-            BoardPanel.label(guiGraphics, font, survivalShopScreen.economy.hasSelective()?"Выдача и обмен запрещены":"Выдача, обмен и продажа запрещены", 226, 255, 206, -5918561);
+            BoardPanel.label(guiGraphics, font, net.minecraft.network.chat.Component.m_237115_(survivalShopScreen.partialWarehouseStatusKey()).getString(), 226, 255, 206, -5918561);
             BoardPanel.label(guiGraphics, font, bl ? "Ожидаем сервер…" : survivalShopScreen.status.isEmpty()
                 ? (survivalShopScreen.economy.hasSelective()?"Разрешённые покупки и продажи":"Другие товары можно купить") : survivalShopScreen.status, 226, 265, 206, -19887);
         } else BoardPanel.label(guiGraphics, font, string, 226, 259, 206, bl ? -5918561 : -19887);

@@ -1,4 +1,8 @@
 {
+  "gui.shootermode.warehouse.partial.food_issue_sale": "Selective food issue · no exchange",
+  "gui.shootermode.warehouse.partial.food_issue_no_sale": "Selective food issue · no exchange/sale",
+  "gui.shootermode.warehouse.partial.issue_unavailable_sale": "Issue currently unavailable · no exchange",
+  "gui.shootermode.warehouse.partial.issue_unavailable_no_sale": "Issue currently unavailable · no exchange/sale",
   "gui.shootermode.reserved.recovery_short": "Slot 3: removal only",
   "gui.shootermode.reserved.recovery": "Slot 3: no free space. Item kept; move it to an ordinary slot or backpack.",
   "gui.shootermode.hud.vital.health": "Health",

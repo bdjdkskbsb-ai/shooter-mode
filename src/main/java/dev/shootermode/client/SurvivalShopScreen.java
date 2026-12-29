@@ -72,6 +72,7 @@ final class SurvivalShopScreen extends SelectScreen {
     Map<String, WarehouseGrid.Pos> positions = Map.of();
     final LinkedHashMap<String, ItemStack> stored = new LinkedHashMap<>();
     boolean locked;
+    private boolean selectiveIssueV1;
     OwnedWarehouseView warehouseView = OwnedWarehouseView.invalid();
     int startX;
     int startY;
@@ -363,6 +364,7 @@ final class SurvivalShopScreen extends SelectScreen {
         if(!this.lobbyResetAwait)this.retainedLobbyPlan=Map.of();
         this.cancelHand();
         this.locked = true;
+        this.selectiveIssueV1 = false;
         this.coherent = false;
         this.warehouseView = OwnedWarehouseView.invalid();
         this.quote = "";
@@ -526,6 +528,7 @@ final class SurvivalShopScreen extends SelectScreen {
         this.cancelHand();
         // Default to a protected empty presentation until all view fields are validated.
         this.locked = true;
+        this.selectiveIssueV1 = false;
         this.warehouseView = OwnedWarehouseView.invalid();
         this.positions = Map.of();
         this.stored.clear();
@@ -597,6 +600,8 @@ final class SurvivalShopScreen extends SelectScreen {
             return;
         }
         this.locked = !this.warehouseView.reason().equals("OK");
+        this.selectiveIssueV1 = jsonObject.has("selectiveIssueV1") && jsonObject.get("selectiveIssueV1").isJsonPrimitive()
+            && jsonObject.get("selectiveIssueV1").getAsJsonPrimitive().isBoolean() && jsonObject.get("selectiveIssueV1").getAsBoolean();
         this.positions = this.warehouseView.positions();
         this.warehouseView.rows().forEach((id,row)->this.stock.put(id,row.count()));
         if (this.warehouseView.hidden()) {
@@ -740,7 +745,7 @@ final class SurvivalShopScreen extends SelectScreen {
         } else {
             this.read(jsonObject);
             if (this.warehouseView.reason().equals("PACKET")) return;
-            this.status = "selectiveMove".equals(string) ? "Перемещение выполнено" :
+            this.status = "selectiveIssue".equals(string) ? "Выдача выполнена" : "selectiveMove".equals(string) ? "Перемещение выполнено" :
                 ("exchange".equals(string) || "deviceMove".equals(string) || "packMove".equals(string) || "personalMove".equals(string)) ? "Перенос выполнен" : "";
             if ("sale".equals(string) || "selectiveSale".equals(string) || "cash".equals(string)) {
                 this.status = "cash".equals(string) ? "Счёт обновлён" : "Продажа выполнена";
@@ -1142,6 +1147,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
     boolean acceptable(SurvivalShopScreen.Offer offer, BoardPanel.Box box) {
         int i = destination(box);
+        if(this.locked && offer!=null) return this.selectiveIssueRow(offer.id()) && this.selectiveIssueTarget(this.panel(),box);
         if (offer == null || box == null || !box.editable() || i < 0 || i == 1101 || i == 1102 || i == 40) {
             return false;
         } else if (i == 1100) {
@@ -1155,6 +1161,43 @@ final class SurvivalShopScreen extends SelectScreen {
                     && (FieldLoadout.pocket(i) || offer.kind().equals("equipment") || offer.kind().equals("devices")
                         || FieldLoadout.supply(offer.icon()));
         }
+    }
+
+    /** Presentation only: describe the current quote, not permission to move any particular item. */
+    String partialWarehouseStatusKey() {
+        return "gui.shootermode.warehouse.partial." + (this.selectiveIssueV1 ? "food_issue" : "issue_unavailable")
+            + (this.economy.hasSelective() ? "_sale" : "_no_sale");
+    }
+
+    /** Only the server-advertised partial-lock catalog subset may be issued immediately. */
+    boolean selectiveIssueRow(String id) {
+        var row=this.warehouseView.rows().get(id);
+        Offer offer=this.offers.get(id);
+        return this.selectiveIssueV1 && this.locked && this.store && this.coherent && this.warehouseView.purchaseWhileLocked()
+            && this.warehouseView.moveRows().contains(id) && row!=null && row.available() && row.anchor()>0
+            && row.units()==1 && row.width()==1 && row.height()==1 && offer!=null
+            && (row.category().equals("supplies") || row.category().equals("provisions"))
+            && this.deviceReady() && !this.catalogRevision.isEmpty() && !this.selectiveMoveActive();
+    }
+
+    private boolean selectiveIssueTarget(BoardPanel panel,BoardPanel.Box box) {
+        int raw=destination(box);
+        Offer offer=this.offers.get(this.drag);
+        return offer!=null && box!=null && box.editable() && raw>=9 && raw<36 && box.stack().m_41619_()
+            && FieldLoadout.accepts(raw,offer.icon()) && FieldGrid.fits(panel.view,offer.icon(),raw,false,-1);
+    }
+
+    private void issueTo(BoardPanel panel,BoardPanel.Box box) {
+        if(!this.selectiveIssueRow(this.drag) || !this.selectiveIssueTarget(panel,box)) {
+            this.status="Выберите свободную обычную ячейку";return;
+        }
+        var row=this.warehouseView.rows().get(this.drag);
+        if(this.units<1 || this.units>row.count()) {this.status="Количество изменилось";return;}
+        JsonObject op=new JsonObject();op.addProperty("id",this.drag);op.addProperty("n",this.units);
+        op.addProperty("from",row.anchor());op.addProperty("slot",destination(box));
+        JsonObject request=this.request("warehouse");request.addProperty("quote",this.quote);
+        request.addProperty("revision",this.catalogRevision);request.add("selectiveIssue",op);
+        this.send("selectiveIssue",request);
     }
 
     private void put(String string, BoardPanel.Box box, boolean bl) {
@@ -1586,6 +1629,7 @@ final class SurvivalShopScreen extends SelectScreen {
 
                 BoardPanel panel=this.panel();
                 BoardPanel.Box deviceBox=i<216 ? panel.hit(i,j) : null;
+                if(this.locked && this.offers.containsKey(this.drag)) {this.issueTo(panel,deviceBox);return;}
                 if(ordinaryOffhandRecoverySource()) {
                     this.movePersonal(panel,deviceBox,i,j);
                     return;
@@ -1651,7 +1695,7 @@ final class SurvivalShopScreen extends SelectScreen {
     }
 
     private void count(int i) {
-        if (this.locked && this.positions.containsKey(this.selected)) return;
+        if (this.locked && this.positions.containsKey(this.selected) && !this.selectiveIssueRow(this.selected)) return;
         this.units = Math.max(1, Math.min(Math.max(1, this.quantity(this.selected)), this.units + i));
         this.armed = false;
     }
@@ -1669,7 +1713,8 @@ final class SurvivalShopScreen extends SelectScreen {
                 if(this.lobbyEntryReady())PrepLobbyScreen.open(Minecraft.m_91087_(),this);
                 return true;
             }
-            if (i==0 && this.drag.isEmpty() && this.store && this.locked && this.warehouseView.moveRows().contains(this.selected) && j>=226 && j<434 && k>=203 && k<219) {
+            if (i==0 && this.drag.isEmpty() && this.store && this.locked && this.warehouseView.moveRows().contains(this.selected)
+                && (this.selectiveIssueRow(this.selected) ? j>=309 && j<434 && k>=194 && k<214 : j>=226 && j<434 && k>=203 && k<219)) {
                 this.beginSelectiveMove();return true;
             }
             if (!this.drag.isEmpty()) {
@@ -1778,7 +1823,14 @@ final class SurvivalShopScreen extends SelectScreen {
                         String string = SupplyDrawing.at(this.positions, j, k);
                         this.fromPlan = false;
                         if (this.locked && !string.isEmpty()) {
-                            this.select(string);
+                            if(!string.equals(this.selected))this.select(string);
+                            if(this.selectiveIssueRow(string)) {
+                                if(i==1)this.units=(this.quantity(string)+1)/2;
+                                else if(m_96638_())this.units=this.quantity(string);
+                                this.drag=string;this.startX=j;this.startY=k;
+                                this.held=this.offers.get(string).icon().m_41777_();this.turned=false;
+                                this.armed=false;this.status="Выдача: выберите свободную личную ячейку";
+                            }
                             return true;
                         }
                         if (string.isEmpty()) {
