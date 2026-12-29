@@ -1,0 +1,39 @@
+name: Alpha136 candidate build
+on:
+  push:
+    branches: ['integration/alpha136-net50-e45d9d31']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'bdjdkskbsb-ai/shooter-mode'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile with JDK 17 and verify the candidate archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          java -version
+          python3 -B build.py
+          cd build/libs
+          jar=shootermode-0.2.1-survival-alpha.136.jar
+          sha256sum --check "$jar.sha256"
+          unzip -p "$jar" META-INF/mods.toml | grep -Fx 'version="0.2.1-survival-alpha.136"'
+          echo "Candidate only, Minecraft QA pending" >> "$GITHUB_STEP_SUMMARY"
+          cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: alpha136-candidate-${{ github.sha }}
+          path: |
+            build/libs/shootermode-0.2.1-survival-alpha.136.jar
+            build/libs/shootermode-0.2.1-survival-alpha.136.jar.sha256
+          if-no-files-found: error
+          retention-days: 7
