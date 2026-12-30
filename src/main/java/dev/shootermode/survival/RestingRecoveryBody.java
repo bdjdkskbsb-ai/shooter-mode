@@ -1,5 +1,8 @@
 package dev.shootermode.survival;
 
+import dev.shootermode.cosmetic.AppearancePreset;
+import dev.shootermode.survival.npc.SurvivorNpc;
+import java.util.Optional;
 import dev.shootermode.leanmixin.RecoveryBodyDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -102,6 +105,37 @@ public final class RestingRecoveryBody {
             other->!other.m_213877_()&&!originalDrops.contains(other.m_20148_())).isEmpty();
     }
 
+    // Separate from the strict two-field geometry record. Never infer a preset from owner or faction.
+    private static final String APPEARANCE = "ShooterRestingNpcAppearanceV1";
+
+    static boolean prepareFrom(Interaction entity, Axis axis, Entity source) {
+        if (source instanceof SurvivorNpc npc && entity.getPersistentData().m_128471_(RecoveryLoot.NPC)) {
+            npc.appearancePreset().ifPresent(preset ->
+                entity.getPersistentData().m_128359_(APPEARANCE, preset.id()));
+        }
+        return prepare(entity, axis);
+    }
+
+    private static Component presentation(Interaction entity, Axis axis) {
+        CompoundTag data = entity.getPersistentData();
+        if (data.m_128425_(RecoveryLoot.NPC, 1) && data.m_128471_(RecoveryLoot.NPC)
+                && data.m_128425_(APPEARANCE, 8)) {
+            var preset = AppearancePreset.forExplicitChoice(data.m_128461_(APPEARANCE));
+            // Vanilla syncs the name on initial tracking and retracking. The axis translation has no placeholders.
+            if (preset.isPresent()) return Component.m_237110_(axis.key, preset.get().id());
+        }
+        return Component.m_237115_(axis.key);
+    }
+
+    public static Optional<AppearancePreset> visualPreset(Interaction entity) {
+        Component name = entity.m_7770_();
+        if (visualAxis(entity) == null || name == null
+                || !(name.m_214077_() instanceof TranslatableContents t)) return Optional.empty();
+        Object[] args = t.m_237523_();
+        return args.length == 1 && args[0] instanceof String id
+            ? AppearancePreset.forExplicitChoice(id) : Optional.empty();
+    }
+
     static boolean prepare(Interaction entity, Axis axis) {
         if (!(entity instanceof RecoveryBodyDimensions dims)) return false;
         try {
@@ -109,7 +143,7 @@ public final class RestingRecoveryBody {
             body.m_128405_("Version",1);
             body.m_128359_("Axis",axis.name());
             entity.getPersistentData().m_128365_(KEY,body);
-            entity.m_6593_(Component.m_237115_(axis.key));
+            entity.m_6593_(presentation(entity, axis));
             dims.shootermode$width(LENGTH); dims.shootermode$height(HEIGHT);
             entity.m_6034_(entity.m_20185_(),entity.m_20186_(),entity.m_20189_());
             return box(entity,axis).equals(entity.m_20191_());
