@@ -62,6 +62,8 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
     private static final EntityDataAccessor<Boolean> GUN_RELOADING = SynchedEntityData.m_135353_(SurvivorNpc.class, EntityDataSerializers.f_135035_);
     private static final EntityDataAccessor<Boolean> RAIDER_CONTRACT = SynchedEntityData.m_135353_(SurvivorNpc.class, EntityDataSerializers.f_135035_);
     // Cosmetic metadata for this mod-owned entity only. Unassigned retains its original texture.
+    private static final java.util.Random APPEARANCE_RANDOM = new java.util.Random();
+    private final NpcAppearanceId.Birth appearanceBirth = new NpcAppearanceId.Birth();
     private static final EntityDataAccessor<String> APPEARANCE_ID = SynchedEntityData.m_135353_(SurvivorNpc.class, EntityDataSerializers.f_135030_);
     private static final String PARTY_LEADER = "shootermode_survival_party_leader";
     private static final String PARTY_RAIDERS = "shootermode_survival_party_raiders";
@@ -145,7 +147,15 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
             .m_22268_(Attributes.f_22281_, 3.0);
     }
 
-    /** Read only the synchronized, explicitly assigned visual preset. */
+    /** Forge also calls this for direct additions without a finalize-spawn callback. */
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        appearanceBirth.onAdded(this.m_9236_() instanceof ServerLevel,
+            this.f_19804_.m_135370_(APPEARANCE_ID), APPEARANCE_RANDOM::nextInt)
+            .ifPresent(preset -> setAppearancePreset(preset.id()));
+    }
+
     public Optional<AppearancePreset> appearancePreset() {
         return NpcAppearanceId.assignedPreset(this.f_19804_.m_135370_(APPEARANCE_ID));
     }
@@ -1114,6 +1124,7 @@ public final class SurvivorNpc extends PathfinderMob implements RangedAttackMob 
     public void m_7378_(CompoundTag tag) {
         super.m_7378_(tag);
         if (this.m_9236_() instanceof ServerLevel) {
+            appearanceBirth.restored();
             boolean hasAppearanceString = tag.m_128425_(NpcAppearanceId.SAVE_KEY, 8);
             String appearance = NpcAppearanceId.readStored(hasAppearanceString, hasAppearanceString ? tag.m_128461_(NpcAppearanceId.SAVE_KEY) : null);
             this.f_19804_.m_135381_(APPEARANCE_ID, appearance);
