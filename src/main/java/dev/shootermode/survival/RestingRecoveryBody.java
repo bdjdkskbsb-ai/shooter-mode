@@ -123,7 +123,12 @@ public final class RestingRecoveryBody {
             var preset = AppearancePreset.forExplicitChoice(data.m_128461_(APPEARANCE));
             // Vanilla syncs the name on initial tracking and retracking. The axis translation has no placeholders.
             if (preset.isPresent()) {
-                String helmet = RestingHelmet.current(entity);
+                String helmet = RestingArmor.HEAD.current(entity);
+                String chest = RestingArmor.CHEST.current(entity);
+                String legs = RestingArmor.LEGS.current(entity);
+                String feet = RestingArmor.FEET.current(entity);
+                if (!chest.isEmpty() || !legs.isEmpty() || !feet.isEmpty())
+                    return Component.m_237110_(axis.key, preset.get().id(), helmet, chest, legs, feet);
                 if (!helmet.isEmpty()) return Component.m_237110_(axis.key, preset.get().id(), helmet);
                 return Component.m_237110_(axis.key, preset.get().id());
             }
@@ -136,7 +141,7 @@ public final class RestingRecoveryBody {
         if (visualAxis(entity) == null || name == null
                 || !(name.m_214077_() instanceof TranslatableContents t)) return Optional.empty();
         Object[] args = t.m_237523_();
-        return (args.length == 1 || args.length == 2) && args[0] instanceof String id
+        return (args.length == 1 || args.length == 2 || args.length == 5) && args[0] instanceof String id
             ? AppearancePreset.forExplicitChoice(id) : Optional.empty();
     }
 
@@ -145,10 +150,18 @@ public final class RestingRecoveryBody {
         if (axis != null) entity.m_6593_(presentation(entity, axis));
     }
 
-    public static String visualHelmet(Interaction entity) {
-        if (visualPreset(entity).isEmpty()) return "";
+    public record ArmorView(String helmet, String chest, String legs, String feet) {
+        private static final ArmorView EMPTY = new ArmorView("", "", "", "");
+    }
+
+    public static ArmorView visualArmor(Interaction entity) {
+        if (visualPreset(entity).isEmpty()) return ArmorView.EMPTY;
         Object[] args = ((TranslatableContents)entity.m_7770_().m_214077_()).m_237523_();
-        return args.length == 2 && args[1] instanceof String code ? code : "";
+        if (args.length == 2 && args[1] instanceof String helmet) return new ArmorView(helmet, "", "", "");
+        if (args.length == 5 && args[1] instanceof String helmet && args[2] instanceof String chest
+                && args[3] instanceof String legs && args[4] instanceof String feet)
+            return new ArmorView(helmet, chest, legs, feet);
+        return ArmorView.EMPTY;
     }
 
     static boolean prepare(Interaction entity, Axis axis) {
