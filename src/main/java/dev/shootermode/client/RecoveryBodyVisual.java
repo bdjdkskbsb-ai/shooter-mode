@@ -3,6 +3,8 @@ package dev.shootermode.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.shootermode.survival.RestingRecoveryBody;
+import dev.shootermode.cosmetic.AppearancePreset;
+import java.util.Map;
 import dev.shootermode.survival.pack.FieldPacks;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -15,17 +17,24 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.ModelEvent;
 
-/** One shared original static model. No live character renderer, skins,
+/** Static models with identical geometry. No live character renderer,
  * physics, or continual support sampling. A bounded optional
  * client transform settles into this exact same asset. */
 final class RecoveryBodyVisual {
     private static final ResourceLocation MODEL = new ResourceLocation("shootermode","recovery_body");
+    private static final Map<AppearancePreset,ResourceLocation> NPC_MODELS = Map.of(
+        AppearancePreset.SURVEYOR, new ResourceLocation("shootermode","recovery_body_surveyor"),
+        AppearancePreset.TRAIL_COURIER, new ResourceLocation("shootermode","recovery_body_trail_courier"),
+        AppearancePreset.WORKSHOP_TRAVELER, new ResourceLocation("shootermode","recovery_body_workshop_traveler"));
     private RecoveryBodyVisual() {}
-    static void registerModels(ModelEvent.RegisterAdditional event) { event.register(MODEL); }
+    static void registerModels(ModelEvent.RegisterAdditional event) { event.register(MODEL); NPC_MODELS.values().forEach(event::register); }
 
     static void render(Minecraft mc, Interaction target, RestingRecoveryBody.Axis axis,
                        PoseStack pose, Camera camera, Vec3 eye, float remaining) {
-        BakedModel model=mc.m_91304_().getModel(MODEL);
+        var models = mc.m_91304_();
+        var selected = RestingRecoveryBody.visualPreset(target).map(NPC_MODELS::get).orElse(MODEL);
+        BakedModel model = models.getModel(selected);
+        if (model == null || model == models.m_119409_()) model = models.getModel(MODEL);
         if (model==null || model==mc.m_91304_().m_119409_()
                 || !RestingRecoveryBody.box(target,axis).equals(target.m_20191_())) {
             RecoveryPackVisual.render(mc,target,pose,camera,eye);

@@ -164,7 +164,7 @@ public final class RecoveryLoot {
                 for (ItemEntity item:candidate.drops) sourceDrops.add(item.m_20148_());
                 if (RestingRecoveryBody.clearSupport(serverLevel,candidate.x,candidate.y,candidate.z,
                         candidate.axis,candidate.owner,sourceDrops)
-                        && !RestingRecoveryBody.prepare(interaction,candidate.axis)) {
+                        && !RestingRecoveryBody.prepareFrom(interaction,candidate.axis,candidate.event.getEntity())) {
                     // The larger target is not verified: keep a fresh ordinary
                     // recovery bag, never spawn a mismatched body or two targets.
                     if (!(entityType.m_20615_(serverLevel) instanceof Interaction fallback)) return;
