@@ -26,8 +26,14 @@ final class RecoveryBodyVisual {
         AppearancePreset.SURVEYOR, new ResourceLocation("shootermode","recovery_body_surveyor"),
         AppearancePreset.TRAIL_COURIER, new ResourceLocation("shootermode","recovery_body_trail_courier"),
         AppearancePreset.WORKSHOP_TRAVELER, new ResourceLocation("shootermode","recovery_body_workshop_traveler"));
+    private static net.minecraft.client.model.geom.ModelPart helmet;
+    private static final Map<String, ResourceLocation> HELMETS = Map.of(
+        "iron", new ResourceLocation("minecraft", "textures/models/armor/iron_layer_1.png"),
+        "gold", new ResourceLocation("minecraft", "textures/models/armor/gold_layer_1.png"),
+        "diamond", new ResourceLocation("minecraft", "textures/models/armor/diamond_layer_1.png"));
+
     private RecoveryBodyVisual() {}
-    static void registerModels(ModelEvent.RegisterAdditional event) { event.register(MODEL); NPC_MODELS.values().forEach(event::register); }
+    static void registerModels(ModelEvent.RegisterAdditional event) { helmet = null; event.register(MODEL); NPC_MODELS.values().forEach(event::register); }
 
     static void render(Minecraft mc, Interaction target, RestingRecoveryBody.Axis axis,
                        PoseStack pose, Camera camera, Vec3 eye, float remaining) {
@@ -58,6 +64,18 @@ final class RecoveryBodyVisual {
             int light=LevelRenderer.m_109541_(mc.f_91073_,target.m_20183_());
             mc.m_91291_().m_115143_(FieldPacks.FIELD.get().m_7968_(),ItemDisplayContext.NONE,
                 false,pose,mc.m_91269_().m_110104_(),light,OverlayTexture.f_118083_,model);
+            ResourceLocation texture = HELMETS.get(RestingRecoveryBody.visualHelmet(target));
+            if (texture != null) {
+                if (helmet == null) helmet = mc.m_167973_()
+                    .m_171103_(net.minecraft.client.model.geom.ModelLayers.f_171165_).m_171324_("head");
+                // 8 px vanilla head fitted to the existing 6 px head, face up, neck at z=-7.6.
+                pose.m_85837_(0, 3.4 / 16 - .5, -7.6 / 16);
+                pose.m_252781_(new org.joml.Quaternionf().rotationX((float)Math.PI / 2));
+                pose.m_85841_(.75F, .75F, .75F);
+                var buffer = mc.m_91269_().m_110104_().m_6299_(
+                    net.minecraft.client.renderer.RenderType.m_110431_(texture));
+                helmet.m_104301_(pose, buffer, light, OverlayTexture.f_118083_);
+            }
         } finally { pose.m_85849_(); }
     }
 }

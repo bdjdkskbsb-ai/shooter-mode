@@ -1,7 +1,7 @@
 name: NPC appearance checks and build
 on:
   push:
-    branches: ['integration/alpha138-candidate']
+    branches: ['feat/resting-helmet']
 
 permissions:
   contents: read
@@ -26,6 +26,7 @@ jobs:
           bash qa/cosmetics/run-npc-checks.sh
           python3 qa/cosmetics/check-resting.py
           python3 -B build.py
+          bash qa/cosmetics/check-helmets.sh
           cd build/libs
           jar=shootermode-0.2.1-survival-alpha.138.jar
           sha256sum --check "$jar.sha256"
@@ -34,7 +35,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha138-candidate-${{ github.sha }}
+          name: resting-helmet-dev-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.138.jar
             build/libs/shootermode-0.2.1-survival-alpha.138.jar.sha256

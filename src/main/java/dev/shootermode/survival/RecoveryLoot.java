@@ -180,6 +180,8 @@ public final class RecoveryLoot {
                                 itemEntity.m_146870_();
                                 if (itemEntity.m_213877_()) {
                                     listTag.add(compoundTag);
+                                    if (candidate.npc && NpcDeathLoot.fromHead(itemEntity))
+                                        RestingHelmet.attach(interaction, listTag);
                                 }
                             }
                         }
@@ -425,6 +427,7 @@ public final class RecoveryLoot {
                 return TakeResult.INVALID;
             }
             if (next.isEmpty()) retireEmpty(player,entity,next);
+            else RestingHelmet.afterTake(entity, expected, index, remainder != null);
             inventory.m_6596_();
             player.f_36095_.m_38946_();
             return TakeResult.OK;

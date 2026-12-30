@@ -18,12 +18,22 @@ public final class NpcDeathLoot {
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             ItemStack item = npc.m_6844_(slot);
             if (item.m_41619_() || EnchantmentHelper.m_44924_(item)) continue; // existing vanishing rule
-            if (emit(npc, item)) npc.m_8061_(slot, ItemStack.f_41583_);
+            if (emit(npc, item, slot == EquipmentSlot.HEAD)) npc.m_8061_(slot, ItemStack.f_41583_);
         }
     }
 
     /** Vanilla spawnAtLocation enters Forge's current captured drop collection. */
+    // Transient provenance of the physical drop, never an ItemStack tag or a second loot row.
+    private static final java.util.Set<ItemEntity> headDrops =
+        java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    public static boolean fromHead(ItemEntity drop) { return headDrops.remove(drop); }
+
     static boolean emit(SurvivorNpc npc, ItemStack original) {
+        return emit(npc, original, false);
+    }
+
+    private static boolean emit(SurvivorNpc npc, ItemStack original, boolean head) {
         if (original.m_41619_()) return false;
         // Preserve the original physical drop if an add-on stack cannot make
         // an exact serialization. It remains outside the public bag, rather
@@ -43,6 +53,7 @@ public final class NpcDeathLoot {
         ItemEntity drop = npc.m_19983_(transfer);
         if (drop == null) return false;
         if (exact != null) {
+            if (head) headDrops.add(drop);
             drop.getPersistentData().m_128362_(SOURCE, npc.m_20148_());
             drop.getPersistentData().m_128365_(STACK, exact);
         }

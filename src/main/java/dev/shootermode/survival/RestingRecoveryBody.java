@@ -122,7 +122,11 @@ public final class RestingRecoveryBody {
                 && data.m_128425_(APPEARANCE, 8)) {
             var preset = AppearancePreset.forExplicitChoice(data.m_128461_(APPEARANCE));
             // Vanilla syncs the name on initial tracking and retracking. The axis translation has no placeholders.
-            if (preset.isPresent()) return Component.m_237110_(axis.key, preset.get().id());
+            if (preset.isPresent()) {
+                String helmet = RestingHelmet.current(entity);
+                if (!helmet.isEmpty()) return Component.m_237110_(axis.key, preset.get().id(), helmet);
+                return Component.m_237110_(axis.key, preset.get().id());
+            }
         }
         return Component.m_237115_(axis.key);
     }
@@ -132,8 +136,19 @@ public final class RestingRecoveryBody {
         if (visualAxis(entity) == null || name == null
                 || !(name.m_214077_() instanceof TranslatableContents t)) return Optional.empty();
         Object[] args = t.m_237523_();
-        return args.length == 1 && args[0] instanceof String id
+        return (args.length == 1 || args.length == 2) && args[0] instanceof String id
             ? AppearancePreset.forExplicitChoice(id) : Optional.empty();
+    }
+
+    static void refreshAppearance(Interaction entity) {
+        Axis axis = savedAxis(entity);
+        if (axis != null) entity.m_6593_(presentation(entity, axis));
+    }
+
+    public static String visualHelmet(Interaction entity) {
+        if (visualPreset(entity).isEmpty()) return "";
+        Object[] args = ((TranslatableContents)entity.m_7770_().m_214077_()).m_237523_();
+        return args.length == 2 && args[1] instanceof String code ? code : "";
     }
 
     static boolean prepare(Interaction entity, Axis axis) {
