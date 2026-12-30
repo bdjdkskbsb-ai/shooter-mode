@@ -7,6 +7,9 @@ import dev.shootermode.cosmetic.AppearancePreset;
 import java.util.Map;
 import dev.shootermode.survival.pack.FieldPacks;
 import net.minecraft.client.Camera;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -26,14 +29,18 @@ final class RecoveryBodyVisual {
         AppearancePreset.SURVEYOR, new ResourceLocation("shootermode","recovery_body_surveyor"),
         AppearancePreset.TRAIL_COURIER, new ResourceLocation("shootermode","recovery_body_trail_courier"),
         AppearancePreset.WORKSHOP_TRAVELER, new ResourceLocation("shootermode","recovery_body_workshop_traveler"));
-    private static net.minecraft.client.model.geom.ModelPart helmet;
-    private static final Map<String, ResourceLocation> HELMETS = Map.of(
-        "iron", new ResourceLocation("minecraft", "textures/models/armor/iron_layer_1.png"),
-        "gold", new ResourceLocation("minecraft", "textures/models/armor/gold_layer_1.png"),
-        "diamond", new ResourceLocation("minecraft", "textures/models/armor/diamond_layer_1.png"));
+    private static ModelPart outer, inner;
+    private record Textures(ResourceLocation outer, ResourceLocation inner) {
+        Textures(String material) {
+            this(new ResourceLocation("minecraft", "textures/models/armor/" + material + "_layer_1.png"),
+                 new ResourceLocation("minecraft", "textures/models/armor/" + material + "_layer_2.png"));
+        }
+    }
+    private static final Map<String, Textures> ARMOR = Map.of(
+        "iron", new Textures("iron"), "gold", new Textures("gold"), "diamond", new Textures("diamond"));
 
     private RecoveryBodyVisual() {}
-    static void registerModels(ModelEvent.RegisterAdditional event) { helmet = null; event.register(MODEL); NPC_MODELS.values().forEach(event::register); }
+    static void registerModels(ModelEvent.RegisterAdditional event) { outer = inner = null; event.register(MODEL); NPC_MODELS.values().forEach(event::register); }
 
     static void render(Minecraft mc, Interaction target, RestingRecoveryBody.Axis axis,
                        PoseStack pose, Camera camera, Vec3 eye, float remaining) {
@@ -64,18 +71,51 @@ final class RecoveryBodyVisual {
             int light=LevelRenderer.m_109541_(mc.f_91073_,target.m_20183_());
             mc.m_91291_().m_115143_(FieldPacks.FIELD.get().m_7968_(),ItemDisplayContext.NONE,
                 false,pose,mc.m_91269_().m_110104_(),light,OverlayTexture.f_118083_,model);
-            ResourceLocation texture = HELMETS.get(RestingRecoveryBody.visualHelmet(target));
-            if (texture != null) {
-                if (helmet == null) helmet = mc.m_167973_()
-                    .m_171103_(net.minecraft.client.model.geom.ModelLayers.f_171165_).m_171324_("head");
-                // 8 px vanilla head fitted to the existing 6 px head, face up, neck at z=-7.6.
-                pose.m_85837_(0, 3.4 / 16 - .5, -7.6 / 16);
-                pose.m_252781_(new org.joml.Quaternionf().rotationX((float)Math.PI / 2));
-                pose.m_85841_(.75F, .75F, .75F);
-                var buffer = mc.m_91269_().m_110104_().m_6299_(
-                    net.minecraft.client.renderer.RenderType.m_110431_(texture));
-                helmet.m_104301_(pose, buffer, light, OverlayTexture.f_118083_);
-            }
+            renderArmor(mc, pose, light, RestingRecoveryBody.visualArmor(target));
+        } finally { pose.m_85849_(); }
+    }
+
+    private static void renderArmor(Minecraft mc, PoseStack pose, int light, RestingRecoveryBody.ArmorView view) {
+        Textures helmet = ARMOR.get(view.helmet()), chest = ARMOR.get(view.chest());
+        Textures legs = ARMOR.get(view.legs()), feet = ARMOR.get(view.feet());
+        if (helmet == null && chest == null && legs == null && feet == null) return;
+        if (outer == null) outer = mc.m_167973_().m_171103_(ModelLayers.f_171165_);
+        if (inner == null) inner = mc.m_167973_().m_171103_(ModelLayers.f_171164_);
+        if (helmet != null)
+            part(mc, pose, light, outer, helmet.outer, "head", 0, 3.4, -7.6, .75F, .75F, .75F);
+        if (legs != null) {
+            torso(mc, pose, light, inner, legs.inner);
+            legs(mc, pose, light, inner, legs.inner);
+        }
+        if (chest != null) {
+            torso(mc, pose, light, outer, chest.outer);
+            // Vanilla arm pivots are at +/-5, with the sleeve centre at +/-6.
+            part(mc, pose, light, outer, chest.outer, "right_arm", -1.5, 2.05, -6, .60F, .90F, .82F);
+            part(mc, pose, light, outer, chest.outer, "left_arm", 1.5, 2.05, -6, .60F, .90F, .82F);
+        }
+        if (feet != null) legs(mc, pose, light, outer, feet.outer);
+    }
+
+    private static void torso(Minecraft mc, PoseStack pose, int light, ModelPart root, ResourceLocation texture) {
+        part(mc, pose, light, root, texture, "body", 0, 2.92, -6.55, .96F, .77F, 1.20F);
+    }
+
+    private static void legs(Minecraft mc, PoseStack pose, int light, ModelPart root, ResourceLocation texture) {
+        // Vanilla legs start at model y=12. The recovery model hips sit at z=2.65.
+        part(mc, pose, light, root, texture, "right_leg", -.23, 1.95, -8.39, .90F, .92F, .86F);
+        part(mc, pose, light, root, texture, "left_leg", .23, 1.95, -8.39, .90F, .92F, .86F);
+    }
+
+    // Local model pixels relative to the existing settled body. Never mutate the baked parts.
+    private static void part(Minecraft mc, PoseStack pose, int light, ModelPart root, ResourceLocation texture,
+                             String name, double x, double y, double z, float sx, float sy, float sz) {
+        pose.m_85836_();
+        try {
+            pose.m_85837_(x / 16, y / 16 - .5, z / 16);
+            pose.m_252781_(new org.joml.Quaternionf().rotationX((float)Math.PI / 2));
+            pose.m_85841_(sx, sy, sz);
+            var buffer = mc.m_91269_().m_110104_().m_6299_(RenderType.m_110431_(texture));
+            root.m_171324_(name).m_104301_(pose, buffer, light, OverlayTexture.f_118083_);
         } finally { pose.m_85849_(); }
     }
 }

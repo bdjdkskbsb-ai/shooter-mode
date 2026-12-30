@@ -6,8 +6,6 @@ import net.minecraft.nbt.ListTag;
 /** Read real SRG NBT values through the production JAR, without launching a client. */
 public final class HelmetRows {
     public static void main(String[] args) throws Exception {
-        var method = RestingHelmet.class.getDeclaredMethod("material", ListTag.class, int.class);
-        method.setAccessible(true);
         ListTag rows = new ListTag();
         String[] items = {"minecraft:iron_helmet", "minecraft:golden_helmet", "minecraft:diamond_helmet",
             "other:iron_helmet", "minecraft:leather_helmet", "minecraft:iron_chestplate", "minecraft:iron_helmet"};
@@ -20,20 +18,36 @@ public final class HelmetRows {
         }
         for (int i = -1; i <= rows.size(); i++) {
             String expected = i < 0 || i == rows.size() ? "" : materials[i];
-            if (!expected.equals(method.invoke(null, rows, i))) throw new AssertionError(i);
+            if (!expected.equals(RestingArmor.HEAD.material(rows, i))) throw new AssertionError(i);
         }
         CompoundTag iron = (CompoundTag) rows.get(0);
         CompoundTag tag = new CompoundTag();
         iron.m_128365_("tag", tag);
         tag.m_128405_("Damage", 10);
-        if (!"iron".equals(method.invoke(null, rows, 0))) throw new AssertionError("damage");
+        if (!"iron".equals(RestingArmor.HEAD.material(rows, 0))) throw new AssertionError("damage");
         for (String key : new String[]{"Trim", "Enchantments", "CustomModelData", "unknown"}) {
             tag.m_128405_(key, 1);
-            if (!"".equals(method.invoke(null, rows, 0))) throw new AssertionError(key);
+            if (!"".equals(RestingArmor.HEAD.material(rows, 0))) throw new AssertionError(key);
             tag.m_128473_(key);
         }
         iron.m_128405_("Count", 1);
-        if (!"".equals(method.invoke(null, rows, 0))) throw new AssertionError("wrong count type");
-        System.out.println("15 helmet row checks passed");
+        if (!"".equals(RestingArmor.HEAD.material(rows, 0))) throw new AssertionError("wrong count type");
+        int checks = 15;
+        String[] suffix = {"helmet", "chestplate", "leggings", "boots"};
+        for (String code : new String[]{"iron", "gold", "diamond"}) {
+            for (int i = 0; i < suffix.length; i++) {
+                CompoundTag row = new CompoundTag();
+                String item = code.equals("gold") ? "golden" : code;
+                row.m_128359_("id", "minecraft:" + item + "_" + suffix[i]);
+                row.m_128379_("Count", true);
+                rows.add(row);
+                for (RestingArmor slot : RestingArmor.values()) {
+                    String expected = slot.ordinal() == i ? code : "";
+                    if (!expected.equals(slot.material(rows, rows.size() - 1))) throw new AssertionError(slot);
+                    checks++;
+                }
+            }
+        }
+        System.out.println(checks + " armor row checks passed");
     }
 }
