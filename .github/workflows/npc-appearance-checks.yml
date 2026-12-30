@@ -1,7 +1,7 @@
 name: NPC appearance checks and build
 on:
   push:
-    branches: ['feat/npc-resting-appearance']
+    branches: ['integration/alpha138-candidate']
 
 permissions:
   contents: read
@@ -27,16 +27,16 @@ jobs:
           python3 qa/cosmetics/check-resting.py
           python3 -B build.py
           cd build/libs
-          jar=shootermode-0.2.1-survival-alpha.137.jar
+          jar=shootermode-0.2.1-survival-alpha.138.jar
           sha256sum --check "$jar.sha256"
-          unzip -p "$jar" META-INF/mods.toml | grep -Fx 'version="0.2.1-survival-alpha.137"'
+          unzip -p "$jar" META-INF/mods.toml | grep -Fx 'version="0.2.1-survival-alpha.138"'
           echo "Candidate only, Minecraft QA pending" >> "$GITHUB_STEP_SUMMARY"
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: resting-appearance-dev-${{ github.sha }}
+          name: alpha138-candidate-${{ github.sha }}
           path: |
-            build/libs/shootermode-0.2.1-survival-alpha.137.jar
-            build/libs/shootermode-0.2.1-survival-alpha.137.jar.sha256
+            build/libs/shootermode-0.2.1-survival-alpha.138.jar
+            build/libs/shootermode-0.2.1-survival-alpha.138.jar.sha256
           if-no-files-found: error
           retention-days: 7
