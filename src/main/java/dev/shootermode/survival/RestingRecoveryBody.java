@@ -116,8 +116,19 @@ public final class RestingRecoveryBody {
         return prepare(entity, axis);
     }
 
+    // Distinct from any NPC preset: players always retain the original body model.
+    private static final String PLAYER_ARMOR = "player_armor_v1";
+
     private static Component presentation(Interaction entity, Axis axis) {
         CompoundTag data = entity.getPersistentData();
+        if (data.m_128423_(RecoveryLoot.NPC) == null) {
+            String head = RestingArmor.HEAD.current(entity);
+            String chest = RestingArmor.CHEST.current(entity);
+            String legs = RestingArmor.LEGS.current(entity);
+            String feet = RestingArmor.FEET.current(entity);
+            if (!head.isEmpty() || !chest.isEmpty() || !legs.isEmpty() || !feet.isEmpty())
+                return Component.m_237110_(axis.key, PLAYER_ARMOR, head, chest, legs, feet);
+        }
         if (data.m_128425_(RecoveryLoot.NPC, 1) && data.m_128471_(RecoveryLoot.NPC)
                 && data.m_128425_(APPEARANCE, 8)) {
             var preset = AppearancePreset.forExplicitChoice(data.m_128461_(APPEARANCE));
@@ -155,8 +166,12 @@ public final class RestingRecoveryBody {
     }
 
     public static ArmorView visualArmor(Interaction entity) {
-        if (visualPreset(entity).isEmpty()) return ArmorView.EMPTY;
-        Object[] args = ((TranslatableContents)entity.m_7770_().m_214077_()).m_237523_();
+        Component name = entity.m_7770_();
+        if (visualAxis(entity) == null || name == null
+                || !(name.m_214077_() instanceof TranslatableContents t)) return ArmorView.EMPTY;
+        Object[] args = t.m_237523_();
+        boolean player = args.length == 5 && PLAYER_ARMOR.equals(args[0]);
+        if (!player && visualPreset(entity).isEmpty()) return ArmorView.EMPTY;
         if (args.length == 2 && args[1] instanceof String helmet) return new ArmorView(helmet, "", "", "");
         if (args.length == 5 && args[1] instanceof String helmet && args[2] instanceof String chest
                 && args[3] instanceof String legs && args[4] instanceof String feet)
