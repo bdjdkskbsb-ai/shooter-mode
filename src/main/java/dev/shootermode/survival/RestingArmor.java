@@ -83,7 +83,8 @@ enum RestingArmor {
     // Called only after the existing inventory transaction commits.
     static void afterTake(Entity target, ListTag before, int taken, boolean partial) {
         if (!(target instanceof Interaction body)) return;
-        boolean changed = false;
+        // Resolve all indices against the same pre-commit list before publishing either layer.
+        boolean changed = RestingPack.afterTake(body.getPersistentData(), before, taken, partial);
         for (RestingArmor armor : values()) {
             String linkKey = armor.linkKey(body.getPersistentData());
             if (body.getPersistentData().m_128423_(linkKey) == null) continue;

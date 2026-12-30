@@ -72,6 +72,19 @@ final class RecoveryBodyVisual {
             mc.m_91291_().m_115143_(FieldPacks.FIELD.get().m_7968_(),ItemDisplayContext.NONE,
                 false,pose,mc.m_91269_().m_110104_(),light,OverlayTexture.f_118083_,model);
             renderArmor(mc, pose, light, RestingRecoveryBody.visualArmor(target));
+            // Use the registered item model, never the generic sealed-loot model.
+            var pack = switch (RestingRecoveryBody.visualPack(target)) {
+                case "shootermode:field_pack" -> FieldPacks.FIELD;
+                case "shootermode:expedition_pack" -> FieldPacks.EXPEDITION;
+                default -> null;
+            };
+            if (pack != null) {
+                pose.m_85837_(0, -.096, -.12);
+                pose.m_252781_(new org.joml.Quaternionf().rotationX(-(float)Math.PI / 2));
+                pose.m_85841_(.49F, .49F, .49F);
+                mc.m_91291_().m_269128_(pack.get().m_7968_(), ItemDisplayContext.NONE,
+                    light, OverlayTexture.f_118083_, pose, mc.m_91269_().m_110104_(), mc.f_91073_, 0);
+            }
         } finally { pose.m_85849_(); }
     }
 
