@@ -465,7 +465,8 @@ public final class RecoveryLoot {
             if (next.isEmpty()) retireEmpty(player,entity,next);
             else RestingArmor.afterTake(entity, expected, index, remainder != null);
             inventory.m_6596_();
-            player.f_36095_.m_38946_();
+            // RecoveryMenu mirrors items separately. Broadcasting inactive menu 0 here consumes
+            // its diff while the client ignores non-hotbar slots. Let it sync once active.
             return TakeResult.OK;
         } finally {
             busy.remove(bagId);
