@@ -15,11 +15,13 @@ enum RestingArmor {
 
     private final EquipmentSlot slot;
     private final String key;
+    private final String playerKey;
     private final String suffix;
 
     RestingArmor(EquipmentSlot slot, String key, String suffix) {
         this.slot = slot;
         this.key = key;
+        this.playerKey = key.replace("ShooterNpc", "ShooterPlayer");
         this.suffix = suffix;
     }
 
@@ -42,10 +44,15 @@ enum RestingArmor {
         };
     }
 
+    private String linkKey(CompoundTag data) {
+        return data.m_128423_(RecoveryLoot.NPC) == null ? playerKey : key;
+    }
+
     private int index(Interaction body, ListTag rows) {
         CompoundTag data = body.getPersistentData();
-        if (!data.m_128425_(RecoveryLoot.NPC, 1) || !data.m_128471_(RecoveryLoot.NPC)
-                || !(data.m_128423_(key) instanceof CompoundTag link)
+        if ((data.m_128423_(RecoveryLoot.NPC) != null
+                && (!data.m_128425_(RecoveryLoot.NPC, 1) || !data.m_128471_(RecoveryLoot.NPC)))
+                || !(data.m_128423_(linkKey(data)) instanceof CompoundTag link)
                 || link.m_128440_() != 2 || !link.m_128425_("Index", 3)) return -1;
         int i = link.m_128451_("Index");
         String code = material(rows, i);
@@ -69,7 +76,7 @@ enum RestingArmor {
         CompoundTag link = new CompoundTag();
         link.m_128405_("Index", i);
         link.m_128359_("Material", code);
-        body.getPersistentData().m_128365_(key, link);
+        body.getPersistentData().m_128365_(linkKey(body.getPersistentData()), link);
         RestingRecoveryBody.refreshAppearance(body);
     }
 
@@ -78,13 +85,14 @@ enum RestingArmor {
         if (!(target instanceof Interaction body)) return;
         boolean changed = false;
         for (RestingArmor armor : values()) {
-            if (body.getPersistentData().m_128423_(armor.key) == null) continue;
+            String linkKey = armor.linkKey(body.getPersistentData());
+            if (body.getPersistentData().m_128423_(linkKey) == null) continue;
             int old = armor.index(body, before);
             if (old < 0 || old == taken) {
-                body.getPersistentData().m_128473_(armor.key);
+                body.getPersistentData().m_128473_(linkKey);
                 changed = true;
             } else if (!partial && taken < old) {
-                body.getPersistentData().m_128469_(armor.key).m_128405_("Index", old - 1);
+                body.getPersistentData().m_128469_(linkKey).m_128405_("Index", old - 1);
             }
         }
         if (changed) RestingRecoveryBody.refreshAppearance(body);

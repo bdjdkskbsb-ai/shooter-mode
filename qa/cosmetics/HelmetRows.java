@@ -48,6 +48,18 @@ public final class HelmetRows {
                 }
             }
         }
+        var key = RestingArmor.class.getDeclaredMethod("linkKey", CompoundTag.class);
+        key.setAccessible(true);
+        var npc = new CompoundTag();
+        npc.m_128379_("ShooterNpcLootV1", true);
+        var player = new CompoundTag();
+        String[] names = {"Helmet", "Chest", "Legs", "Feet"};
+        for (RestingArmor slot : RestingArmor.values()) {
+            String tail = names[slot.ordinal()] + "RowV1";
+            if (!("ShooterNpc" + tail).equals(key.invoke(slot, npc))) throw new AssertionError(slot);
+            if (!("ShooterPlayer" + tail).equals(key.invoke(slot, player))) throw new AssertionError(slot);
+            checks += 2;
+        }
         System.out.println(checks + " armor row checks passed");
     }
 }

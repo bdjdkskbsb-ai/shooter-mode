@@ -1,5 +1,8 @@
 package dev.shootermode.survival;
 
+import java.util.IdentityHashMap;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.BoardMenu;
 import dev.shootermode.net.Net;
@@ -71,6 +74,7 @@ public final class RecoveryLoot {
 
     public static void register() {
         IEventBus iEventBus = MinecraftForge.EVENT_BUS;
+        iEventBus.addListener(EventPriority.LOWEST, RecoveryLoot::rememberWorn);
         iEventBus.addListener(EventPriority.LOWEST, RecoveryLoot::capture);
         iEventBus.addListener(EventPriority.LOWEST, RecoveryLoot::tick);
         iEventBus.addListener(RecoveryLoot::interact);
@@ -81,9 +85,30 @@ public final class RecoveryLoot {
         iEventBus.addListener(EventPriority.LOWEST, RecoveryLoot::joined);
     }
 
+    // Inventory.dropAll passes each physical stack through Player.drop to ItemEntity.
+    // Keep references only until the drops event or end of tick. Never match a copy by value.
+    private static final Map<ServerPlayer, IdentityHashMap<ItemStack, EquipmentSlot>> worn =
+        new IdentityHashMap<>();
+
+    private static void rememberWorn(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        worn.remove(player);
+        if (event.isCanceled() || !Reentry.inScope(player) || Reentry.guarded(player)
+                || player.m_284548_().m_46469_().m_46207_(GameRules.f_46133_)) return;
+        var snapshot = new IdentityHashMap<ItemStack, EquipmentSlot>();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND) continue;
+            ItemStack stack = player.m_6844_(slot);
+            if (stack.m_41619_()) continue;
+            snapshot.put(stack, snapshot.containsKey(stack) ? null : slot);
+        }
+        if (!snapshot.isEmpty()) worn.put(player, snapshot);
+    }
+
     static void capture(LivingDropsEvent event) {
         if (event.isCanceled() || !(event.getEntity().m_9236_() instanceof ServerLevel level)) return;
         Entity source = event.getEntity();
+        var armor = source instanceof ServerPlayer player ? worn.remove(player) : null;
         boolean npc = source instanceof SurvivorNpc && SurvivalEvents.activeIn(level)
             && level.m_46469_().m_46207_(GameRules.f_46135_);
         if (!npc) {
@@ -101,8 +126,15 @@ public final class RecoveryLoot {
             }
         }
         if (!drops.isEmpty()) {
+            if (armor != null) {
+                var seen = new IdentityHashMap<ItemStack, Boolean>();
+                for (ItemEntity item : drops.values()) {
+                    ItemStack stack = item.m_32055_();
+                    if (seen.put(stack, true) != null) armor.remove(stack);
+                }
+            }
             Candidate candidate = new Candidate(event, source.m_20148_(), source.m_20185_(), source.m_20186_(),
-                source.m_20189_(), source.m_20183_(), List.copyOf(drops.values()), npc,
+                source.m_20189_(), source.m_20183_(), List.copyOf(drops.values()), npc, armor,
                 RestingRecoveryBody.fromYaw(source.m_146908_()));
             pending.computeIfAbsent(level, key -> new LinkedHashMap<>()).putIfAbsent(candidate.owner, candidate);
         }
@@ -110,6 +142,7 @@ public final class RecoveryLoot {
 
     private static void tick(ServerTickEvent serverTickEvent) {
         if (serverTickEvent.phase == Phase.END) {
+            worn.clear();
             flush(serverTickEvent.getServer().m_129783_());
         }
     }
@@ -175,13 +208,16 @@ public final class RecoveryLoot {
                     for (ItemEntity itemEntity : candidate.drops) {
                         if (present(serverLevel, itemEntity) && !interaction.m_213877_()
                                 && (!candidate.npc || NpcDeathLoot.matches(itemEntity,candidate.owner))) {
-                            CompoundTag compoundTag = encode(itemEntity.m_32055_());
+                            ItemStack physical = itemEntity.m_32055_();
+                            CompoundTag compoundTag = encode(physical);
                             if (compoundTag != null && present(serverLevel, itemEntity)) {
                                 itemEntity.m_146870_();
                                 if (itemEntity.m_213877_()) {
                                     listTag.add(compoundTag);
                                     if (candidate.npc) RestingArmor.attach(interaction, listTag,
                                         NpcDeathLoot.takeSlot(itemEntity));
+                                    else if (candidate.armor != null)
+                                        RestingArmor.attach(interaction, listTag, candidate.armor.remove(physical));
                                 }
                             }
                         }
@@ -747,6 +783,7 @@ public final class RecoveryLoot {
         } finally {busy.remove(id);}
     }
 
-    private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops, boolean npc, RestingRecoveryBody.Axis axis) {
+    private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops, boolean npc,
+                             IdentityHashMap<ItemStack, EquipmentSlot> armor, RestingRecoveryBody.Axis axis) {
     }
 }
