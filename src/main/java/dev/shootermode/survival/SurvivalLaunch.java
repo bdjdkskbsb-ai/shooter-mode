@@ -294,6 +294,8 @@ public final class SurvivalLaunch {
                 arrange(serverPlayer, jsonObject);
             } else if ("purchase".equals(string)) {
                 purchase(serverPlayer, jsonObject);
+            } else if ("depart".equals(string) && PrepLobby.grouped(serverPlayer)) {
+                failure(serverPlayer, jsonObject, "Для одиночного выхода сначала покиньте команду.");
             } else if (!"depart".equals(string)) {
                 failure(serverPlayer, jsonObject, "Откройте закупку, затем соберите снаряжение со склада.");
             } else {

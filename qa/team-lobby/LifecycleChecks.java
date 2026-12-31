@@ -274,6 +274,11 @@ public final class LifecycleChecks {
         check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,System.nanoTime()),"mixed L1/L2 blocks consent grant");
         field(memberLease,"confirmationUi",true);
         check((boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,System.nanoTime()),"all current L2 views can confirm");
+        field(leaderLease,"departureUi",true);
+        check(!(boolean)call("sameConfirmationMode",new Class<?>[]{STATE,LOBBY,boolean.class},s,l,true),"old informational consent cannot authorize launch");
+        field(memberLease,"departureUi",true);
+        check((boolean)call("sameConfirmationMode",new Class<?>[]{STATE,LOBBY,boolean.class},s,l,true),"all members negotiated launch");
+        field(leaderLease,"departureUi",false);field(memberLease,"departureUi",false);
         field(memberLease,"open",false);
         check(!(boolean)call("confirmationAvailable",new Class<?>[]{STATE,LOBBY,long.class},s,l,System.nanoTime()),"closed view blocks grant");
         map(s,"leases").clear();

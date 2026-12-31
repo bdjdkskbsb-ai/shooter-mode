@@ -1,7 +1,7 @@
-name: Alpha139 candidate checks and build
+name: L2 lobby checks and build
 on:
   push:
-    branches: ['candidate/alpha139']
+    branches: ['feat/l2-launch']
 
 permissions:
   contents: read
@@ -27,6 +27,7 @@ jobs:
           python3 qa/cosmetics/check-resting.py
           python3 -B build.py
           bash qa/cosmetics/check-helmets.sh
+          bash qa/team-lobby/check.sh
           cd build/libs
           jar=shootermode-0.2.1-survival-alpha.139.jar
           sha256sum --check "$jar.sha256"
@@ -35,7 +36,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha139-candidate-${{ github.sha }}
+          name: l2-diagnostic-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.139.jar
             build/libs/shootermode-0.2.1-survival-alpha.139.jar.sha256
