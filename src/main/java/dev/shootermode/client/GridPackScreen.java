@@ -16,6 +16,12 @@ import org.lwjgl.glfw.GLFW;
 final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
     private static final BoardMenu PERSONAL = new BoardMenu(0, 0, false);
     private final Inventory inventory;
+    private final boolean ground;
+    private int searched;
+
+    private BoardSurvey survey(){
+        return new BoardSurvey(new BoardMenu(9,f_97732_.rows(),false),f_97732_,searched,1,m_96636_(),f_96547_,source,BoardMenu.BAG);
+    }
     private BoardPanel.Box source;
     private ItemStack initial = ItemStack.f_41583_;
     private int revision;
@@ -27,6 +33,7 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
     GridPackScreen(GridPackMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.inventory = inventory;
+        ground=GridPackMenu.GROUND_TITLE.equals(title.getString());
     }
 
     private BoardPanel panel() {
@@ -39,7 +46,11 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
                 warn("Содержимое изменилось");
             }
         }
-        return new BoardPanel(inventory.f_35978_, PERSONAL, state);
+        if(!ground)return new BoardPanel(inventory.f_35978_, PERSONAL, state);
+        BoardPanel board=new BoardPanel(inventory.f_35978_,PERSONAL,state,true);
+        board.groundCells(state);
+        survey().veil(board);
+        return board;
     }
 
     private BoardPanel.Fit fit() {
@@ -61,6 +72,8 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
     private boolean can(BoardPanel.State state, BoardPanel.Box to) {
         if (state.blocked || to == null || !to.editable() || source == null || f_97732_.revision() != revision) return false;
         if (BoardMenu.pack(to.target())) {
+            if(ground && (to.target()-BoardMenu.BAG+(BoardMenu.height(initial,turn)-1)*9
+                    +BoardMenu.width(initial,turn)>survey().revealed()))return false;
             return (BoardMenu.pack(source.id()) || BoardMenu.nestable(initial))
                 && state.fits(to.target(), BoardMenu.width(initial, turn), BoardMenu.height(initial, turn), source.id());
         }
@@ -184,6 +197,7 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
     @Override protected void m_181908_() {
         super.m_181908_();
         if (noticeTicks > 0) noticeTicks--;
+        if(ground && searched<f_97732_.rows()*BoardSurvey.ROW_TICKS && !BoardPanel.State.fromPack(f_97732_).blocked)searched++;
     }
 
     @Override protected void m_7286_(GuiGraphics g, float partial, int x, int y) {}
@@ -201,6 +215,18 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
         try {
             board.left(g, f_96547_, localX, localY);
             board.draw(g, f_96547_, hover, source, valid, turn);
+            if(ground){
+                BoardSurvey view=survey();
+                view.header(g,board);
+                view.progress(g,board);
+                view.inspect(g,source==null?hover:source);
+                String status=noticeTicks>0?notice:board.state.recovery?"Только извлечение":
+                    source!=null?(valid?"Можно положить":"Перенос отменится"):
+                    view.revealed()<f_97732_.packedCells()?"Можно брать из открытых рядов":"Броня и левая рука только для просмотра";
+                BoardPanel.label(g,f_96547_,status,226,264,208,noticeTicks>0?BoardPanel.RED:BoardPanel.DIM);
+                if(source!=null)InventoryInk.cursor(g,f_96547_,initial,localX,localY,turn);
+                return;
+            }
             InventoryInk.icon(g, FieldAtlas.PACK, 225, 4, 13, InventoryInk.GOLD);
             InventoryInk.head(g, m_96636_().getString(), 242, 7, 146, InventoryInk.PAPER);
             InventoryInk.right(g, "9 × " + f_97732_.rows(), 434, 7, 44, 6.7f, InventoryInk.OLIVE, true);

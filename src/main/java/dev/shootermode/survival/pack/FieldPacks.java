@@ -45,6 +45,8 @@ public final class FieldPacks {
         GridPackMenu.register(iEventBus);
     }
 
+    public static boolean portable(ItemStack stack){return capacity(stack)>0 && stack.m_41613_()==1;}
+
     static int capacity(ItemStack itemStack) {
         return !itemStack.m_41619_() && itemStack.m_41720_() instanceof FieldPacks.PackItem packItem ? packItem.capacity : 0;
     }

@@ -284,10 +284,46 @@ public final class RecoveryLoot {
     }
 
     private static void guardPickup(EntityItemPickupEvent event) {
-        if (SealedRecoveryBackpack.protectedDrop(event.getItem())) event.setCanceled(true);
+        if (SealedRecoveryBackpack.protectedDrop(event.getItem()) || loosePack(event.getItem())) event.setCanceled(true);
+    }
+
+    private static boolean loosePack(ItemEntity item){
+        return item.m_9236_() instanceof ServerLevel level && SurvivalEvents.activeIn(level)
+            && FieldPacks.portable(item.m_32055_());
+    }
+
+    private static boolean reachablePack(ServerPlayer player,ItemEntity item,ItemStack stack){
+        return Reentry.inScope(player) && !Reentry.guarded(player) && player.m_6084_()
+            && present(player.m_284548_(),item) && item.m_32055_()==stack && FieldPacks.portable(stack)
+            && player.m_20280_(item)<=20.25 && player.m_142582_(item);
+    }
+
+    private static void openLoose(ServerPlayer player,ItemEntity item){
+        ItemStack stack=item.m_32055_();
+        if(!mayCarry(player) || !reachablePack(player,item,stack))return;
+        if(player.m_6144_()){
+            UUID id=item.m_20148_();
+            if(!busy.add(id))return;
+            try {
+                CompoundTag exact=encode(stack);
+                WholeResult result=exact==null?WholeResult.INVALID:storeWhole(player,item,stack.m_41777_(),
+                    ()->reachablePack(player,item,stack) && exact.equals(encode(stack)));
+                player.m_5661_(Component.m_237115_("gui.shootermode.pack.pickup."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
+            } finally {busy.remove(id);}
+        } else if(!dev.shootermode.survival.pack.GridPackMenu.openGround(player,stack,
+                ()->reachablePack(player,item,stack))){
+            player.m_5661_(Component.m_237113_("Сетка недоступна. Shift + ПКМ — забрать целиком"),true);
+        }
     }
 
     private static void click(PlayerInteractEvent playerInteractEvent, Entity entity) {
+        if(!playerInteractEvent.isCanceled() && playerInteractEvent.getEntity() instanceof ServerPlayer player
+                && entity instanceof ItemEntity item && loosePack(item)){
+            playerInteractEvent.setCancellationResult(InteractionResult.SUCCESS);
+            playerInteractEvent.setCanceled(true);
+            if(playerInteractEvent.getHand()==InteractionHand.MAIN_HAND)openLoose(player,item);
+            return;
+        }
         if (!playerInteractEvent.isCanceled()
             && playerInteractEvent.getEntity() instanceof ServerPlayer serverPlayer
             && (bag(entity) && Reentry.inScope(serverPlayer)
@@ -400,7 +436,7 @@ public final class RecoveryLoot {
 
     /** One selected stack and exact requested quantity, never an automatic bag sweep. */
     static TakeResult takeSelected(ServerPlayer player, Entity entity, RecoveryMenu menu,
-                                ListTag expected, int index, Tag exact, int quantity) {
+                                ListTag expected, int index, Tag exact, int quantity, int dst, boolean turn) {
         if (!accessible(player, entity) || player.f_36096_ != menu
                 || !menu.m_142621_().m_41619_() || expected == null || contents(entity) != expected
                 || expected.size() > MAX_MUTABLE_ROWS || index < 0 || index >= expected.size()
@@ -426,7 +462,16 @@ public final class RecoveryLoot {
                 copies[i] = before[i].m_41777_();
             }
             LinkedHashMap<Integer, ItemStack> plan = new LinkedHashMap<>();
-            if (stage(player, inventory, plan, selected) != 0 || plan.isEmpty()) return TakeResult.NO_SPACE;
+            if(dst>=0){
+                if(RestingRecoveryBody.isBody(entity) || dst>=36)return TakeResult.INVALID;
+                Slot slot=player.f_36095_.m_38853_(dst<9?36+dst:dst);
+                ItemStack placed=FieldGrid.copyTurn(selected,BoardMenu.grid(dst) && turn);
+                if(slot.f_40218_!=inventory || slot.m_150661_()!=dst || !slot.m_6659_()
+                        || !slot.m_5857_(placed) || quantity>slot.m_5866_(placed)
+                        || !inventory.m_8020_(dst).m_41619_() || !FieldLoadout.accepts(dst,placed)
+                        || BoardMenu.grid(dst) && !FieldGrid.stageExact(inventory,plan,placed,dst))return TakeResult.NO_SPACE;
+                plan.put(dst,placed);
+            }else if (stage(player, inventory, plan, selected) != 0 || plan.isEmpty()) return TakeResult.NO_SPACE;
             LinkedHashMap<Integer, CompoundTag> verify = new LinkedHashMap<>();
             for (var change : plan.entrySet()) {
                 CompoundTag encoded = encode(change.getValue());

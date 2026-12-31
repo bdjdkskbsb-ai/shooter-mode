@@ -89,7 +89,8 @@ public final class RecoveryMenu extends AbstractContainerMenu {
         // Do not send the bag's raw NBT (includes unknown/corrupt/oversized rows).
         // Display the registry item and bounded count only.
         try {
-            return new ItemStack(stack.m_41720_(), Math.min(stack.m_41613_(), Math.max(1, Math.min(127, stack.m_41741_()))));
+            ItemStack icon=new ItemStack(stack.m_41720_(), Math.min(stack.m_41613_(), Math.max(1, Math.min(127, stack.m_41741_()))));
+            return FieldGrid.turned(stack)?FieldGrid.copyTurn(icon,true):icon;
         } catch (RuntimeException failure) { return ItemStack.f_41583_; }
     }
 
@@ -285,8 +286,10 @@ public final class RecoveryMenu extends AbstractContainerMenu {
             if (target>=0 && target!=page) { page=target; refresh(); }
         } else {
             int row=number(request,"row",0,PAGE_SIZE-1), qty=number(request,"qty",1,127);
-            RecoveryLoot.TakeResult result=row>=0 && qty>0 && exactRows[row]!=null
-                ? RecoveryLoot.takeSelected(player,entity,this,source,(int)((long)page*PAGE_SIZE+row),exactRows[row],qty)
+            boolean directed=request.has("dst") || request.has("turn");
+            int dst=number(request,"dst",0,35),turn=number(request,"turn",0,1);
+            RecoveryLoot.TakeResult result=(!directed || dst>=0 && turn>=0) && row>=0 && qty>0 && exactRows[row]!=null
+                ? RecoveryLoot.takeSelected(player,entity,this,source,(int)((long)page*PAGE_SIZE+row),exactRows[row],qty,dst,turn==1)
                 : RecoveryLoot.TakeResult.INVALID;
             int status=switch(result) { case OK -> 1; case NO_SPACE -> 2; case UNSAFE_INVENTORY -> 3; case INVALID -> 4; };
             data.m_8050_(STATUS,status);

@@ -1,6 +1,10 @@
 package dev.shootermode.client;
 
 import dev.shootermode.net.Net;
+import dev.shootermode.survival.pack.BoardMenu;
+import dev.shootermode.survival.pack.FieldGrid;
+import dev.shootermode.survival.pack.FieldLoadout;
+import dev.shootermode.survival.pack.SearchSheets;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -23,6 +27,117 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
     private final RowMeta[] labels=new RowMeta[RecoveryMenu.PAGE_SIZE];
     private record RowMeta(String name,String item,String damage,String ref,boolean limited) {}
     private int noticeTicks;
+    private int sheet, sheets, searched, lastPage=-1;
+    private long dragTicket;
+    private BoardPanel.Box drag;
+    private boolean picked,turn;
+    private static final BoardMenu GROUND=new BoardMenu(9,3,false);
+
+    private BoardSurvey survey(){
+        return new BoardSurvey(GROUND,f_97732_,ready()?searched:0,ready()?1:0,m_96636_(),f_96547_,drag,BoardMenu.BAG);
+    }
+
+    private BoardPanel groundBoard(){
+        if(!ready() || dragTicket!=f_97732_.ticket())drag=null;
+        Inventory view=new Inventory(f_96541_.f_91074_);
+        view.f_35977_=f_96541_.f_91074_.m_150109_().f_35977_;
+        for(int i=0;i<41;i++)view.m_6836_(i,i<36?f_97732_.inPersonal(i):f_96541_.f_91074_.m_150109_().m_8020_(i));
+        BoardPanel board=new BoardPanel(view.f_35978_,GROUND,new BoardPanel.State(),view);
+        SearchSheets layout=new SearchSheets();
+        for(int i=0;i<RecoveryMenu.PAGE_SIZE;i++){
+            if(f_97732_.rowState(i)==0)continue;
+            ItemStack stack=f_97732_.inBag(i);
+            layout.add(i,FieldGrid.width(stack,false),FieldGrid.height(stack,false),FieldGrid.turned(stack));
+        }
+        sheets=layout.count();
+        sheet=Math.min(sheet,sheets-1);
+        BoardPanel.State cargo=new BoardPanel.State();
+        cargo.rows=3;
+        cargo.blocked=!ready();
+        for(var tile:layout.page(sheet)){
+            int i=tile.source(),cell=BoardMenu.BAG+tile.anchor();
+            if(f_97732_.rowState(i)<0 || labels[i]==null)cargo.locked.add(cell);
+            cargo.add(new BoardPanel.Icon(BoardMenu.BAG+i,cell,f_97732_.inBag(i),tile.width(),tile.height(),tile.turned()));
+        }
+        board.groundCells(cargo);
+        survey().veil(board);
+        return board;
+    }
+
+    private boolean canDrop(BoardPanel board,BoardPanel.Box cell){
+        if(!ready() || drag==null || cell==null || cell.raw()<0 || cell.raw()>=36 || !cell.stack().m_41619_())return false;
+        return FieldLoadout.accepts(cell.raw(),drag.stack()) && (!BoardMenu.grid(cell.raw())
+            || FieldGrid.fits(board.view,drag.stack(),cell.raw(),turn,-1));
+    }
+
+    private void take(BoardPanel.Box from,int dst,boolean single){
+        int row=from.id()-BoardMenu.BAG;
+        send(1,",\"row\":"+row+",\"qty\":"+(single?1:f_97732_.rowState(row))
+            +(dst<0?"":",\"dst\":"+dst+",\"turn\":"+(turn?1:0)));
+    }
+
+    private boolean groundClick(double x,double y,int button){
+        if(!ready())return true;
+        if(drag!=null){
+            if(button==0 && picked)return m_6348_(x,y,button);
+            drag=null;
+            return true;
+        }
+        int u=fit().x(x),v=fit().y(y);
+        BoardPanel board=groundBoard();
+        if(button==0 && (within(u,v,226,151,35,16) || within(u,v,399,151,35,16))){
+            int dir=u<300?-1:1;
+            int page=f_97732_.page()+dir;
+            if(sheet+dir>=0 && sheet+dir<sheets){sheet+=dir;searched=0;}
+            else if(page>=0 && page<f_97732_.pages())send(0,",\"target\":"+page);
+            return true;
+        }
+        var box=board.hit(u,v);
+        if(box==null || !BoardMenu.pack(box.id()) || !box.editable() || box.stack().m_41619_())return true;
+        if(button==1 || button==0 && m_96638_())take(box,-1,button==1);
+        else if(button==0){
+            drag=box;
+            dragTicket=f_97732_.ticket();
+            turn=box.rotated();
+            picked=false;
+        }
+        return true;
+    }
+
+    private void drawGround(GuiGraphics g,int x,int y){
+        BoardPanel board=groundBoard();
+        BoardPanel.Fit fit=fit();
+        int u=fit.x(x),v=fit.y(y);
+        var hover=board.hit(u,v);
+        var search=survey();
+        InventoryInk.dim(g);
+        fit.start(g);
+        try{
+            board.left(g,f_96547_,u,v);
+            search.header(g,board);
+            board.draw(g,f_96547_,hover,drag,canDrop(board,hover),turn);
+            search.progress(g,board);
+            search.inspect(g,drag==null?hover:drag);
+            if(sheets>1 || f_97732_.pages()>1){
+                InventoryInk.action(g,226,151,35,16,"←",sheet>0 || f_97732_.page()>0,within(u,v,226,151,35,16),false,false);
+                InventoryInk.action(g,399,151,35,16,"→",sheet+1<sheets || f_97732_.page()+1<f_97732_.pages(),within(u,v,399,151,35,16),false,false);
+                InventoryInk.center(g,(f_97732_.page()+1)+"/"+f_97732_.pages()+" · "+(sheet+1)+"/"+sheets,330,155,124,7,InventoryInk.PAPER,true);
+            }
+            String status=noticeTicks>0?"Нет подходящего места":!ready()?"Синхронизация…":
+                search.revealed()<GROUND.cargo()?"Можно брать из открытых рядов":
+                switch(f_97732_.status()){
+                    case 2 -> "Нет подходящего места";
+                    case 3,4 -> "Проверьте запись и инвентарь";
+                    default -> "Перетащите в снаряжение";
+                };
+            if(hover!=null && BoardMenu.pack(hover.id()) && labels[hover.id()-BoardMenu.BAG]!=null){
+                RowMeta meta=labels[hover.id()-BoardMenu.BAG];
+                status=meta.name()+" "+meta.damage()+" · "+meta.ref();
+            }
+            BoardPanel.label(g,f_96547_,status,226,264,208,BoardPanel.DIM);
+            if(drag!=null)InventoryInk.cursor(g,f_96547_,drag.stack(),u,v,turn);
+        }finally{fit.end(g);}
+    }
 
     private final boolean body;
     RecoveryScreen(RecoveryMenu menu,Inventory inventory,Component title) {
@@ -89,6 +204,7 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
         return within(x,y,left,TOP,9*CELL,rows*CELL) ? ((y-TOP)/CELL)*9+(x-left)/CELL : -1;
     }
     @Override public boolean m_6375_(double x,double y,int button) {
+        if(!body)return groundClick(x,y,button);
         if (button!=0 && button!=1) return true;
         BoardPanel.Fit fit=fit();
         int localX=fit.x(x), localY=fit.y(y);
@@ -105,12 +221,32 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
         return true;
     }
     @Override public boolean m_7979_(double x,double y,int button,double dx,double dy) { return true; }
-    @Override public boolean m_6348_(double x,double y,int button) { return true; }
+    @Override public boolean m_6348_(double x,double y,int button) {
+        if(!body && drag!=null && button==0 && dragTicket==f_97732_.ticket()){
+            BoardPanel board=groundBoard();
+            BoardPanel.Box to=board.hit(fit().x(x),fit().y(y));
+            if(to!=null && to.id()==drag.id() && !picked){picked=true;return true;}
+            if(canDrop(board,to))take(drag,to.raw(),false);
+            else noticeTicks=35;
+        }
+        drag=null;
+        return true;
+    }
     @Override public boolean m_7933_(int key,int scan,int mods) {
+        if(!body && drag!=null){
+            if(key==GLFW.GLFW_KEY_R)turn=!turn;
+            if(key==GLFW.GLFW_KEY_ESCAPE)drag=null;
+            return true;
+        }
         if (key==GLFW.GLFW_KEY_ESCAPE || f_96541_.f_91066_.f_92092_.m_90832_(key,scan)) m_7379_();
         return true;
     }
-    @Override protected void m_181908_() { super.m_181908_(); if(noticeTicks>0)noticeTicks--; }
+    @Override protected void m_181908_() { super.m_181908_();
+        if(!body && ready()){
+            if(lastPage!=f_97732_.page()){sheet=searched=0;lastPage=f_97732_.page();}
+            if(searched<3*BoardSurvey.ROW_TICKS)searched++;
+        }
+        if(noticeTicks>0)noticeTicks--; }
     @Override protected void m_7286_(GuiGraphics g,float partial,int x,int y) { }
 
     private void drawCell(GuiGraphics g,int left,int row,ItemStack item,int state,boolean hover) {
@@ -155,6 +291,7 @@ final class RecoveryScreen extends AbstractContainerScreen<RecoveryMenu> {
     }
 
     @Override public void m_88315_(GuiGraphics g,int x,int y,float partial) {
+        if(!body){drawGround(g,x,y);return;}
         BoardPanel.Fit fit=fit();
         int localX=fit.x(x),localY=fit.y(y),hover=row(localX,localY,BAG_X,3);
         InventoryInk.dim(g);fit.start(g);
