@@ -44,7 +44,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
     private boolean sharedRejectNotice;
     private boolean sharedReplyAmbiguous;
     private String status = "";
-    private static final int ROW_TICKS = 5;
+    private static final int ROW_TICKS = BoardSurvey.ROW_TICKS;
     private int searched;
 
     private void cancelDrag() {
@@ -92,41 +92,15 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         return !this.menu.personal();
     }
 
-    private int revealed() {
-        return this.survey() ? Math.min(this.menu.rows(), this.searched / 5) * this.menu.cols() : this.menu.cargo();
+    private BoardSurvey surveyView(){
+        return new BoardSurvey(menu,f_97732_,searched,state.rev,title,f_96547_,drag,0);
     }
-
-    private boolean concealed(int i) {
-        return i >= this.revealed() && i < this.menu.cargo();
-    }
-
-    private void veil(BoardPanel boardPanel) {
-        if (this.revealed() < this.menu.cargo()) {
-            for (int i = 0; i < boardPanel.cells.size(); i++) {
-                BoardPanel.Box box = boardPanel.cells.get(i);
-                if (this.concealed(box.target()) || menu.cargoCell(box.target())
-                        && box.id() + (box.height() - 1) * menu.cols() + box.width() > revealed()) {
-                    boardPanel.cells
-                        .set(i, new BoardPanel.Box(-1, box.target(), -1, box.x(), box.y(), box.size(), ItemStack.f_41583_, 1, 1, false, false, false));
-                }
-            }
-        }
-    }
-
-    private void progress(GuiGraphics guiGraphics, BoardPanel boardPanel) {
-        int first=this.revealed();
-        if (first>=this.menu.cargo()) return;
-        for (BoardPanel.Box cell:boardPanel.cells) {
-            if (!this.concealed(cell.target())) continue;
-            boolean active=this.state.rev>0 && cell.target()<first+this.menu.cols();
-            int size=Math.min(cell.size()-4,11);
-            float pad=(cell.size()-size)/2f;
-            InventoryInk.icon(guiGraphics,active?FieldAtlas.SEARCH:FieldAtlas.LOCK,cell.x()+pad,cell.y()+pad,
-                          size,active?InventoryInk.GOLD:0xff697869);
-            if (active) InventoryInk.rect(guiGraphics,cell.x()+2,cell.y()+cell.size()-3,
-                         (cell.size()-4)*(this.searched%5+1)/5,1,InventoryInk.GOLD);
-        }
-}
+    private int revealed(){return surveyView().revealed();}
+    private boolean concealed(int id){return surveyView().concealed(id);}
+    private void veil(BoardPanel panel){surveyView().veil(panel);}
+    private void progress(GuiGraphics g,BoardPanel panel){surveyView().progress(g,panel);}
+    private void header(GuiGraphics g,BoardPanel panel){surveyView().header(g,panel);}
+    private void inspect(GuiGraphics g,BoardPanel.Box cell){surveyView().inspect(g,cell);}
 
     BoardScreen(Player player, AbstractContainerMenu abstractContainerMenu, BoardMenu boardMenu, Component component) {
         super(abstractContainerMenu, player.m_150109_(), component);
@@ -188,7 +162,7 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
         if (this.player.f_36096_ != this.f_97732_) {
             this.cancelDrag();
         } else {
-            if (this.survey() && this.state.rev > 0L && this.searched < this.menu.rows() * 5) {
+            if (this.survey() && this.state.rev > 0L && this.searched < this.menu.rows() * ROW_TICKS) {
                 this.searched++;
             }
 
@@ -765,83 +739,6 @@ final class BoardScreen extends AbstractContainerScreen<AbstractContainerMenu> {
             g.m_280262_();
         } finally {
             pose.m_85849_();
-        }
-    }
-
-    private void header(GuiGraphics g, BoardPanel panel) {
-        boolean own=this.menu.personal();
-        int symbol=own?FieldAtlas.PACK:this.menu.vehicle()?FieldAtlas.CHEST:FieldAtlas.SEARCH;
-        String title=own?"СНАРЯЖЕНИЕ":this.menu.vehicle()?"ОТСЕК":"ОБЫСК";
-        InventoryInk.icon(g,symbol,225,4,13,InventoryInk.GOLD);
-        InventoryInk.head(g,title,242,7,130,InventoryInk.PAPER);
-        InventoryInk.rect(g,226,17,208,1,0x73536052);
-        if (own) {
-            InventoryInk.panel(g,225,29,210,134,0x95101814,InventoryInk.LINE);
-            InventoryInk.icon(g,FieldAtlas.PACK,318,47,24,InventoryInk.OLIVE);
-            InventoryInk.center(g,"ВЫЛАЗКА",330,77,190,7.5f,InventoryInk.PAPER,true);
-            InventoryInk.center(g,"Торговля доступна до выхода в мир",330,94,190,6.6f,InventoryInk.QUIET,false);
-            InventoryInk.center(g,"Переносите вещи между секциями",330,109,194,6.5f,InventoryInk.QUIET,false);
-            return;
-        }
-        int opened=this.revealed(), total=this.menu.cargo(), found=0;
-        // Native chests/barrels count exactly the items shown by the already-masked
-        // panel, not a raw anchor whose larger footprint still crosses a hidden row.
-        if (this.f_97732_.getClass() == ChestMenu.class && this.survey()) {
-            for (BoardPanel.Box cell : panel.cells) {
-                if (cell.first() && this.menu.cargoCell(cell.target()) && cell.id() == cell.target()
-                    && !cell.stack().m_41619_()) found++;
-            }
-        } else {
-            // Preserve the existing count in other container contexts.
-            for (int slot=0;slot<opened;slot++) {
-                if (!this.f_97732_.m_38853_(slot).m_7993_().m_41619_()) found++;
-            }
-        }
-        boolean busy=opened<total;
-        InventoryInk.right(g,this.title.getString(),434,7,128,6.8f,InventoryInk.QUIET,false);
-        String status=busy?(this.state.rev==0L?"Ожидание данных":"Ряд "+(opened/this.menu.cols()+1)+" / "+this.menu.rows()):
-            this.menu.vehicle()?"Доступно":found==0?"Пусто":"Обследовано";
-        InventoryInk.text(g,status,226,22,116,busy?InventoryInk.GOLD:InventoryInk.OLIVE);
-        InventoryInk.right(g,(this.menu.vehicle()?"Занято  ":"Найдено  ")+found,434,22,90,6.8f,InventoryInk.PAPER,true);
-        InventoryInk.rect(g,226,33,208,2,InventoryInk.LINE);
-        InventoryInk.rect(g,226,33,208*opened/Math.max(total,1),2,busy?InventoryInk.GOLD:InventoryInk.OLIVE);
-    }
-
-    private void inspect(GuiGraphics g, BoardPanel.Box cell) {
-        InventoryInk.panel(g,225,172,210,33,0xb0111813,InventoryInk.LINE);
-        boolean full=cell!=null && !cell.stack().m_41619_();
-        if (full) {
-            boolean gun = FieldLoadout.gun(cell.stack());
-            int preview = gun ? 82 : 22;
-            InventoryInk.draw(g,this.f_96547_,cell.stack(),228,174,preview,29,false);
-            int textX = 234 + preview;
-            InventoryInk.head(g,cell.stack().m_41786_().getString(),textX,179,428-textX,InventoryInk.PAPER);
-            int w = gun ? FieldGrid.width(cell.stack(), cell.rotated()) : cell.width();
-            int h = gun ? FieldGrid.height(cell.stack(), cell.rotated()) : cell.height();
-            String line=cell.stack().m_41613_()+" шт.   ·   "+w+" × "+h;
-            if (FieldLoadout.pocket(cell.raw())) line += "   ·   " + PocketActions.label(cell.raw());
-            if (cell.compressed(menu)) {
-                line = "Нужно место   " + FieldGrid.width(cell.stack(), cell.rotated()) + " × "
-                    + FieldGrid.height(cell.stack(), cell.rotated());
-            }
-            InventoryInk.text(g,line,textX,192,428-textX,cell.compressed(menu) ? InventoryInk.GOLD : InventoryInk.QUIET);
-        } else if (cell != null && FieldLoadout.pocket(cell.raw())) {
-            InventoryInk.icon(g,FieldAtlas.HEALTH,233,179,18,InventoryInk.OLIVE);
-            InventoryInk.head(g,"Карман   ·   "+PocketActions.label(cell.raw()),257,179,170,InventoryInk.PAPER);
-            InventoryInk.text(g,"Пластина, аптечка или граната",257,192,172,InventoryInk.QUIET);
-        } else {
-            boolean hidden=cell!=null && this.concealed(cell.target());
-            InventoryInk.icon(g,hidden?FieldAtlas.LOCK:FieldAtlas.SEARCH,233,179,18,InventoryInk.SOFT);
-            InventoryInk.text(g,hidden?"Идёт обыск ряда":"Наведите курсор на предмет",258,185,168,InventoryInk.QUIET);
-        }
-        InventoryInk.hint(g,226,213,97,"ЛКМ","Перенести");
-        InventoryInk.hint(g,328,213,107,"ПКМ","Разделить");
-        InventoryInk.hint(g,226,231,97,"R","Повернуть");
-        InventoryInk.hint(g,328,231,107,"Shift + ЛКМ","Быстро");
-        InventoryInk.rect(g,226,253,208,1,InventoryInk.LINE);
-        InventoryInk.hint(g,226,282,100,"Esc",this.drag!=null?"Отменить":"Закрыть");
-        if (full && this.drag == null && FieldLoadout.gun(cell.stack())) {
-            InventoryInk.hint(g,328,282,106,"Shift","Свойства");
         }
     }
 

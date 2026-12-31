@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class RecoverySealTarget {
     @Inject(method="m_6087_()Z",at=@At("HEAD"),cancellable=true,remap=false)
     private void shootermode$sealedTarget(CallbackInfoReturnable<Boolean> ci) {
-        if ((Object)this instanceof ItemEntity item && SealedRecoveryBackpack.is(item.m_32055_()))
+        if ((Object)this instanceof ItemEntity item && (SealedRecoveryBackpack.is(item.m_32055_())
+                || dev.shootermode.survival.pack.FieldPacks.portable(item.m_32055_())))
             ci.setReturnValue(true);
     }
 }

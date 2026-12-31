@@ -57,7 +57,16 @@ public final class GridPackMenu extends AbstractContainerMenu {
         }
     }
 
-    static boolean open(ServerPlayer serverPlayer, ItemStack itemStack, int i, BooleanSupplier booleanSupplier, Runnable runnable) {
+    public static final String GROUND_TITLE="Рюкзак на земле";
+    public static boolean openGround(ServerPlayer player,ItemStack stack,BooleanSupplier live){
+        return open(player,stack,FieldPacks.capacity(stack)/9,live,()->{},true);
+    }
+
+    static boolean open(ServerPlayer player, ItemStack stack,int rows,BooleanSupplier active,Runnable dirty){
+        return open(player,stack,rows,active,dirty,false);
+    }
+
+    private static boolean open(ServerPlayer serverPlayer, ItemStack itemStack, int i, BooleanSupplier booleanSupplier, Runnable runnable, boolean ground) {
         if (serverPlayer.f_36096_ != serverPlayer.f_36095_) {
             return false;
         } else {
@@ -67,7 +76,7 @@ public final class GridPackMenu extends AbstractContainerMenu {
             } else {
                 NetworkHooks.openScreen(
                     serverPlayer,
-                    new SimpleMenuProvider((k, inventory, player) -> new GridPackMenu(k, inventory, i, (PackGridSession)optional.get()), itemStack.m_41786_()),
+                    new SimpleMenuProvider((k, inventory, player) -> new GridPackMenu(k, inventory, i, (PackGridSession)optional.get()), ground?Component.m_237113_(GROUND_TITLE):itemStack.m_41786_()),
                     friendlyByteBuf -> friendlyByteBuf.writeByte(i)
                 );
                 return true;

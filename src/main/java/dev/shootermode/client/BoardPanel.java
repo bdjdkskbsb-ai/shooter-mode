@@ -44,12 +44,21 @@ final class BoardPanel {
     final BoardMenu menu;
     final BoardPanel.State state;
     private final boolean packView;
+    State ground;
 
     BoardPanel(Player player, BoardMenu boardMenu, BoardPanel.State state) {
         this(player, boardMenu, state, player.m_150109_());
     }
 
     BoardPanel(Player player, BoardMenu boardMenu, BoardPanel.State state, Inventory inventory) {
+        this(player,boardMenu,state,inventory,false);
+    }
+
+    BoardPanel(Player player,BoardMenu menu,State state,boolean ground){
+        this(player,menu,state,player.m_150109_(),ground);
+    }
+
+    private BoardPanel(Player player,BoardMenu boardMenu,State state,Inventory inventory,boolean groundView){
         this.p = player;
         this.menu = boardMenu;
         this.state = state;
@@ -86,7 +95,7 @@ final class BoardPanel {
             this.personal(FieldLoadout.WEAPONS + pocket, 175 + pocket % 2 * 17, 218 + pocket / 2 * 25);
         }
 
-        for (int n = 0; n < state.rows * 9; n++) {
+        for (int n = 0; !groundView && n < state.rows * 9; n++) {
             this.special(1000 + n, 10 + n % 9 * 18, 218 + n / 9 * 18);
         }
     }
@@ -139,6 +148,17 @@ final class BoardPanel {
     void nativeCell(int i, int j, int k, int l) {
         Slot slot = this.p.f_36096_.m_38853_(i);
         this.cells.add(new BoardPanel.Box(i, i, -1, j, k, l, slot.m_7993_(), 1, 1, true, slot.m_6659_(), false));
+    }
+
+    void groundCells(State cargo) {
+        ground=cargo;
+        for(int k=0;k<cargo.rows*9;k++){
+            int target=BoardMenu.BAG+k, id=cargo.cells.getOrDefault(target,-1);
+            Icon icon=cargo.icons.get(id);
+            cells.add(new Box(id,target,-1,240+k%9*20,39+k/9*20,20,
+                icon==null?EMPTY:icon.item,icon==null?1:icon.w,icon==null?1:icon.h,
+                icon==null || icon.cell==target,!cargo.blocked && !cargo.locked.contains(target),icon!=null && icon.rotated));
+        }
     }
 
     void context() {
@@ -233,6 +253,7 @@ final class BoardPanel {
             }
             return;
         }
+        if(ground!=null)return;
         InventoryInk.icon(guiGraphics,FieldAtlas.PACK,9,203,12,InventoryInk.GOLD);
         InventoryInk.type(guiGraphics,"РЮКЗАК",24,206,55,6.75f,InventoryInk.PAPER,true);
         long occupied=this.state.cells.keySet().stream().filter(BoardMenu::pack).count();
@@ -420,7 +441,8 @@ final class BoardPanel {
             return state;
         }
 
-        private boolean add(Icon icon) {
+        final java.util.Set<Integer> locked=new java.util.HashSet<>();
+        boolean add(Icon icon) {
             if (BoardMenu.pack(icon.id) && FieldLoadout.gun(icon.item) && icon.w == 1 && icon.h == 1) recovery = true;
             if (icons.putIfAbsent(icon.id, icon) != null) return false;
             for (int y = 0; y < icon.h; y++) {
