@@ -10,6 +10,7 @@
     "FieldCraftRecipes",
     "RecoverySealSlots",
     "RecoverySealInventory",
+    "FieldHandSelection",
     "RecoverySealTarget",
     "RecoverySealHopper",
     "RecoveryBodyDimensions",
