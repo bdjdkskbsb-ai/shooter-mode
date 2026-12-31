@@ -174,9 +174,14 @@ public final class FieldPacks {
      * stack itself owns its complete contents and layout; never unpack it into
      * a second set of drops. Called by RecoveryLoot after its scope/rule checks. */
     public static boolean collectDeathDrop(ServerPlayer player, Collection<ItemEntity> drops) {
+        return collectWornDrop(player, drops) != null;
+    }
+
+    /** Exact committed entity for the body renderer. Never infer wear from equal spare stacks. */
+    public static ItemEntity collectWornDrop(ServerPlayer player, Collection<ItemEntity> drops) {
         FieldPacks.Worn worn = state(player);
         ItemStack original = worn.worn;
-        if (capacity(original) == 0 || original.m_41613_() != 1) return false;
+        if (capacity(original) == 0 || original.m_41613_() != 1) return null;
         CompoundTag root = player.getPersistentData().m_128469_("PlayerPersisted").m_6426_();
         ItemEntity drop = null;
         boolean added = false;
@@ -184,22 +189,22 @@ public final class FieldPacks {
         try {
             CompoundTag exact = original.m_41739_(new CompoundTag());
             ItemStack copy = ItemStack.m_41712_(exact.m_6426_());
-            if (!exact.equals(copy.m_41739_(new CompoundTag()))) return false;
+            if (!exact.equals(copy.m_41739_(new CompoundTag()))) return null;
             drop = new ItemEntity(player.m_284548_(), player.m_20185_(), player.m_20186_() + .2,
                 player.m_20189_(), copy);
             drop.m_32060_();
-            if (!(added = drops.add(drop))) return false;
+            if (!(added = drops.add(drop))) return null;
             // Invalidate any still-open pack session and remove only the pack
             // key from the persisted root before the respawn clone is created.
             worn.worn = ItemStack.f_41583_;
             persist(player, worn);
             CompoundTag expected = root.m_6426_();
             expected.m_128473_(STORAGE);
-            if (!expected.equals(player.getPersistentData().m_128469_("PlayerPersisted"))) return false;
+            if (!expected.equals(player.getPersistentData().m_128469_("PlayerPersisted"))) return null;
             committed = true;
-            return true;
+            return drop;
         } catch (RuntimeException failure) {
-            return false;
+            return null;
         } finally {
             if (!committed && added) {
                 drops.remove(drop);

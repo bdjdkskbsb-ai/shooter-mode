@@ -126,6 +126,9 @@ public final class RestingRecoveryBody {
             String chest = RestingArmor.CHEST.current(entity);
             String legs = RestingArmor.LEGS.current(entity);
             String feet = RestingArmor.FEET.current(entity);
+            String pack = RestingPack.current(entity);
+            if (!pack.isEmpty())
+                return Component.m_237110_(axis.key, PLAYER_ARMOR, head, chest, legs, feet, pack);
             if (!head.isEmpty() || !chest.isEmpty() || !legs.isEmpty() || !feet.isEmpty())
                 return Component.m_237110_(axis.key, PLAYER_ARMOR, head, chest, legs, feet);
         }
@@ -165,15 +168,24 @@ public final class RestingRecoveryBody {
         private static final ArmorView EMPTY = new ArmorView("", "", "", "");
     }
 
+    public static String visualPack(Interaction entity) {
+        Component name = entity.m_7770_();
+        if (visualAxis(entity) == null || name == null
+                || !(name.m_214077_() instanceof TranslatableContents t)) return "";
+        Object[] args = t.m_237523_();
+        return args.length == 6 && PLAYER_ARMOR.equals(args[0]) && args[5] instanceof String id
+            && RestingPack.supported(id) ? id : "";
+    }
+
     public static ArmorView visualArmor(Interaction entity) {
         Component name = entity.m_7770_();
         if (visualAxis(entity) == null || name == null
                 || !(name.m_214077_() instanceof TranslatableContents t)) return ArmorView.EMPTY;
         Object[] args = t.m_237523_();
-        boolean player = args.length == 5 && PLAYER_ARMOR.equals(args[0]);
+        boolean player = (args.length == 5 || args.length == 6) && PLAYER_ARMOR.equals(args[0]);
         if (!player && visualPreset(entity).isEmpty()) return ArmorView.EMPTY;
         if (args.length == 2 && args[1] instanceof String helmet) return new ArmorView(helmet, "", "", "");
-        if (args.length == 5 && args[1] instanceof String helmet && args[2] instanceof String chest
+        if ((args.length == 5 || player && args.length == 6) && args[1] instanceof String helmet && args[2] instanceof String chest
                 && args[3] instanceof String legs && args[4] instanceof String feet)
             return new ArmorView(helmet, chest, legs, feet);
         return ArmorView.EMPTY;

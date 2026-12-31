@@ -108,6 +108,7 @@ public final class RecoveryLoot {
     static void capture(LivingDropsEvent event) {
         if (event.isCanceled() || !(event.getEntity().m_9236_() instanceof ServerLevel level)) return;
         Entity source = event.getEntity();
+        ItemEntity wornPack = null;
         var armor = source instanceof ServerPlayer player ? worn.remove(player) : null;
         boolean npc = source instanceof SurvivorNpc && SurvivalEvents.activeIn(level)
             && level.m_46469_().m_46207_(GameRules.f_46135_);
@@ -115,7 +116,7 @@ public final class RecoveryLoot {
             if (!(source instanceof ServerPlayer player) || !Reentry.inScope(player)
                     || Reentry.guarded(player) || level.m_46469_().m_46207_(GameRules.f_46133_)) return;
             // Worn pack belongs to the existing normal player death pipeline.
-            FieldPacks.collectDeathDrop(player, event.getDrops());
+            wornPack = FieldPacks.collectWornDrop(player, event.getDrops());
         }
         LinkedHashMap<UUID, ItemEntity> drops = new LinkedHashMap<>();
         for (ItemEntity item : event.getDrops()) {
@@ -134,7 +135,7 @@ public final class RecoveryLoot {
                 }
             }
             Candidate candidate = new Candidate(event, source.m_20148_(), source.m_20185_(), source.m_20186_(),
-                source.m_20189_(), source.m_20183_(), List.copyOf(drops.values()), npc, armor,
+                source.m_20189_(), source.m_20183_(), List.copyOf(drops.values()), npc, armor, wornPack,
                 RestingRecoveryBody.fromYaw(source.m_146908_()));
             pending.computeIfAbsent(level, key -> new LinkedHashMap<>()).putIfAbsent(candidate.owner, candidate);
         }
@@ -214,6 +215,7 @@ public final class RecoveryLoot {
                                 itemEntity.m_146870_();
                                 if (itemEntity.m_213877_()) {
                                     listTag.add(compoundTag);
+                                    if (itemEntity == candidate.wornPack) RestingPack.attach(interaction, listTag);
                                     if (candidate.npc) RestingArmor.attach(interaction, listTag,
                                         NpcDeathLoot.takeSlot(itemEntity));
                                     else if (candidate.armor != null)
@@ -785,6 +787,6 @@ public final class RecoveryLoot {
     }
 
     private record Candidate(LivingDropsEvent event, UUID owner, double x, double y, double z, BlockPos pos, List<ItemEntity> drops, boolean npc,
-                             IdentityHashMap<ItemStack, EquipmentSlot> armor, RestingRecoveryBody.Axis axis) {
+                             IdentityHashMap<ItemStack, EquipmentSlot> armor, ItemEntity wornPack, RestingRecoveryBody.Axis axis) {
     }
 }

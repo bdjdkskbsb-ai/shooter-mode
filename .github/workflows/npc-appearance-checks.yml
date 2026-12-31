@@ -1,7 +1,7 @@
 name: NPC appearance checks and build
 on:
   push:
-    branches: ['fix/recovery-field-sync']
+    branches: ['feat/worn-pack-row']
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: recovery-field-sync-dev-${{ github.sha }}
+          name: worn-pack-row-dev-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.138.jar
             build/libs/shootermode-0.2.1-survival-alpha.138.jar.sha256
