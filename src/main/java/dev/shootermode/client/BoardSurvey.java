@@ -134,7 +134,7 @@ record BoardSurvey(BoardMenu menu, AbstractContainerMenu container, int searched
             InventoryInk.text(g,hidden?"Идёт обыск ряда":"Наведите курсор на предмет",258,185,168,InventoryInk.QUIET);
         }
         InventoryInk.hint(g,226,213,97,"ЛКМ","Перенести");
-        InventoryInk.hint(g,328,213,107,"ПКМ","Разделить");
+        InventoryInk.hint(g,328,213,107,"ПКМ",offset==0?"Разделить":container instanceof dev.shootermode.survival.pack.GridPackMenu?"Отменить":"Взять 1");
         InventoryInk.hint(g,226,231,97,"R","Повернуть");
         InventoryInk.hint(g,328,231,107,"Shift + ЛКМ","Быстро");
         InventoryInk.rect(g,226,253,208,1,InventoryInk.LINE);

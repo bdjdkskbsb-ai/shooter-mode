@@ -308,7 +308,7 @@ public final class RecoveryLoot {
                 CompoundTag exact=encode(stack);
                 WholeResult result=exact==null?WholeResult.INVALID:storeWhole(player,item,stack.m_41777_(),
                     ()->reachablePack(player,item,stack) && exact.equals(encode(stack)));
-                player.m_5661_(Component.m_237115_("gui.shootermode.recovery.whole."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
+                player.m_5661_(Component.m_237115_("gui.shootermode.pack.pickup."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
             } finally {busy.remove(id);}
         } else if(!dev.shootermode.survival.pack.GridPackMenu.openGround(player,stack,
                 ()->reachablePack(player,item,stack))){
