@@ -1264,6 +1264,9 @@ final class SurvivalShopScreen extends SelectScreen {
     /** Only the actual preparation screen (not the admin's pre-session preview)
      * shows the social lobby entry. The server independently validates pending/session. */
     boolean lobbyEntryVisible(){return this.rules==null && this.store && this.section==Section.STOCK;}
+    boolean lobbyLoadoutFinal(){
+        return basket.isEmpty() && cartUnresolved.isEmpty() && !hasPlan() && retainedLobbyPlan.isEmpty();
+    }
     boolean lobbyEntryReady(){return this.lobbyEntryVisible() && !this.lobbyResetAwait && this.coherent && this.askedAt==0L && this.drag.isEmpty()
         && !this.selectiveMoveActive() && this.proposed==null && this.browsePending==null && !this.armed
         && this.economy.confirmation==null && !this.textFocused() && !ClientState.inMatch();}

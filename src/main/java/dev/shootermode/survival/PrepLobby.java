@@ -30,9 +30,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.common.Mod;
 
-/** Session-only social preparation lobby. Ready means self-declared intent, not
- * an inventory check or permission to launch. No owner NBT, gear, position, team
- * combat, observer, protection or existing departure state is changed here. */
+/** Ready indicates preparation. Only fresh unanimous open3 confirmations may launch. */
 @Mod.EventBusSubscriber(modid="shootermode")
 public final class PrepLobby {
     private static final int CAP=4, LOBBY_LIMIT=64, LEASE_LIMIT=256, MAX_REQUEST=999_999_999, MAX_REV=999_999_999;
@@ -43,21 +41,22 @@ public final class PrepLobby {
 
     private static final class Member {
         final String name;final PrepLobbyAgreement.Choice choice=new PrepLobbyAgreement.Choice();
+        GroupDeparture.Loadout prepared;
         Member(String name){this.name=name;}
     }
     private static final class Lobby {
-        final UUID id;UUID leader,invite;int revision=1;
+        final UUID id;UUID leader,invite;int revision=1;boolean launching;
         final LinkedHashMap<UUID,Member> members=new LinkedHashMap<>();
         Lobby(UUID leader,UUID id,UUID invite,String name){this.leader=leader;this.id=id;this.invite=invite;members.put(leader,new Member(name));}
     }
     private static final class Lease {
         String view="",epoch="";int lastRequest;long seen,limitedAt=Long.MIN_VALUE,rateNoticeAt=Long.MIN_VALUE,joinSince=Long.MIN_VALUE;
-        int joinCount;boolean open,confirmationUi;String resetView="";int resetRequest;
+        int joinCount;boolean open,confirmationUi,departureUi;String resetView="";int resetRequest;
         final LinkedHashMap<String,Integer> resetRequests=new LinkedHashMap<>();
         final LinkedHashSet<String> retired=new LinkedHashSet<>();
         void retire(){
             if(!view.isEmpty()){retired.add(view);while(retired.size()>RETIRED_LIMIT)retired.remove(retired.iterator().next());}
-            view="";epoch="";lastRequest=0;open=false;confirmationUi=false;
+            view="";epoch="";lastRequest=0;open=false;confirmationUi=false;departureUi=false;
         }
     }
     private static final class State {
@@ -95,7 +94,55 @@ public final class PrepLobby {
     private static java.util.List<PrepLobbyAgreement.Choice> choices(Lobby l){
         return l.members.values().stream().map(m->m.choice).toList();
     }
-    private static void resetReadiness(Lobby l){PrepLobbyAgreement.resetReadiness(choices(l));}
+    private static void resetReadiness(Lobby l){
+        PrepLobbyAgreement.resetReadiness(choices(l));
+        l.members.values().forEach(m->m.prepared=null);
+    }
+
+    private static boolean currentParty(MinecraftServer server,State s,Lobby l,int revision,java.util.List<ServerPlayer> party){
+        if(state(server,false)!=s || !l.launching || l.revision!=revision || !confirmationAvailable(s,l,now())
+                || !PrepLobbyAgreement.allConfirmed(choices(l)) || l.members.size()!=party.size())return false;
+        int index=0;
+        for(var entry:l.members.entrySet()){
+            ServerPlayer p=party.get(index++);
+            Member m=entry.getValue();
+            if(p==null || !p.m_20148_().equals(entry.getKey()) || !eligible(p)
+                    || !s.leases.get(entry.getKey()).departureUi || m.prepared==null
+                    || !m.prepared.equals(GroupDeparture.capture(p)))return false;
+        }
+        return true;
+    }
+
+    private static boolean sameConfirmationMode(State s,Lobby l,boolean departureUi){
+        return l.members.keySet().stream().allMatch(u->s.leases.get(u)!=null && s.leases.get(u).departureUi==departureUi);
+    }
+
+    private static boolean depart(MinecraftServer server,State s,Lobby l){
+        if(l.launching || l.members.size()<2)return false;
+        int revision=l.revision;
+        var party=l.members.keySet().stream().map(u->server.m_6846_().m_11259_(u)).toList();
+        l.launching=true;
+        boolean committed=false;
+        try{
+            committed=GroupDeparture.launch(party,s.session,()->currentParty(server,s,l,revision,party));
+        }catch(RuntimeException failure){
+            com.mojang.logging.LogUtils.getLogger().error("Lobby departure failed",failure);
+        }finally{
+            l.launching=false;
+            if(!committed && s.invites.get(l.invite)==l && advance(s,l))resetReadiness(l);
+        }
+        if(!committed)return false;
+        dissolve(s,l);
+        for(ServerPlayer player:party)s.leases.remove(player.m_20148_());
+        GroupDeparture.notifyStarted(party);
+        return true;
+    }
+
+    static boolean grouped(ServerPlayer player){
+        State s=state(server(player),false);
+        Lobby l=s==null?null:s.members.get(player.m_20148_());
+        return l!=null && (l.launching || l.members.size()>1);
+    }
     /** A successor must have a current L2 view; preserve L1/mixed-lobby exit
      * behavior, and never carry consent or the former leader's invite across. */
     private static boolean currentL2View(State s,UUID u,long now){
@@ -134,6 +181,13 @@ public final class PrepLobby {
             Lease l=s.leases.get(u);if(l==null)continue;
             if(!eligible(server.m_6846_().m_11259_(u))){drop(s,u);continue;}
             if(l.open && elapsed(now,l.seen,VIEW_LEASE))closeView(s,u,l);
+            Lobby group=s.members.get(u);
+            if(group!=null && l.departureUi && !group.launching){
+                Member member=group.members.get(u);
+                if(member!=null && member.choice.ready() && (member.prepared==null ||
+                        !member.prepared.equals(GroupDeparture.capture(server.m_6846_().m_11259_(u)))) && advance(s,group))
+                    resetReadiness(group);
+            }
             if(!l.open && elapsed(now,l.seen,JOIN_WINDOW))s.leases.remove(u,l);
         }
     }
@@ -215,7 +269,8 @@ public final class PrepLobby {
             // clients keep their strict response schema; they cannot confirm.
             if(lease.confirmationUi){
                 row.addProperty("confirmed",e.getValue().choice.confirmed());
-                row.addProperty("canConfirm",canConfirm(s,e.getKey(),e.getValue()));
+                row.addProperty("canConfirm",canConfirm(s,e.getKey(),e.getValue())
+                    && s.leases.get(e.getKey()).departureUi==lease.departureUi);
             }
             rows.add(row);
         }
@@ -291,7 +346,7 @@ public final class PrepLobby {
             JsonObject o=parse(payload);
             view=text(o,"view",36);request=number(o,"request",1,MAX_REQUEST);
             if(!token(view))return;
-            String op=text(o,"op",8);boolean confirmationUi="open2".equals(op),opening="open".equals(op)||confirmationUi;
+            String op=text(o,"op",8);boolean departureUi="open3".equals(op),confirmationUi=departureUi||"open2".equals(op),opening="open".equals(op)||confirmationUi;
             boolean readyRequest="ready".equals(op),confirmRequest="confirm".equals(op),lobbyBound=o.has("lobby");
             Set<String> keys=opening?Set.of("op","view","request"):
                 "join".equals(op)?Set.of("op","view","request","epoch","revision","invite"):
@@ -299,7 +354,7 @@ public final class PrepLobby {
                     Set.of("op","view","request","epoch","revision","ready")):
                 confirmRequest?Set.of("op","view","request","epoch","revision","confirm","lobby"):
                 Set.of("op","view","request","epoch","revision");
-            if(!o.keySet().equals(keys) || !Set.of("open","open2","poll","create","join","ready","confirm","rotate","leave","close").contains(op))return;
+            if(!o.keySet().equals(keys) || !Set.of("open","open2","open3","poll","create","join","ready","confirm","rotate","leave","close").contains(op))return;
             String epoch=opening?"":text(o,"epoch",36);int rev=opening?0:number(o,"revision",0,MAX_REV);
             if(opening && request!=1 || !opening && !token(epoch))return;
             String invite="join".equals(op)?text(o,"invite",36):"";boolean ready=readyRequest && flag(o,"ready");boolean confirm=confirmRequest && flag(o,"confirm");
@@ -323,10 +378,10 @@ public final class PrepLobby {
             }
             if(opening){
                 // Retry the same initial read without creating a new epoch or resetting a ready member.
-                if(lease.open){if(lease.view.equals(view) && lease.lastRequest==1 && lease.confirmationUi==confirmationUi){lease.seen=now;prune(server,s,now);reply(p,view,request,s,lease);}
+                if(lease.open){if(lease.view.equals(view) && lease.lastRequest==1 && lease.confirmationUi==confirmationUi && lease.departureUi==departureUi){lease.seen=now;prune(server,s,now);reply(p,view,request,s,lease);}
                     else failure(p,view,request,"closed");return;}
                 if(lease.retired.contains(view)){failure(p,view,request,"closed");return;}
-                lease.open=true;lease.confirmationUi=confirmationUi;lease.view=view;lease.epoch=UUID.randomUUID().toString();lease.lastRequest=1;lease.seen=now;
+                lease.open=true;lease.departureUi=departureUi;lease.confirmationUi=confirmationUi;lease.view=view;lease.epoch=UUID.randomUUID().toString();lease.lastRequest=1;lease.seen=now;
                 prune(server,s,now);reply(p,view,request,s,lease);return;
             }
             if(!freshViewRequest(lease,view,epoch,request,now)){failure(p,view,request,"closed");return;}
@@ -365,17 +420,31 @@ public final class PrepLobby {
                 case "ready" -> {
                     if(lobby==null){failure(p,view,request,"unavailable");return;}
                     Member m=lobby.members.get(actor);
-                    if(m.choice.ready()!=ready && advance(s,lobby))PrepLobbyAgreement.setReady(choices(lobby),m.choice,ready);
+                    if(m.choice.ready()!=ready){
+                        var snapshot=ready && lease.departureUi?GroupDeparture.capture(p):null;
+                        if(ready && lease.departureUi && snapshot==null){failure(p,view,request,"unavailable");return;}
+                        if(advance(s,lobby)){
+                            m.prepared=snapshot;
+                            PrepLobbyAgreement.setReady(choices(lobby),m.choice,ready);
+                        }
+                    }
                 }
                 case "confirm" -> {
                     if(lobby==null || !lease.confirmationUi || confirm&&!confirmationAvailable(s,lobby,now)){
                         failure(p,view,request,"unavailable");return;
                     }
                     Member m=lobby.members.get(actor);
-                    // The preceding revision check binds this consent to this
-                    // roster and state. No launch, inventory or world operation.
-                    if(m.choice.confirmed()!=confirm && advance(s,lobby))
+                    if(confirm && (lobby.launching || lease.departureUi && lobby.members.size()<2
+                            || !sameConfirmationMode(s,lobby,lease.departureUi))){
+                        failure(p,view,request,"unavailable");return;
+                    }
+                    if(m.choice.confirmed()!=confirm && advance(s,lobby)){
                         PrepLobbyAgreement.confirm(choices(lobby),m.choice,confirm);
+                        if(lease.departureUi && confirm && PrepLobbyAgreement.allConfirmed(choices(lobby))){
+                            if(!depart(server,s,lobby))failure(p,view,request,"departure");
+                            return;
+                        }
+                    }
                 }
                 case "rotate" -> {
                     if(lobby==null || !actor.equals(lobby.leader)){failure(p,view,request,"unavailable");return;}

@@ -42,7 +42,16 @@ final class SurvivalEntry {
         return Optional.empty();
     }
 
-    private static boolean safe(ServerLevel serverLevel, ServerPlayer serverPlayer, BlockPos blockPos) {
+    static BlockPos nearby(ServerLevel level, ServerPlayer player, BlockPos origin, java.util.Set<BlockPos> used) {
+        for (int r=1;r<=4;r++) for (int x=-r;x<=r;x++) for (int z=-r;z<=r;z++) {
+            if (Math.max(Math.abs(x),Math.abs(z))!=r) continue;
+            BlockPos pos=origin.m_7918_(x,0,z);
+            if (!used.contains(pos) && pos.m_203193_(player.m_20182_())>=9 && safe(level,player,pos)) return pos;
+        }
+        return null;
+    }
+
+    static boolean safe(ServerLevel serverLevel, ServerPlayer serverPlayer, BlockPos blockPos) {
         if (!Reentry.accept(serverLevel, serverPlayer, blockPos)) {
             return false;
         } else if (blockPos.m_123342_() > serverLevel.m_141937_()
