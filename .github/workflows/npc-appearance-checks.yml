@@ -1,7 +1,7 @@
-name: L2 lobby checks and build
+name: Team watch checks and build
 on:
   push:
-    branches: ['feat/l2-launch']
+    branches: ['feat/team-watch']
 
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: l2-diagnostic-${{ github.sha }}
+          name: team-watch-diagnostic-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.139.jar
             build/libs/shootermode-0.2.1-survival-alpha.139.jar.sha256

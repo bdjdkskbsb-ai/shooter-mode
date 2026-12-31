@@ -280,6 +280,7 @@ public final class SurvivalLaunch {
     }
 
     public static void choose(ServerPlayer serverPlayer, JsonObject jsonObject) {
+        if(PrepLobby.waiting(serverPlayer))return;
         if (!SurvivalScope.overworld(serverPlayer.m_9236_().m_46472_())) {
             cancel(serverPlayer);
             reply(serverPlayer, "class", "Выживание Shooter Mode доступно только в обычном мире.");
@@ -343,6 +344,7 @@ public final class SurvivalLaunch {
                 compoundTag1.m_128365_("PlayerPersisted", compoundTag);
                 serverPlayer.f_36095_.m_38946_();
                 SurvivalEvents.moveToStart(serverLevel, serverPlayer, blockPos);
+                PrepLobby.soloStarted(serverPlayer);
                 Reentry.clear(serverPlayer);
                 reply(serverPlayer, "class", "");
                 return true;
