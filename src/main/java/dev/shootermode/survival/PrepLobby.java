@@ -54,12 +54,17 @@ public final class PrepLobby {
         int joinCount;boolean open,confirmationUi,departureUi;String resetView="";int resetRequest;
         final LinkedHashMap<String,Integer> resetRequests=new LinkedHashMap<>();
         final LinkedHashSet<String> retired=new LinkedHashSet<>();
+        PrepWaitingState waiting;
+        UUID target;
         void retire(){
+            waiting=null;
+            target=null;
             if(!view.isEmpty()){retired.add(view);while(retired.size()>RETIRED_LIMIT)retired.remove(retired.iterator().next());}
             view="";epoch="";lastRequest=0;open=false;confirmationUi=false;departureUi=false;
         }
     }
     private static final class State {
+        final TeamWatch watch=new TeamWatch();
         final long session;long lastPrune=Long.MIN_VALUE;final Map<UUID,Lobby> members=new HashMap<>();
         final Map<UUID,Lobby> invites=new HashMap<>();final Map<UUID,Lease> leases=new HashMap<>();
         State(long session){this.session=session;}
@@ -134,6 +139,7 @@ public final class PrepLobby {
         if(!committed)return false;
         dissolve(s,l);
         for(ServerPlayer player:party)s.leases.remove(player.m_20148_());
+        s.watch.start(party.stream().map(ServerPlayer::m_20148_).toList());
         GroupDeparture.notifyStarted(party);
         return true;
     }
@@ -196,17 +202,20 @@ public final class PrepLobby {
         if(!STATES.containsKey(server))return;
         State s=state(server,false);long now=now();
         if(s!=null && (s.lastPrune==Long.MIN_VALUE || elapsed(now,s.lastPrune,1_000_000_000L))){
-            s.lastPrune=now;prune(server,s,now);if(s.members.isEmpty() && s.leases.isEmpty())STATES.remove(server,s);
+            s.lastPrune=now;prune(server,s,now);if(s.members.isEmpty() && s.leases.isEmpty() && s.watch.empty())STATES.remove(server,s);
         }
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event){STATES.remove(event.getServer());}
-    private static void removePlayer(Object player){
-        if(player instanceof ServerPlayer p){State s=STATES.get(server(p));if(s!=null)drop(s,p.m_20148_());}
+    private static void removePlayer(Object player,boolean forget){
+        if(player instanceof ServerPlayer p){State s=STATES.get(server(p));if(s!=null){
+            if(forget)s.watch.remove(p.m_20148_());else s.watch.returned(p.m_20148_());
+            drop(s,p.m_20148_());
+        }}
     }
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){removePlayer(e.getEntity());}
-    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){removePlayer(e.getEntity());}
-    @SubscribeEvent(priority=EventPriority.LOWEST) public static void death(LivingDeathEvent e){removePlayer(e.getEntity());}
-    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){removePlayer(e.getEntity());}
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){removePlayer(e.getEntity(),true);}
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){removePlayer(e.getEntity(),true);}
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void death(LivingDeathEvent e){removePlayer(e.getEntity(),false);}
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){removePlayer(e.getEntity(),false);}
 
     /** Strict primitive-only request; reject duplicate keys and noncanonical numbers. */
     private static JsonObject parse(String payload) throws IOException {
@@ -339,6 +348,46 @@ public final class PrepLobby {
 
     /** Exact logical channel only, routed before unrelated packet handlers. Actor
      * is the real network sender; no request contains an actor or member identity. */
+    static void soloStarted(ServerPlayer p){
+        State s=state(server(p),false);
+        if(s!=null)s.watch.remove(p.m_20148_());
+    }
+
+    static boolean waiting(ServerPlayer p){
+        State s=state(server(p),false);
+        Lease lease=s==null?null:s.leases.get(p.m_20148_());
+        return lease!=null && lease.open && lease.waiting!=null;
+    }
+
+    private static void observe(ServerPlayer p,State s,Lease lease,String op,int request,int rev){
+        UUID actor=p.m_20148_();
+        if(!lease.departureUi || s.members.containsKey(actor) || rev!=0 || !Reentry.guarded(p)){
+            failure(p,lease.view,request,"scope");
+            return;
+        }
+        if(lease.waiting==null && "wait".equals(op)){
+            var scope=new PrepWaitingState.Scope(actor,s.session,UUID.fromString(lease.epoch));
+            var initial=PrepWaitingState.begin(scope);
+            lease.waiting=initial.apply(scope,initial.revision(),PrepWaitingState.Action.WAIT).state();
+            s.watch.returned(actor);
+        }else if(lease.waiting==null || !("watch".equals(op) || "next".equals(op))){
+            failure(p,lease.view,request,"invalid");
+            return;
+        }
+        if(lease.waiting.phase()!=PrepWaitingState.Phase.WAITING)return;
+        var players=server(p).m_6846_();
+        lease.target=s.watch.select(actor,lease.target,"next".equals(op),id->{
+            ServerPlayer target=players.m_11259_(id);
+            return target!=null && target.m_284548_()==p.m_284548_() && target.m_6084_()
+                && target.f_8941_.m_9290_()==GameType.SURVIVAL && !SurvivalLaunch.pending(target)
+                && !Reentry.guarded(target) && target.f_8906_!=null && target.f_8906_.f_9742_.m_129536_()
+                && !target.m_20177_(p) && target.m_20280_(p)<64*64;
+        });
+        JsonObject out=base(lease.view,request,true);
+        out.addProperty("target",lease.target==null?"":lease.target.toString());
+        Net.toPlayer(p,"survivalLobbyResult",out.toString());
+    }
+
     public static void receive(ServerPlayer p,String payload){
         if(p==null || payload==null || payload.length()>PAYLOAD)return;
         String view="";int request=0;
@@ -354,7 +403,7 @@ public final class PrepLobby {
                     Set.of("op","view","request","epoch","revision","ready")):
                 confirmRequest?Set.of("op","view","request","epoch","revision","confirm","lobby"):
                 Set.of("op","view","request","epoch","revision");
-            if(!o.keySet().equals(keys) || !Set.of("open","open2","open3","poll","create","join","ready","confirm","rotate","leave","close").contains(op))return;
+            if(!o.keySet().equals(keys) || !Set.of("open","open2","open3","poll","create","join","ready","confirm","rotate","leave","close","wait","watch","next").contains(op))return;
             String epoch=opening?"":text(o,"epoch",36);int rev=opening?0:number(o,"revision",0,MAX_REV);
             if(opening && request!=1 || !opening && !token(epoch))return;
             String invite="join".equals(op)?text(o,"invite",36):"";boolean ready=readyRequest && flag(o,"ready");boolean confirm=confirmRequest && flag(o,"confirm");
@@ -389,6 +438,10 @@ public final class PrepLobby {
             // wrong epochs cannot keep a ready flag alive. Periodic tick handles idle cleanup.
             lease.lastRequest=request;lease.seen=now;prune(server,s,now);
             if("close".equals(op)){closeView(s,actor,lease);return;}
+            if(lease.waiting!=null || Set.of("wait","watch","next").contains(op)){
+                observe(p,s,lease,op,request,rev);
+                return;
+            }
             if("poll".equals(op)){reply(p,view,request,s,lease);return;}
             Lobby lobby=s.members.get(actor);
             if(readyRequest || confirmRequest){
@@ -409,13 +462,13 @@ public final class PrepLobby {
                 case "create" -> {
                     if(lobby!=null || s.invites.size()>=LOBBY_LIMIT){failure(p,view,request,"unavailable");return;}
                     UUID code=newInvite(s),id=newLobbyId(s);if(code==null || id==null){failure(p,view,request,"unavailable");return;}
-                    lobby=new Lobby(actor,id,code,name(p));s.invites.put(code,lobby);s.members.put(actor,lobby);
+                    lobby=new Lobby(actor,id,code,name(p));s.invites.put(code,lobby);s.members.put(actor,lobby);s.watch.remove(actor);
                 }
                 case "join" -> {
                     if(!joinAttempt(lease,now) || lobby!=null || !token(invite)){failure(p,view,request,"unavailable");return;}
                     Lobby target=s.invites.get(UUID.fromString(invite));
                     if(target==null || target.members.size()>=CAP || !advance(s,target)){failure(p,view,request,"unavailable");return;}
-                    resetReadiness(target);target.members.put(actor,new Member(name(p)));s.members.put(actor,target);
+                    resetReadiness(target);target.members.put(actor,new Member(name(p)));s.members.put(actor,target);s.watch.remove(actor);
                 }
                 case "ready" -> {
                     if(lobby==null){failure(p,view,request,"unavailable");return;}
