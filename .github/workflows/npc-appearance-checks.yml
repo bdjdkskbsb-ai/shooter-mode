@@ -1,7 +1,7 @@
-name: Alpha141 candidate checks and build
+name: E2 command checks and build
 on:
   push:
-    branches: ['candidate/alpha141']
+    branches: ['feat/admin-supply-drop']
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha141-${{ github.sha }}
+          name: e2-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.141.jar
             build/libs/shootermode-0.2.1-survival-alpha.141.jar.sha256
