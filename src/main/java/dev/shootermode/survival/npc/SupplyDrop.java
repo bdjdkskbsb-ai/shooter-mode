@@ -4,6 +4,10 @@ import dev.shootermode.survival.SurvivalEvents;
 import dev.shootermode.survival.SurvivalEventStatus;
 import dev.shootermode.survival.SurvivalLaunch;
 import java.util.List;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -51,6 +55,7 @@ public final class SupplyDrop extends SavedData {
     private UUID id;
     private long start;
     private boolean landed;
+    private boolean manual; // Preserve the suspended natural countdown across saves.
 
     static SupplyDrop get(ServerLevel level) {
         return level.m_8895_().m_164861_(SupplyDrop::read, SupplyDrop::new, "shootermode_supply_drop_v1");
@@ -60,6 +65,7 @@ public final class SupplyDrop extends SavedData {
         SupplyDrop drop = new SupplyDrop();
         if (tag.m_128425_("remaining", 3)) drop.remaining = Math.max(-1, Math.min(1500, tag.m_128451_("remaining")));
         if (tag.m_128403_("id") && tag.m_128425_("site", 4) && tag.m_128425_("start", 4)) {
+            drop.manual = tag.m_128471_("manual");
             drop.id = tag.m_128342_("id");
             drop.site = BlockPos.m_122022_(tag.m_128454_("site"));
             drop.start = tag.m_128454_("start");
@@ -72,6 +78,7 @@ public final class SupplyDrop extends SavedData {
     public CompoundTag m_7176_(CompoundTag tag) {
         tag.m_128405_("remaining", remaining);
         if (site != null) {
+            if (manual) tag.m_128379_("manual", true);
             tag.m_128362_("id", id);
             tag.m_128356_("site", site.m_121878_());
             tag.m_128356_("start", start);
@@ -116,7 +123,39 @@ public final class SupplyDrop extends SavedData {
             SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.WAITING);
             return;
         }
+        if (launch(level, level.m_6907_().stream().filter(SupplyDrop::playing).toList(), random, false)) return;
+        remaining = 60; // A bounded retry even on a map without an eligible location.
+        SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.RETRY);
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.m_82127_("shootersupplydrop")
+            .requires(source -> source.m_6761_(2))
+            .executes(context -> request(context.getSource())));
+    }
+
+    private static int reject(CommandSourceStack source, String reason) {
+        source.m_81352_(Component.m_237113_(reason));
+        return 0;
+    }
+
+    private static int request(CommandSourceStack source) {
+        if (!source.m_6761_(2)) return 0;
+        ServerLevel level = source.m_81372_();
+        if (level != source.m_81377_().m_129783_() || !SurvivalEvents.activeIn(level))
+            return reject(source, "Поставка доступна только в обычном мире при активном режиме выживания.");
+        SupplyDrop drop = get(level);
+        if (drop.site != null) return reject(source, "Поставка уже активна. Дождитесь завершения события.");
         List<ServerPlayer> players = level.m_6907_().stream().filter(SupplyDrop::playing).toList();
+        if (players.isEmpty()) return reject(source, "Нет подходящих участников вылазки.");
+        if (!drop.launch(level, players, RandomSource.m_216327_(), true))
+            return reject(source, "Нет подходящей загруженной площадки. Попробуйте в другом месте.");
+        source.m_288197_(() -> Component.m_237113_("Поставка запущена. Посадка зависит от условий на площадке."), false);
+        return 1;
+    }
+
+    private boolean launch(ServerLevel level, List<ServerPlayer> players, RandomSource random, boolean requested) {
         BlockPos from = players.get(random.m_188503_(players.size())).m_20183_();
         int offset = random.m_188503_(SITES.length);
         for (int i = 0; i < SITES.length; i++) {
@@ -129,13 +168,14 @@ public final class SupplyDrop extends SavedData {
             id = UUID.randomUUID();
             start = level.m_46467_();
             landed = false;
+            manual = requested;
+            m_77762_();
             SupplyDropSync.send(level, site, start);
             sound(level, 0.7F);
             SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.PRESENT);
-            return;
+            return true;
         }
-        remaining = 60; // A bounded retry even on a map without an eligible location.
-        SurvivalEventStatus.dropSample(level, remaining, SurvivalEventStatus.DropPhase.RETRY);
+        return false;
     }
 
     /** Sample the approach at block intervals. No path search, tickets or reads outside ticking chunks. */
@@ -266,7 +306,8 @@ public final class SupplyDrop extends SavedData {
         id = null;
         start = 0;
         landed = false;
-        remaining = -1;
+        if (!manual) remaining = -1;
+        manual = false;
         m_77762_();
     }
 }
