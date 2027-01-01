@@ -2,6 +2,7 @@ package dev.shootermode.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.shootermode.net.Net;
+import dev.shootermode.survival.device.LogicalHand;
 import dev.shootermode.survival.device.FieldDeviceSlots;
 import dev.shootermode.survival.device.client.OffhandDeviceOpen;
 import net.minecraft.client.Minecraft;
@@ -63,12 +64,18 @@ final class FieldDeviceHud {
         if (event.phase != Phase.START) return;
         Minecraft mc = Minecraft.m_91087_();
         track(mc);
-        if (active(mc)) {
+        if (pendingLegacySlots!=0 && mc.f_91074_!=null) {
             for (int i = 0; i < 2; i++) {
                 if ((pendingLegacySlots & (1 << i)) != 0) drainLegacySlot(mc, GLFW.GLFW_KEY_1 + i);
             }
         }
         pendingLegacySlots = 0;
+        if (FieldUiState.handInput(mc)) {
+            boolean swap=false;
+            while(mc.f_91066_.f_92093_.m_90859_())swap=true;
+            if(swap && !mc.f_91074_.m_6117_()
+                    && mc.f_91074_.f_36095_.m_142621_().m_41619_())Net.toServer("fieldDevices","hand0");
+        }
         FieldActions.tick(mc);
         if (!active(mc)) {
             wait = 0;
@@ -102,7 +109,7 @@ final class FieldDeviceHud {
         int modifiers = event.getModifiers() & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER);
         if ((code != GLFW.GLFW_KEY_1 && code != GLFW.GLFW_KEY_2) || modifiers != GLFW.GLFW_MOD_ALT
                 || (event.getAction() != GLFW.GLFW_PRESS && event.getAction() != GLFW.GLFW_REPEAT)
-                || !active(mc) || !SurvivalControls.ready(mc) || mc.f_91074_.m_6117_()
+                || !FieldUiState.handInput(mc) || mc.f_91074_.m_6117_()
                 || !mc.f_91074_.f_36095_.m_142621_().m_41619_()) return;
         int kind = code - GLFW.GLFW_KEY_1 + 1;
         if (!aliasAvailable(mc,kind)) return;
@@ -110,7 +117,7 @@ final class FieldDeviceHud {
         pendingLegacySlots |= 1 << (kind - 1);
         drainLegacySlot(mc, code);
         if (event.getAction() == GLFW.GLFW_PRESS) {
-            Net.toServer("fieldDevices", Integer.toString(kind));
+            Net.toServer("fieldDevices", "hand"+kind);
             wait = 100;
         }
     }
@@ -143,8 +150,9 @@ final class FieldDeviceHud {
     }
 
     static void routeUse(Minecraft minecraft, InteractionKeyMappingTriggered interactionKeyMappingTriggered, boolean bl) {
-        if (active(minecraft) && interactionKeyMappingTriggered.isUseItem()) {
-            ItemStack itemStack = minecraft.f_91074_.m_21206_();
+        if (FieldUiState.handInput(minecraft) && interactionKeyMappingTriggered.isUseItem()) {
+            LogicalHand hand=LogicalHand.current(minecraft.f_91074_.m_150109_());
+            ItemStack itemStack = hand==null?minecraft.f_91074_.m_21206_():hand.active();
             if (FieldDeviceSlots.kind(itemStack) != 0) {
                 interactionKeyMappingTriggered.setSwingHand(false);
                 interactionKeyMappingTriggered.setCanceled(true);
@@ -156,6 +164,11 @@ final class FieldDeviceHud {
     }
 
     static boolean receive(String string, String string1) {
+        if ("fieldHand".equals(string)) {
+            LocalPlayer player=Minecraft.m_91087_().f_91074_;
+            if(player!=null)LogicalHand.accept(player.m_150109_(),string1);
+            return true;
+        }
         if (!"fieldDevices".equals(string)) {
             return false;
         } else {
@@ -172,7 +185,8 @@ final class FieldDeviceHud {
     static void render(Minecraft minecraft, GuiGraphics guiGraphics, Font font, int i, int j) {
         if (active(minecraft) && !minecraft.f_91066_.f_92062_ && i >= 220 && j >= 125) {
             track(minecraft);
-            ItemStack itemStack = minecraft.f_91074_.m_21206_();
+            LogicalHand hand=LogicalHand.current(minecraft.f_91074_.m_150109_());
+            ItemStack itemStack = hand==null?minecraft.f_91074_.m_21206_():hand.active();
             int k = FieldDeviceSlots.kind(itemStack);
             int l = j - 93;
 

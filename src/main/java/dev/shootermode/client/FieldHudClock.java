@@ -11,7 +11,10 @@ final class FieldHudClock {
     }
 
     static void survivalSync(Minecraft minecraft) {
-        sync(SURVIVAL, minecraft);
+        // Server time packets can rewind ClientLevel by several ticks in a live session.
+        // Local player ticks pause with play and are independent of world time corrections.
+        var player = minecraft.f_91074_;
+        SURVIVAL.set(player, minecraft.m_91403_(), player == null ? 0L : player.f_19797_);
     }
 
     static void matchSync(Minecraft minecraft) {
@@ -27,7 +30,8 @@ final class FieldHudClock {
     }
 
     static long survivalAgeNanos(Minecraft minecraft) {
-        return age(SURVIVAL, minecraft, 50000000L);
+        var player = minecraft.f_91074_;
+        return SURVIVAL.age(player, minecraft.m_91403_(), player == null ? 0L : player.f_19797_, 50000000L);
     }
 
     static long matchAgeMillis(Minecraft minecraft) {

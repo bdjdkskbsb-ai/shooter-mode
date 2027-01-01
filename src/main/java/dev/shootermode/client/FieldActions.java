@@ -118,7 +118,7 @@ final class FieldActions {
             held[i] = key.m_90857_();
             if (!fire || !enabled || !available(mc, key, i >= 2)) continue;
             if (i < 2) {
-                Net.toServer("fieldDevices", Integer.toString(i + 1));
+                Net.toServer("fieldDevices", "hand"+(i + 1));
             } else {
                 PocketInput.select(i - 2);
             }

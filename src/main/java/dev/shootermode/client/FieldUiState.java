@@ -52,6 +52,18 @@ public final class FieldUiState {
         }
     }
 
+    // A late HUD refresh must not turn a field shortcut into a vanilla slot swap.
+    // Only route the input. The server revalidates the outing before changing hands.
+    static boolean handInput(Minecraft mc) {
+        return useField && serverActive && receiptConnection!=null && receiptConnection==mc.m_91403_()
+            && mc.f_91074_!=null && mc.f_91073_!=null && mc.f_91072_!=null
+            && SurvivalScope.overworld(mc.f_91073_.m_46472_())
+            && mc.f_91072_.m_105295_()==GameType.SURVIVAL && !ClientState.inMatch()
+            && mc.f_91080_==null && mc.m_91288_()==mc.f_91074_ && mc.m_91302_()
+            && mc.f_91074_.m_6084_() && !mc.f_91074_.m_5833_() && !mc.f_91074_.m_7500_()
+            && mc.f_91074_.f_36096_==mc.f_91074_.f_36095_;
+    }
+
     static boolean activeGame(Minecraft minecraft) {
         boolean bl = receiptConnection != null && receiptConnection == minecraft.m_91403_();
         return minecraft.f_91074_ != null
@@ -103,6 +115,10 @@ public final class FieldUiState {
     }
 
     static void toggle(Minecraft minecraft) {
+        if(useField && minecraft.f_91074_!=null && dev.shootermode.survival.device.LogicalHand.current(minecraft.f_91074_.m_150109_())!=null){
+            dev.shootermode.survival.device.LogicalHand.clear(minecraft.f_91074_.m_150109_());
+            dev.shootermode.net.Net.toServer("fieldDevices","stow");
+        }
         useField = !useField;
 
         try {

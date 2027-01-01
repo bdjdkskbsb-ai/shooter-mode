@@ -27,6 +27,8 @@ public final class FieldDeviceSlots {
     public static void register() {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, FieldDeviceSlots::drop);
         MinecraftForge.EVENT_BUS.addListener(FieldDeviceSlots::clonePlayer);
+        MinecraftForge.EVENT_BUS.addListener(LogicalHand::tick);
+        MinecraftForge.EVENT_BUS.addListener(LogicalHand::preventSwap);
     }
 
     public static int kind(ItemStack itemStack) {
@@ -145,6 +147,14 @@ public final class FieldDeviceSlots {
             && serverPlayer.f_8941_.m_9290_() == GameType.SURVIVAL
             && SurvivalEvents.activeIn(serverPlayer.m_284548_())
             && serverPlayer.f_36096_ == serverPlayer.f_36095_) {
+            if ("hand0".equals(string1) || "hand1".equals(string1) || "hand2".equals(string1)) {
+                if (!serverPlayer.m_6117_() && serverPlayer.f_36095_.m_142621_().m_41619_()) {
+                    LogicalHand.choose(serverPlayer,string1.charAt(4)-'0');
+                    serverPlayer.f_36095_.m_38946_();
+                }
+                sync(serverPlayer);
+                return true;
+            }
             byte b = switch (string1) {
                 case "1" -> 1;
                 case "2" -> 2;
@@ -163,6 +173,7 @@ public final class FieldDeviceSlots {
                 if (b > 0 && b != 5 && m < l && l - m <= 3L) {
                     return true;
                 } else {
+                    if (b > 0) LogicalHand.clear(serverPlayer.m_150109_());
                     if (b > 0 && b != 5) compoundTag.m_128356_("ShooterFieldDeviceNext", m + 3L);
                     if (b > 0
                         && !serverPlayer.m_6117_()
@@ -184,6 +195,7 @@ public final class FieldDeviceSlots {
         CompoundTag compoundTag = serverPlayer.getPersistentData();
         int i = (load(compoundTag, 1).m_41619_() ? 0 : 1) | (load(compoundTag, 2).m_41619_() ? 0 : 2);
         Net.toPlayer(serverPlayer, "fieldDevices", Integer.toString(i));
+        LogicalHand.sync(serverPlayer);
     }
 
     private static void drop(LivingDropsEvent livingDropsEvent) {
