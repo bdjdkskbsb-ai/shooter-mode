@@ -1,7 +1,7 @@
-name: Alpha142 candidate checks and build
+name: PDA observation checks and build
 on:
   push:
-    branches: ['candidate/alpha142']
+    branches: ['fix/pda-last-observation']
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha142-${{ github.sha }}
+          name: pda-observation-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.142.jar
             build/libs/shootermode-0.2.1-survival-alpha.142.jar.sha256
