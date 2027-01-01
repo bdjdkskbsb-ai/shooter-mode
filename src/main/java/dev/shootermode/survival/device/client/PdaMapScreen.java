@@ -862,6 +862,10 @@ final class PdaMapScreen extends Screen {
             if (this.overMap(i, j)) {
                 PdaMapScreen.Entry entry = this.hit(i, j);
                 if (entry != null) {
+                    if ("npc".equals(entry.kind()) || "vehicle".equals(entry.kind())) {
+                        observationHint(guiGraphics, entry, i, j);
+                        return;
+                    }
                     guiGraphics.m_280557_(
                         this.f_96547_,
                         (Component)(entry.kind().equals("ally_marker")
@@ -874,6 +878,18 @@ final class PdaMapScreen extends Screen {
             }
 
         }
+    }
+
+    // Journal entries contain a saved position, without a live fix or observation time.
+    private void observationHint(GuiGraphics g, Entry entry, int mouseX, int mouseY) {
+        String status = "Последняя известная позиция";
+        int width = Math.min(this.viewW, 12 + Math.max(this.f_96547_.m_92895_(status),
+            this.f_96547_.m_92895_(entry.label())));
+        int left = Math.max(this.viewX, Math.min(mouseX + 8, this.viewX + this.viewW - width));
+        int top = mouseY < this.viewY + 36 ? mouseY + 8 : mouseY - 34;
+        DeviceSkin.card(g, left, top, width, 27, DeviceSkin.WELL, DeviceSkin.EDGE, 3);
+        line(g, status, left + 6, top + 4, width - 12, DeviceSkin.INK);
+        line(g, entry.label(), left + 6, top + 15, width - 12, DeviceSkin.MUTED);
     }
 
     private void drawScale(GuiGraphics guiGraphics) {
