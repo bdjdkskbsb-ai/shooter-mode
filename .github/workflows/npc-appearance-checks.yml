@@ -1,7 +1,7 @@
-name: Warehouse status layout and build
+name: Pack pocket fallback and build
 on:
   push:
-    branches: ['candidate/alpha145']
+    branches: ['fix/pack-quick-pocket-fallback']
 
 permissions:
   contents: read
