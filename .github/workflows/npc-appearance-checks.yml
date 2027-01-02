@@ -1,7 +1,7 @@
-name: Preparation food prices and build
+name: Warehouse status layout and build
 on:
   push:
-    branches: ['candidate/alpha144']
+    branches: ['fix/prep-warehouse-status']
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha144-${{ github.sha }}
+          name: status-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.144.jar
             build/libs/shootermode-0.2.1-survival-alpha.144.jar.sha256

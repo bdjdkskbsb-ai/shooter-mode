@@ -409,9 +409,9 @@ final class SupplyDrawing {
         }
 
         if (selective) {
-            BoardPanel.label(guiGraphics, font, net.minecraft.network.chat.Component.m_237115_(survivalShopScreen.partialWarehouseStatusKey()).getString(), 226, 255, 206, -5918561);
+            BoardPanel.label(guiGraphics, font, net.minecraft.network.chat.Component.m_237115_(survivalShopScreen.partialWarehouseStatusKey()).getString(), 226, 258, 206, -5918561);
             BoardPanel.label(guiGraphics, font, bl ? "Ожидаем сервер…" : survivalShopScreen.status.isEmpty()
-                ? (survivalShopScreen.economy.hasSelective()?"Разрешённые покупки и продажи":"Другие товары можно купить") : survivalShopScreen.status, 226, 265, 206, -19887);
+                ? (survivalShopScreen.economy.hasSelective()?"Разрешённые покупки и продажи":"Другие товары можно купить") : survivalShopScreen.status, 226, 267, 206, -19887);
         } else BoardPanel.label(guiGraphics, font, string, 226, 259, 206, bl ? -5918561 : -19887);
         if(survivalShopScreen.selectiveMoveActive()) choice(guiGraphics,226,276,68,20,"Закупка",false,false,i,j);
         else button(guiGraphics, font, 226, 276, 68, survivalShopScreen.store ? "Закупка" : "Склад", false);
