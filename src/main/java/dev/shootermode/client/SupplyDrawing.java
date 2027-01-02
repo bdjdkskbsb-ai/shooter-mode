@@ -462,15 +462,26 @@ final class SupplyDrawing {
             var item=data.current();
             if (item != null) {
                 int max=data.availableSale(shop.limit);
-                InventoryInk.head(g,item.label(),226,177,150,InventoryInk.PAPER);
-                InventoryInk.right(g,"+"+item.unit()+" / "+item.denomination(),434,177,72,6.3f,InventoryInk.QUIET,false);
+                // Compare single food units only. The sale quote remains authoritative.
+                var food = item.icon().m_41619_() ? null : shop.offers.values().stream()
+                    .filter(o -> o.buy() && !o.previewOnly() && o.units() == 1
+                        && ("bread".equals(o.id()) || "provisions".equals(o.kind()))
+                        && o.icon().m_41720_() == item.icon().m_41720_())
+                    .findFirst().orElse(null);
+                InventoryInk.head(g,item.label(),226,177,food == null ? 150 : 102,InventoryInk.PAPER);
+                if (food == null) {
+                    InventoryInk.right(g,"+"+item.unit()+" / "+item.denomination(),434,177,72,6.3f,InventoryInk.QUIET,false);
+                } else {
+                    InventoryInk.right(g,"Продажа +"+item.unit()+" / "+item.denomination(),434,177,102,6.3f,InventoryInk.QUIET,false);
+                    InventoryInk.right(g,"Покупка "+food.price()+" / шт.",434,224,98,6.3f,InventoryInk.QUIET,false);
+                }
                 choice(g,226,194,24,20,"−",ready&&data.amount>1,false,mx,my);
                 InventoryInk.center(g,Integer.toString(data.amount),267,200,30,7.5f,InventoryInk.PAPER,true);
                 choice(g,282,194,24,20,"+",ready&&data.amount<max,false,mx,my);
                 InventoryInk.type(g,"Доступно: "+max,310,200,57,6,InventoryInk.QUIET,false);
                 choice(g,367,194,67,20,"Всё",ready&&max>0,false,mx,my);
                 long total=(long)data.amount*item.unit();
-                BoardPanel.label(g,font,"К зачислению  +"+total,226,224,208,InventoryInk.GOLD);
+                BoardPanel.label(g,font,"К зачислению  +"+total,226,224,food == null ? 208 : 108,InventoryInk.GOLD);
                 BoardPanel.label(g,font,"После продажи  "+(shop.limit+total),226,237,208,InventoryInk.OLIVE);
                 valid=max>=data.amount && data.amount>0;
             } else {
