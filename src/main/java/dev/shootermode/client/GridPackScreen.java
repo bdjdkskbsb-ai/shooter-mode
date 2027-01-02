@@ -106,15 +106,18 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
 
     private void quick(BoardPanel board) {
         boolean bag = BoardMenu.pack(source.id());
-        for (int pass = 0; pass < 2; pass++) {
+        for (int pass = 0; pass < (bag ? 3 : 1); pass++) {
             for (BoardPanel.Box target : board.cells) {
                 if (bag == BoardMenu.pack(target.target())) continue;
                 if (bag) {
                     int raw = target.raw();
                     boolean preferred = FieldLoadout.pocket(raw) && FieldLoadout.supply(initial)
                         || raw >= 0 && raw < 3 && FieldLoadout.weapon(initial);
-                    if (pass == 0 ? !preferred : !BoardMenu.grid(raw)) continue;
-                } else if (pass == 1) break;
+                    // Keep the existing supply and grid priorities. Try other pockets last.
+                    if (pass == 0 && !preferred) continue;
+                    if (pass == 1 && !BoardMenu.grid(raw)) continue;
+                    if (pass == 2 && (preferred || !FieldLoadout.pocket(raw))) continue;
+                }
                 for (int i = 0; i < 2; i++) {
                     if (can(board.state, target)) {
                         submit(target);
