@@ -25,6 +25,15 @@ jobs:
           bash qa/cosmetics/run-checks.sh
           bash qa/cosmetics/run-npc-checks.sh
           python3 qa/cosmetics/check-resting.py
+          # Retry only dependency preparation, retaining hash-verified downloads.
+          mkdir -p build/cache
+          (
+            cd build/cache
+            for delay in 5 15 30; do
+              if python3 -B ../../tools/fetch.py; then break; fi
+              sleep "$delay"
+            done
+          )
           python3 -B build.py
           bash qa/cosmetics/check-helmets.sh
           bash qa/team-lobby/check.sh
