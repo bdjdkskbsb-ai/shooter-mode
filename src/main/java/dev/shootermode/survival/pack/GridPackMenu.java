@@ -160,9 +160,25 @@ public final class GridPackMenu extends AbstractContainerMenu {
         return width == 4 && (position & 64) == 0 ? Math.max(width, size(inPack(slot)).width()) : width;
     }
 
+    /** Local preview and op 1 use the same existing destination rules. */
+    public boolean canTakeFromPack(int src, int dst, boolean turned) {
+        if (src < 0 || src >= packedCells() || dst < 0 || dst >= 36) return false;
+        ItemStack stack = session == null ? inPack(src) : session.item(src);
+        if (stack.m_41619_() || !FieldLoadout.accepts(dst, stack)) return false;
+        Slot to = this.m_38853_(packedCells() + dst);
+        ItemStack target = to.m_7993_();
+        if (target.m_41619_())
+            return !BoardMenu.grid(dst) || FieldGrid.fits(inventory, stack, dst, turned, -1);
+        // A merge changes the count at the existing anchor, never its footprint.
+        return to.m_6659_() && to.m_5857_(stack)
+            && PackGridSession.mergeAmount(stack, target, to.m_5866_(stack)) > 0
+            && (!BoardMenu.grid(dst) || FieldGrid.fits(inventory, stack, dst, false, dst));
+    }
+
     private boolean take(int src, int dst, boolean turned) {
-        ItemStack stack = session.item(src);
-        if (!FieldLoadout.accepts(dst, stack) || BoardMenu.grid(dst) && !FieldGrid.fits(inventory, stack, dst, turned, -1)) return false;
+        if (!canTakeFromPack(src, dst, turned)) return false;
+        Slot to = this.m_38853_(packedCells() + dst);
+        if (!to.m_7993_().m_41619_()) return session.mergeInto(inventory, src, to);
         return session.withdraw(inventory, src, dst, BoardMenu.grid(dst) && turned);
     }
 

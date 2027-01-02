@@ -127,7 +127,7 @@ record BoardSurvey(BoardMenu menu, AbstractContainerMenu container, int searched
         } else if (cell != null && FieldLoadout.pocket(cell.raw())) {
             InventoryInk.icon(g,FieldAtlas.HEALTH,233,179,18,InventoryInk.OLIVE);
             InventoryInk.head(g,"Карман   ·   "+PocketActions.label(cell.raw()),257,179,170,InventoryInk.PAPER);
-            InventoryInk.text(g,"Пластина, аптечка или граната",257,192,172,InventoryInk.QUIET);
+            InventoryInk.text(g,"Предметы размером 1 × 1",257,192,172,InventoryInk.QUIET);
         } else {
             boolean hidden=cell!=null && this.concealed(cell.target());
             InventoryInk.icon(g,hidden?FieldAtlas.LOCK:FieldAtlas.SEARCH,233,179,18,InventoryInk.SOFT);

@@ -2,7 +2,6 @@ package dev.shootermode.client;
 
 import dev.shootermode.net.Net;
 import dev.shootermode.survival.pack.BoardMenu;
-import dev.shootermode.survival.pack.FieldGrid;
 import dev.shootermode.survival.pack.FieldLoadout;
 import dev.shootermode.survival.pack.GridPackMenu;
 import net.minecraft.client.gui.GuiGraphics;
@@ -82,8 +81,8 @@ final class GridPackScreen extends AbstractContainerScreen<GridPackMenu> {
             // The B screen displays the same personal inventory sections as G.
             return f_97732_.canMovePersonal(PERSONAL.raw(source.id()), to.raw(), turn);
         }
-        return to.stack().m_41619_() && FieldLoadout.accepts(to.raw(), initial)
-            && (!BoardMenu.grid(to.raw()) || FieldGrid.fits(inventory, initial, to.raw(), turn, -1));
+        return (to.stack().m_41619_() || to.first())
+            && f_97732_.canTakeFromPack(source.id() - BoardMenu.BAG, to.raw(), turn);
     }
 
     private void submit(BoardPanel.Box to) {

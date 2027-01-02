@@ -12,6 +12,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 final class PackGridSession {
@@ -233,6 +234,52 @@ final class PackGridSession {
         } else {
             return false;
         }
+    }
+
+    /** Only ordinary, compatible one-cell stacks can merge at an occupied anchor. */
+    static int mergeAmount(ItemStack source, ItemStack target, int limit) {
+        if (source.m_41619_() || target.m_41619_() || source.m_41741_() <= 1
+                || source.m_41613_() > source.m_41741_()
+                || !GridPackMenu.size(source).equals(new PackGridRules.Size(1, 1))
+                || !ItemStack.m_150942_(source, target)) return 0;
+        return Math.max(0, Math.min(source.m_41613_(), Math.min(limit, target.m_41741_()) - target.m_41613_()));
+    }
+
+    /** Move only the amount the existing destination stack can actually hold. */
+    boolean mergeInto(Inventory inventory, int i, Slot to) {
+        int dst = to.m_150661_();
+        if (!live() || !validSlot(i) || to.f_40218_ != inventory || dst < 0 || dst >= 36
+                || !to.m_6659_()) return false;
+        ItemStack source = items.get(i), before = to.m_7993_().m_41777_();
+        if (!FieldLoadout.accepts(dst, source) || !to.m_5857_(source)
+                || BoardMenu.grid(dst) && !FieldGrid.fits(inventory, source, dst, false, dst)) return false;
+        int amount = mergeAmount(source, before, to.m_5866_(source));
+        if (amount == 0) return false;
+        boolean all = amount == source.m_41613_();
+        NonNullList<ItemStack> next = copyItems();
+        next.set(i, all ? ItemStack.f_41583_ : source.m_255036_(source.m_41613_() - amount));
+        List<PackGridRules.Entry> positions = all
+            ? layout.stream().filter(entry -> !entry.id().equals(PackGridLayout.id(i))).toList()
+            : layout;
+        ItemStack after = before.m_255036_(before.m_41613_() + amount);
+        boolean committed = false;
+        try {
+            // Don't debit the bag until the ordinary personal slot accepts the count.
+            to.m_269060_(after.m_41777_());
+            if (!ItemStack.m_41728_(to.m_7993_(), after) || !commit(next, positions)) return false;
+            committed = true;
+        } catch (RuntimeException failure) {
+            return false;
+        } finally {
+            if (!committed && !ItemStack.m_41728_(to.m_7993_(), before)) {
+                inventory.m_6836_(dst, before);
+                if (!ItemStack.m_41728_(to.m_7993_(), before))
+                    throw new IllegalStateException("Storage refused inventory rollback");
+            }
+        }
+        inventory.m_6596_();
+        dirty.run();
+        return true;
     }
 
     boolean saleReady() { return !recovery && live(); }
