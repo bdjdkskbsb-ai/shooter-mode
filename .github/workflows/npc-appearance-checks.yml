@@ -1,7 +1,7 @@
 name: Preparation food prices and build
 on:
   push:
-    branches: ['fix/prep-food-price']
+    branches: ['candidate/alpha144']
 
 permissions:
   contents: read
@@ -31,16 +31,16 @@ jobs:
           bash qa/alpha78-inventory/check-search.sh
           python3 qa/hand/check.py
           cd build/libs
-          jar=shootermode-0.2.1-survival-alpha.143.jar
+          jar=shootermode-0.2.1-survival-alpha.144.jar
           sha256sum --check "$jar.sha256"
-          unzip -p "$jar" META-INF/mods.toml | grep -Fx 'version="0.2.1-survival-alpha.143"'
+          unzip -p "$jar" META-INF/mods.toml | grep -Fx 'version="0.2.1-survival-alpha.144"'
           echo "Candidate only, Minecraft QA pending" >> "$GITHUB_STEP_SUMMARY"
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: prep-food-${{ github.sha }}
+          name: alpha144-${{ github.sha }}
           path: |
-            build/libs/shootermode-0.2.1-survival-alpha.143.jar
-            build/libs/shootermode-0.2.1-survival-alpha.143.jar.sha256
+            build/libs/shootermode-0.2.1-survival-alpha.144.jar
+            build/libs/shootermode-0.2.1-survival-alpha.144.jar.sha256
           if-no-files-found: error
           retention-days: 7
