@@ -21,6 +21,15 @@ jobs:
           set -euo pipefail
           export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is required}"
           export PATH="$JAVA_HOME/bin:$PATH"
+          # Retry only dependency preparation, retaining hash-verified downloads.
+          mkdir -p build/cache
+          (
+            cd build/cache
+            for delay in 5 15 30; do
+              if python3 -B ../../tools/fetch.py; then break; fi
+              sleep "$delay"
+            done
+          )
           python3 -B build.py
           bash qa/alpha78-inventory/check-search.sh
           jar=build/libs/shootermode-0.2.1-survival-alpha.146.jar
