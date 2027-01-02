@@ -1,7 +1,7 @@
-name: PDA observation checks and build
+name: Preparation food prices and build
 on:
   push:
-    branches: ['candidate/alpha143']
+    branches: ['fix/prep-food-price']
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
           cat "$jar.sha256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pda-observation-${{ github.sha }}
+          name: prep-food-${{ github.sha }}
           path: |
             build/libs/shootermode-0.2.1-survival-alpha.143.jar
             build/libs/shootermode-0.2.1-survival-alpha.143.jar.sha256
